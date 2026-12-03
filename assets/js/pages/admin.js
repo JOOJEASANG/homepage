@@ -1016,7 +1016,7 @@ async function listenToQuotes() {
                 logger.error('Reception subscription failed', error);
             };
             try {
-            quotesUnsubscribe = onSnapshot(q, async (snapshot) => {
+            quotesUnsubscribe = onSnapshot(q, { includeMetadataChanges: true }, async (snapshot) => {
                 if (generation !== quoteGeneration) return;
                 const fromCache = snapshot.metadata?.fromCache === true;
                 if (fromCache && quotesLoaded) {
@@ -1034,14 +1034,16 @@ async function listenToQuotes() {
                 let firstNewIntake = null;
                 // 초기 로드 이후에만 '새 접수' 알림
                 if (!isInitialQuotesSnapshot && !fromCache) {
-                    snapshot.docChanges().forEach((ch) => {
-                        if (ch.type !== 'added') return;
+                    const existingIds = new Set(quotesCache.map(q => q.id));
+                    snapshot.docs.forEach(doc => {
+                        if (existingIds.has(doc.id)) return;
+                        const ch = { doc };
                         const data = ch.doc.data() || {};
                         const status = (data.status === 'submitted' || data.status === '접수대기' || !data.status) ? '접수완료' : data.status;
                         // 접수완료로 들어온 신규 건만 알림
                         if (status === '접수완료') {
                             newIntakeCount += 1;
-                            const qobj = { id: ch.doc.id, ...data };
+                            const qobj = { ...data, id: ch.doc.id };
                             if (!firstNewIntake) firstNewIntake = qobj;
                             newQuoteIds.add(ch.doc.id);
                         }
