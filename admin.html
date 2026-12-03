@@ -999,6 +999,14 @@
         </select>
     </div>
     
+    <div class="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-slate-100 text-xs text-slate-600">
+        <span id="quote-result-count" aria-live="polite">접수내역 조회 중</span>
+        <span id="quote-sync-status" role="status">서버 연결 확인 중</span>
+        <label>표시 건수 <select id="quote-page-size" class="form-select" aria-label="페이지당 접수 건수"><option value="20">20건</option><option value="50">50건</option><option value="100">100건</option></select></label>
+        <button type="button" id="quote-reset-filter" class="px-2 py-1 border rounded">검색 초기화</button>
+        <button type="button" id="quote-reconnect" class="px-2 py-1 border rounded">재연결</button>
+        <span>견적만 요청한 내역은 접수 후 30일 경과 시 자동 삭제됩니다. 주문 내역은 보존됩니다.</span>
+    </div>
     <div class="overflow-x-auto">
         <table class="order-table reception-order-table">
             <colgroup>
@@ -1633,7 +1641,7 @@ async function hardLogout(redirectUrl = 'index.html') {
 
 
 
-<script type="module" src="assets/js/pages/admin.js?v=20261127-no-email"></script>
+<script type="module" src="assets/js/pages/admin.js?v=20261203-reception"></script>
 <script>
 /* 연락처 진단: ?contactDebug=1 일 때만 표시, 고객 개인정보는 노출하지 않습니다. */
 (function () {

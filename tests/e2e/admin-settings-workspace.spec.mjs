@@ -75,8 +75,9 @@ async function fixture(page, role = 'admin', realSession = true) {
       return { docs, size: docs.length, empty: !docs.length, forEach: fn => docs.forEach(fn), docChanges: () => docs.map(doc => ({ type: 'added', doc })) };
     };
     export const getDocs = async path => { (window.__fixtureQueries ||= []).push(path); if (window.__fixtureRejectNameQuery && path.filters?.some(filter => filter.field === 'name')) throw Object.assign(new Error('private query denied'), { code: 'permission-denied' }); return snapshotFor(path); };
-    export const onSnapshot = (path, callback) => {
-      const listener = () => callback(snapshotFor(path));
+    export const onSnapshot = (path, options, next) => {
+      const callback = typeof options === 'function' ? options : next;
+      const listener = () => callback({...snapshotFor(path), metadata:{fromCache:path === 'quotes' && window.__fixtureQuotesFromCache === true}});
       listener.qna = path === 'qna' || path.path === 'qna' || (typeof path === 'string' && path.startsWith('qna/'));
       listener.quotes = path === 'quotes';
       (window.__fixtureSnapshotListeners ||= []).push(listener);
@@ -1318,4 +1319,31 @@ test('customer studio receives published paper and layout defaults, not hidden t
   await expect(page.locator('#margin')).toHaveValue('10');
   await page.locator('#trimPreset').selectOption('210,297');
   await expect(page.locator('#layout-dimensions')).toContainText('210 × 297');
+});
+
+
+test('reception preserves confirmed rows during offline cache and exposes missing-date records', async ({page}) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    window.__fixtureQuotes = [
+      {id:'older',status:'접수완료',productType:'print',orderName:'기존 주문',guestName:'고객',isGuest:true,guestContact:'01012345678',createdAt:{toDate:()=>new Date('2026-11-01')}},
+      {id:'newer',status:'접수완료',productType:'print',orderName:'최근 주문',createdAt:{toDate:()=>new Date('2026-12-01')}},
+      {id:'missing-date',status:'접수완료',productType:'print',orderName:'날짜 누락'}
+    ];
+  });
+  await page.goto('/admin.html', {waitUntil:'domcontentloaded'});
+  const rows=page.locator('#quote-list-body tr[data-quote-id]');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toHaveAttribute('data-quote-id','newer');
+  await expect(rows.last()).toContainText('날짜 미확인');
+  await page.evaluate(()=>{window.__savedQuotes=window.__fixtureQuotes;window.__fixtureQuotes=[];window.__fixtureQuotesFromCache=true;window.__fixtureEmitQuotes();});
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator('#quote-sync-status')).toContainText('서버 연결 확인 중');
+  await page.evaluate(()=>{window.__fixtureQuotes=window.__savedQuotes;window.__fixtureQuotesFromCache=false;window.__fixtureEmitQuotes();});
+  await expect(page.locator('#quote-sync-status')).toHaveText('실시간 연결');
+  await page.locator('#searchInput').fill('010-1234-5678');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('data-quote-id','older');
+  await page.locator('#quote-reset-filter').click();
+  await expect(rows).toHaveCount(3);
 });

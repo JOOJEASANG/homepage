@@ -83,8 +83,16 @@ document.addEventListener("DOMContentLoaded", () => initHeader(""));
 await setPersistence(auth, browserLocalPersistence);
 // 변수 초기화
         let quotesCache = [];
+        let quotesUnsubscribe = null, quotesLoaded = false, quotesSyncError = false, quotesServerReady = false, quoteGeneration = 0;
+        function quoteDate(value) {
+            try { if (value == null || value === '') return null; const d = typeof value.toDate === 'function' ? value.toDate() : new Date(typeof value.seconds === 'number' ? value.seconds * 1000 : value); return Number.isFinite(d.getTime()) ? d : null; } catch (_) { return null; }
+        }
+        function updateQuoteSyncLabel() {
+            const label = document.getElementById('quote-sync-status');
+            if (label) label.textContent = quotesSyncError ? '조회 실패 · 마지막 목록 유지' : !quotesLoaded ? '접수내역 조회 중' : !quotesServerReady ? '서버 연결 확인 중 · 임시 목록' : '실시간 연결';
+        }
         let currentPage = 1;
-        const itemsPerPage = 20;
+        let itemsPerPage = 20;
         let inquiriesCache = [];
         let usersCache = {};
 	        // [추천기능] 새 접수 알림/NEW 배지용 상태값
@@ -988,26 +996,54 @@ if ((printOptionMaps.leaflet && printOptionMaps.leaflet[key]) ||
 // ── Firestore 실시간 견적 목록 구독 ────────────────────────────
 // 관리자 페이지 진입 시 호출. 새 접수/변경이 생기면 자동으로 화면을 갱신합니다.
 async function listenToQuotes() {
-            const q = query(collection(db, "quotes"), orderBy("createdAt", "desc"));
-            const usersRef = collection(db, "users");
-            const userDocs = await getDocs(usersRef);
-            userDocs.forEach(doc => { usersCache[doc.id] = doc.data(); });
-
-            onSnapshot(q, async (snapshot) => {
+            if (quotesUnsubscribe) return;
+            const generation = ++quoteGeneration;
+            const q = query(collection(db, "quotes"));
+            quotesSyncError = false;
+            updateQuoteSyncLabel();
+            getDocs(collection(db, "users")).then(userDocs => {
+                if (generation !== quoteGeneration) return;
+                userDocs.forEach(doc => { usersCache[doc.id] = doc.data(); });
+                if (quotesLoaded) renderQuotes();
+            }).catch(e => logger.warn('Customer profile lookup failed', e));
+            const onError = error => {
+                if (generation !== quoteGeneration) return;
+                quotesUnsubscribe = null;
+                quotesSyncError = true;
+                quotesServerReady = false;
+                updateQuoteSyncLabel();
+                renderQuotes();
+                logger.error('Reception subscription failed', error);
+            };
+            try {
+            quotesUnsubscribe = onSnapshot(q, { includeMetadataChanges: true }, async (snapshot) => {
+                if (generation !== quoteGeneration) return;
+                const fromCache = snapshot.metadata?.fromCache === true;
+                if (fromCache && quotesLoaded) {
+                    quotesServerReady = false;
+                    updateQuoteSyncLabel();
+                    return;
+                }
+                quotesServerReady = !fromCache;
+                quotesLoaded = true;
+                quotesSyncError = false;
+                updateQuoteSyncLabel();
                 // Do not ask for browser permission during automatic data loading.
                 let hasNewUnread = false;
                 let newIntakeCount = 0;
                 let firstNewIntake = null;
                 // 초기 로드 이후에만 '새 접수' 알림
-                if (!isInitialQuotesSnapshot) {
-                    snapshot.docChanges().forEach((ch) => {
-                        if (ch.type !== 'added') return;
+                if (!isInitialQuotesSnapshot && !fromCache) {
+                    const existingIds = new Set(quotesCache.map(q => q.id));
+                    snapshot.docs.forEach(doc => {
+                        if (existingIds.has(doc.id)) return;
+                        const ch = { doc };
                         const data = ch.doc.data() || {};
                         const status = (data.status === 'submitted' || data.status === '접수대기' || !data.status) ? '접수완료' : data.status;
                         // 접수완료로 들어온 신규 건만 알림
                         if (status === '접수완료') {
                             newIntakeCount += 1;
-                            const qobj = { id: ch.doc.id, ...data };
+                            const qobj = { ...data, id: ch.doc.id };
                             if (!firstNewIntake) firstNewIntake = qobj;
                             newQuoteIds.add(ch.doc.id);
                         }
@@ -1020,8 +1056,8 @@ async function listenToQuotes() {
                     const supply = (data.supplyPrice ?? data.supply ?? (total ? Math.round(Number(total)/1.1) : 0));
                     const vat = (data.vat ?? data.vatPrice ?? (Number(total) - Number(supply)));
                     return {
-                        id: d.id,
                         ...data,
+                        id: d.id,
                         finalPrice: Number(total) || 0,
                         supplyPrice: Number(supply) || 0,
                         vat: Number(vat) || 0
@@ -1030,7 +1066,7 @@ async function listenToQuotes() {
 
                 // 새 고객 메시지(텍스트/파일) 알림 후보(초기 로드 제외 + 상태변화 순간만)
                 const unreadChangedIds = [];
-                if (quotesCache.length > 0) {
+                if (quotesCache.length > 0 && !fromCache && !isInitialQuotesSnapshot) {
                     newQuotesCache.forEach((newQuote) => {
                         const oldQuote = quotesCache.find(old => old.id === newQuote.id);
                         if (newQuote.hasUnreadAdminMessage && (!oldQuote || !oldQuote.hasUnreadAdminMessage)) {
@@ -1049,6 +1085,9 @@ async function listenToQuotes() {
                 }
 
                 quotesCache = newQuotesCache;
+                const activeIds = new Set(quotesCache.map(q => q.id));
+                for (const id of newQuoteIds) if (!activeIds.has(id)) newQuoteIds.delete(id);
+                if (!fromCache) isInitialQuotesSnapshot = false;
                 renderQuotes();
                 updateDashboard();
                 updateRevenueStats();
@@ -1081,17 +1120,21 @@ async function listenToQuotes() {
                     }
                 }
 
-                isInitialQuotesSnapshot = false;
-            });
+            }, onError);
+            } catch (error) { onError(error); }
         }
 
         function renderQuotes() {
             const tbody = document.getElementById('quote-list-body');
             const paginationContainer = document.getElementById('pagination-controls');
-            tbody.innerHTML = '';
-            paginationContainer.innerHTML = ''; // 초기화
+            if (!tbody || !paginationContainer) return;
+            if (!quotesLoaded) {
+                if (quotesSyncError) tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-red-600">접수내역을 불러오지 못했습니다. 재연결을 눌러 주세요.</td></tr>';
+                return;
+            }
+            paginationContainer.replaceChildren();
             
-            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
             const statusFilter = document.getElementById('statusFilter').value;
             const pendingCancelCount = quotesCache.filter(isPendingCancellation).length;
             const pendingFilterButton = document.getElementById('pending-cancel-filter-btn');
@@ -1132,8 +1175,10 @@ async function listenToQuotes() {
                     const contact = getCustomerContact(q);
                     const title = q.orderName || q.title || '';
                     const receiptNo = (q.receiptNo || "").toString();
-                    const searchHaystack = `${receiptNo} ${title} ${name} ${contact}`.toLowerCase();
-                    return (searchTerm === '' || searchHaystack.includes(searchTerm)) && 
+                    const rawPhone = String(getCustomerContactRaw(q));
+                    const searchHaystack = `${receiptNo} ${title} ${name} ${contact} ${rawPhone}`.toLowerCase();
+                    const phoneMatch = /^[\d\s()+.-]+$/.test(searchTerm) && searchTerm.replace(/\D/g, '').length >= 4 && rawPhone.replace(/\D/g, '').includes(searchTerm.replace(/\D/g, ''));
+                    return (searchTerm === '' || searchHaystack.includes(searchTerm) || phoneMatch) && 
                            (statusFilter === 'all'
                             || (statusFilter === '견적요청' && isEstimateRequest(q) && getEstimateDisplayStatus(q) === '견적요청')
                             || (statusFilter === '견적완료' && isEstimateRequest(q) && getEstimateDisplayStatus(q) === '견적완료')
@@ -1143,23 +1188,16 @@ async function listenToQuotes() {
                            );
                 })
                 .sort((a, b) => {
-    // 우선순위: 취소요청(0) → 새접수 NEW(1) → 미확인메시지(2) → 일반(3)
-    const isCancelA = isPendingCancellation(a);
-    const isCancelB = isPendingCancellation(b);
-    const isNewA = newQuoteIds.has(a.id);
-    const isNewB = newQuoteIds.has(b.id);
-
-    const pa = isCancelA ? 0 : (isNewA ? 1 : (a.hasUnreadAdminMessage ? 2 : 3));
-    const pb = isCancelB ? 0 : (isNewB ? 1 : (b.hasUnreadAdminMessage ? 2 : 3));
-    if (pa != pb) return pa - pb;
-
-    const ta = a.createdAt?.seconds || (a.createdAt?.toDate ? +a.createdAt.toDate() : 0) || 0;
-    const tb = b.createdAt?.seconds || (b.createdAt?.toDate ? +b.createdAt.toDate() : 0) || 0;
-    return tb - ta;
+                    const ta = quoteDate(a.createdAt)?.getTime() ?? -Infinity;
+                    const tb = quoteDate(b.createdAt)?.getTime() ?? -Infinity;
+                    return (ta === tb ? 0 : tb > ta ? 1 : -1) || String(a.id).localeCompare(String(b.id));
 });
 
+            const count = document.getElementById('quote-result-count');
+            if (count) count.textContent = `전체 ${quotesCache.length.toLocaleString()}건 · 검색 결과 ${filteredQuotes.length.toLocaleString()}건`;
             if (filteredQuotes.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400">데이터가 없습니다.</td></tr>';
+                currentPage = 1;
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400">조건에 맞는 접수내역이 없습니다.</td></tr>';
                 return;
             }
 
@@ -1180,7 +1218,7 @@ async function listenToQuotes() {
                 tr.tabIndex = 0;
                 tr.setAttribute('aria-label', `${q.orderName || '접수 항목'} 상세보기`);
                 
-                const date = q.createdAt ? q.createdAt.toDate().toLocaleDateString('ko-KR') : '-';
+                const date = quoteDate(q.createdAt)?.toLocaleDateString('ko-KR') || '날짜 미확인';
                 const name = getCustomerName(q);
                 const contact = getCustomerContact(q);
                 const phoneLink = normalizePhoneLink(getCustomerContactRaw(q));
@@ -1296,9 +1334,17 @@ async function listenToQuotes() {
                         </div>
                     </td>
                 `;
-                tbody.appendChild(tr);
+                return tr;
             };
-            paginatedItems.forEach(renderRow);
+            const rows = paginatedItems.map(q => {
+                try { return renderRow(q); } catch (error) {
+                    logger.error('Reception row render failed', q.id, error);
+                    const tr = document.createElement('tr');
+                    const td = document.createElement('td'); td.colSpan = 7; td.className = 'px-6 py-4 text-red-600';
+                    td.textContent = '표시 오류 · 접수번호: ' + (q.receiptNo || q.id); tr.appendChild(td); return tr;
+                }
+            });
+            tbody.replaceChildren(...rows);
 
             // 4. [추가] 페이지네이션 버튼 렌더링
             if (totalPages > 1) {
@@ -1348,7 +1394,7 @@ async function listenToQuotes() {
 function updateDashboard() {
             const today = new Date(); today.setHours(0,0,0,0);
             
-            const newOrders = quotesCache.filter(q => q.createdAt && q.createdAt.toDate() >= today).length;
+            const newOrders = quotesCache.filter(q => (quoteDate(q.createdAt)?.getTime() ?? -Infinity) >= today.getTime()).length;
             const inProgress = quotesCache.filter(q => q.status === '작업중').length;
             const unreadChats = quotesCache.filter(q => q.hasUnreadAdminMessage).length;
             // 답변 안 된 1:1 문의
@@ -1629,7 +1675,7 @@ function updateDashboard() {
         // --- 상세 HTML 생성 (핵심 로직) ---
        function generateDetailedSpecsHtml(quote) {
             const s = sanitizeHTML;
-            const dateStr = quote.createdAt ? new Date(quote.createdAt.toDate()).toLocaleString('ko-KR') : '-';
+            const dateStr = quoteDate(quote.createdAt)?.toLocaleString('ko-KR') || '날짜 미확인';
             const user = usersCache[quote.userId] || {};
             
             // 회원/비회원 판별 로직
@@ -3319,7 +3365,10 @@ async function handleNoticeSave(e) {
         }
     });
 
-	        function setupEventListeners() {
+	        let adminEventsBound = false;
+        function setupEventListeners() {
+            if (adminEventsBound) return;
+            adminEventsBound = true;
 	            // 로그아웃: 세션/토큰 확실히 정리 후 메인으로
 	            document.getElementById('logout-btn').onclick = async () => {
                     // ✅ 로그아웃: 역할/리다이렉트 키까지 확실히 정리 (admin<->index 루프 방지)
@@ -3462,6 +3511,9 @@ async function handleNoticeSave(e) {
             handleTab('image-modal-tabs', 'tab-content');
 
             // 검색/필터
+            document.getElementById('quote-page-size')?.addEventListener('change', event => { itemsPerPage = Number(event.target.value) || 20; currentPage = 1; renderQuotes(); });
+            document.getElementById('quote-reset-filter')?.addEventListener('click', () => { document.getElementById('searchInput').value = ''; document.getElementById('statusFilter').value = 'all'; currentPage = 1; renderQuotes(); });
+            document.getElementById('quote-reconnect')?.addEventListener('click', () => { quoteGeneration++; if (typeof quotesUnsubscribe === 'function') quotesUnsubscribe(); quotesUnsubscribe = null; quotesServerReady = false; isInitialQuotesSnapshot = true; listenToQuotes(); });
             document.getElementById('searchInput')?.addEventListener('input', () => {
                 currentPage = 1;
                 renderQuotes();

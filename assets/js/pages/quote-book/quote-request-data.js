@@ -86,7 +86,7 @@ export function buildQuoteUpdatePayload({
 
   payload.updatedAt = updatedAt;
   payload.status = existing.status || payload.status;
-  if (existing.requestType !== undefined) payload.requestType = existing.requestType;
+  payload.requestType = existing.requestType === 'estimate' ? 'estimate' : 'order';
   if (existing.estimateStatus !== undefined) payload.estimateStatus = existing.estimateStatus;
   if (existing.estimateRequestedAt !== undefined) payload.estimateRequestedAt = existing.estimateRequestedAt;
   if (existing.estimateCompletedAt !== undefined) payload.estimateCompletedAt = existing.estimateCompletedAt;

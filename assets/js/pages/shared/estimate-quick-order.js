@@ -60,7 +60,7 @@ export function confirmEstimateIntent() {
         <p id="estimate-intent-description" class="mt-2 text-base font-bold text-amber-900">견적 요청만으로는 작업이 진행되지 않습니다.</p>
       </div>
       <div class="space-y-4 px-5 py-5">
-        <p class="text-sm leading-relaxed text-slate-700">견적만 요청하면 금액만 확인합니다. 파일을 첨부해도 제작하지 않습니다. 실제 작업을 원하시면 아래의 ‘주문 접수 및 작업 요청’ 버튼을 선택해 주세요.</p>
+        <p class="text-sm leading-relaxed text-slate-700">견적만 요청하면 금액만 확인합니다. 파일을 첨부해도 제작하지 않습니다. 견적만 요청한 내역은 접수 후 30일이 지나면 자동 삭제됩니다. 주문으로 전환한 내역은 보존됩니다. 실제 작업을 원하시면 아래의 ‘주문 접수 및 작업 요청’ 버튼을 선택해 주세요.</p>
         <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm font-bold leading-relaxed text-slate-800"><input id="estimate-intent-check" type="checkbox" class="mt-1 h-5 w-5 shrink-0 accent-amber-700">견적만 요청하면 실제 제작이 진행되지 않는다는 점을 확인했습니다.</label>
         <div class="grid gap-2">
           <button id="estimate-intent-order" type="button" class="rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white">주문 접수 및 작업 요청</button>

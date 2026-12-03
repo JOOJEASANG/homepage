@@ -41,6 +41,9 @@ jobs:
         working-directory: functions
         run: node --check main.js && node --check qna-api.js && node --check index.js && node --check public-feed.js && node --check public-feed-data.js && node --check backfill-public-feed.js
 
+      - name: Test estimate retention
+        run: node --test tests/functions/estimate-retention.spec.cjs
+
       - name: Load Functions module
         working-directory: functions
         run: node -e "const m=require('./main.js'); if(!m.qnaSecure||!m.guestQuoteAccess||!m.aiChat||!m.aiChatConfig) process.exit(1); console.log('functions module load passed')"
@@ -53,6 +56,7 @@ jobs:
           const assert = require('node:assert/strict');
           const endpoints = require('./customer-access.js');
           assert.deepEqual(Object.keys(endpoints).sort(), [
+            'cleanupExpiredEstimates',
             'guestQuoteAccess',
             'qnaSecure',
             'refreshPublicFeed',
@@ -114,7 +118,7 @@ jobs:
           NODE
 
       - name: Deploy customer APIs and public feed refresh
-        run: npx --yes firebase-tools@latest deploy --only functions:guestQuoteAccess,functions:qnaSecure,functions:refreshPublicFeed --project worklist-1e83a --non-interactive
+        run: npx --yes firebase-tools@latest deploy --only functions:guestQuoteAccess,functions:qnaSecure,functions:refreshPublicFeed,functions:cleanupExpiredEstimates --project worklist-1e83a --non-interactive
 
       - name: Backfill current public homepage feeds
         working-directory: functions

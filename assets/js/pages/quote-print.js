@@ -1441,7 +1441,7 @@ if (editState.enabled && editState.quoteId){
 
 // 진행중/완료 상태를 덮어쓰지 않도록 기존 상태 유지 (Firestore Rules: guest status immutable)
      payload.status = existing.status || payload.status;
-     if (existing.requestType !== undefined) payload.requestType = existing.requestType;
+     payload.requestType = existing.requestType === 'estimate' ? 'estimate' : 'order';
      if (existing.estimateStatus !== undefined) payload.estimateStatus = existing.estimateStatus;
      if (existing.estimateRequestedAt !== undefined) payload.estimateRequestedAt = existing.estimateRequestedAt;
      if (existing.estimateCompletedAt !== undefined) payload.estimateCompletedAt = existing.estimateCompletedAt;
