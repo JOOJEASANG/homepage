@@ -75,8 +75,9 @@ async function fixture(page, role = 'admin', realSession = true) {
       return { docs, size: docs.length, empty: !docs.length, forEach: fn => docs.forEach(fn), docChanges: () => docs.map(doc => ({ type: 'added', doc })) };
     };
     export const getDocs = async path => { (window.__fixtureQueries ||= []).push(path); if (window.__fixtureRejectNameQuery && path.filters?.some(filter => filter.field === 'name')) throw Object.assign(new Error('private query denied'), { code: 'permission-denied' }); return snapshotFor(path); };
-    export const onSnapshot = (path, callback) => {
-      const listener = () => callback(snapshotFor(path));
+    export const onSnapshot = (path, options, next) => {
+      const callback = typeof options === 'function' ? options : next;
+      const listener = () => callback({...snapshotFor(path), metadata:{fromCache:path === 'quotes' && window.__fixtureQuotesFromCache === true}});
       listener.qna = path === 'qna' || path.path === 'qna' || (typeof path === 'string' && path.startsWith('qna/'));
       listener.quotes = path === 'quotes';
       (window.__fixtureSnapshotListeners ||= []).push(listener);
