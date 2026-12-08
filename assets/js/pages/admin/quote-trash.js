@@ -2,7 +2,7 @@
 // A minimal placeholder reserves the ID and keeps existing file-retention jobs
 // from treating the attachments as orphaned. Messages and files are untouched.
 export function isTrashedQuote(data) {
-  return data?.isTrashed === true && data?.status === '관리자휴지통';
+  return data?.isTrashed === true;
 }
 export async function changeQuoteTrash({db,doc,runTransaction,serverTimestamp,quoteId,actorUid,action}) {
   if (!quoteId || !actorUid || !['trash','restore'].includes(action)) throw new Error('INVALID_TRASH_ACTION');
