@@ -40,9 +40,10 @@ async function fixture(page, role = 'admin', realSession = true) {
         get: getDoc,
         update: (path, data) => updates.push({ path, data, options: { merge: true } }),
         set: (path, data, options) => updates.push({ path, data, options }),
+        delete: (path) => updates.push({path, remove:true}),
       };
       const result = await callback(tx);
-      for (const update of updates) write(update.path, update.data, update.options);
+      for (const update of updates) { if (update.remove) { if(update.path.startsWith('quote_trash/')) delete (window.__fixtureTrash ||= {})[update.path]; } else write(update.path, update.data, update.options); }
       return result;
     };
     export const getApps = () => [app], getApp = () => app;
@@ -96,6 +97,7 @@ async function fixture(page, role = 'admin', realSession = true) {
       }
       const data = path.startsWith('users/') ? { role: ${JSON.stringify(role)} }
         : path.startsWith('quotes/') ? ((window.__fixtureQuotes || []).find(item => item.id === path.slice(7)) || null)
+        : path.startsWith('quote_trash/') ? ((window.__fixtureTrash || {})[path] || null)
         : path === 'settings/site' ? { maintenance: false, maintenanceMessage: '기존 안내문', qnaApiV2: window.__fixtureSecureQna === true }
         : path === 'settings/print' ? { guideHtml: window.__fixtureGuideHtml || '' }
         : path === 'settings/unitPriceConfig' ? (window.__fixtureUnitPriceConfig || null) : (window.__fixtureSettings||{})[path] || null;
@@ -113,8 +115,9 @@ async function fixture(page, role = 'admin', realSession = true) {
         window.__fixtureQna = (window.__fixtureQna || []).map(item => item.id === path.slice(4) ? { ...item, ...data } : item);
         queueMicrotask(() => window.__fixtureEmitQna?.());
       }
+      if (path.startsWith('quote_trash/')) (window.__fixtureTrash ||= {})[path] = {...data};
       if (path.startsWith('quotes/') && path.split('/').length === 2) {
-        window.__fixtureQuotes = (window.__fixtureQuotes || []).map(item => item.id === path.slice(7) ? { ...item, ...data } : item);
+        window.__fixtureQuotes = (window.__fixtureQuotes || []).map(item => item.id === path.slice(7) ? { ...(options?.merge ? item : {}), ...data, id: item.id } : item);
         queueMicrotask(() => window.__fixtureEmitQuotes?.());
       }
     }
@@ -1346,4 +1349,33 @@ test('reception preserves confirmed rows during offline cache and exposes missin
   await expect(rows.first()).toHaveAttribute('data-quote-id','older');
   await page.locator('#quote-reset-filter').click();
   await expect(rows).toHaveCount(3);
+});
+
+
+test('admin moves a reception into trash and restores it without deleting attachments or messages', async ({page}) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    window.__fixtureQuotes = [{id:'restore-order',userId:'customer',isGuest:false,status:'작업중',productType:'print',orderName:'복원 테스트 주문',receiptNo:'Q-RESTORE',finalPrice:12000,createdAt:1764500000000,attachments:[{name:'original.pdf',path:'quotes/restore-order/attachments/original.pdf'}]}];
+    window.__fixtureChatMessages = {'quotes/restore-order/messages':[{id:'original-message',sender:'customer',text:'원래 상담'}]};
+  });
+  await page.goto('/admin.html',{waitUntil:'domcontentloaded'});
+  const row=page.locator('#quote-list-body tr[data-quote-id="restore-order"]');
+  await expect(row).toBeVisible();
+  await row.locator('.delete-quote-btn').click();
+  await expect(page.locator('#confirmationModal')).toContainText('휴지통');
+  await page.locator('#confirmActionBtn').click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator('#quote-trash-count')).toHaveText('1');
+  await page.locator('#quote-trash-toggle').click();
+  await expect(page.locator('#quote-trash-list')).toContainText('Q-RESTORE');
+  await page.locator('[data-restore-quote="restore-order"]').click();
+  await page.locator('#confirmActionBtn').click();
+  await expect(row).toBeVisible();
+  await expect(page.locator('#quote-trash-count')).toHaveText('0');
+  const result=await page.evaluate(()=>({order:window.__fixtureQuotes[0],messages:window.__fixtureChatMessages['quotes/restore-order/messages'],deletes:window.__fixtureStorageDeleteAttempts||[],archive:window.__fixtureTrash}));
+  expect(result.order.status).toBe('작업중');
+  expect(result.order.attachments[0].name).toBe('original.pdf');
+  expect(result.messages[0].text).toBe('원래 상담');
+  expect(result.deletes).toHaveLength(0);
+  expect(Object.keys(result.archive)).toHaveLength(0);
 });
