@@ -85,7 +85,7 @@ document.addEventListener("DOMContentLoaded", () => initHeader(""));
 await setPersistence(auth, browserLocalPersistence);
 // 변수 초기화
         let quotesCache = [];
-        let privateMemoCache = new Map(), memoUnsubscribe = null, listMemoQuoteId = null;
+        let privateMemoCache = new Map(), memoUnsubscribe = null, listMemoQuoteId = null, listMemoEdit = null;
         const memoViews = new Map(), memoBusy = new Set();
         let trashedQuotesCache = [];
         const trashBusyIds = new Set();
@@ -1139,7 +1139,7 @@ async function listenToQuotes() {
             const paginationContainer = document.getElementById('pagination-controls');
             if (!tbody || !paginationContainer) return;
             if (!quotesLoaded) {
-                if (quotesSyncError) tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-red-600">접수내역을 불러오지 못했습니다. 재연결을 눌러 주세요.</td></tr>';
+                if (quotesSyncError) tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-red-600">접수내역을 불러오지 못했습니다. 재연결을 눌러 주세요.</td></tr>';
                 return;
             }
             paginationContainer.replaceChildren();
@@ -1207,7 +1207,7 @@ async function listenToQuotes() {
             if (count) count.textContent = `전체 ${quotesCache.length.toLocaleString()}건 · 검색 결과 ${filteredQuotes.length.toLocaleString()}건`;
             if (filteredQuotes.length === 0) {
                 currentPage = 1;
-                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400">조건에 맞는 접수내역이 없습니다.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-slate-400">조건에 맞는 접수내역이 없습니다.</td></tr>';
                 return;
             }
 
@@ -1249,7 +1249,7 @@ async function listenToQuotes() {
                 
                 const userBadge = ``;
                 const memos = quoteMemos(q, privateMemoCache.get(q.id));
-                const lastMemo = memos[memos.length-1];
+                const hasMemo = memos.length > 0;
 
                 tr.innerHTML = `
                     <td class="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">${date}</td>
@@ -1262,9 +1262,9 @@ async function listenToQuotes() {
                             ${q.hasUnreadAdminMessage ? '<span class="ml-2 w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0"></span>' : ''}
                             ${newQuoteIds.has(q.id) ? '<span class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-green-50 text-green-700 border border-green-100 flex-shrink-0">NEW</span>' : ''}
                         </div>
-                        <button type="button" class="quote-list-memo-btn" aria-label="관리자 메모 ${sanitizeHTML(q.orderName || '접수 항목')}" data-id="${sanitizeHTML(q.id)}" title="${sanitizeHTML(lastMemo?.text || '관리자 메모 작성')}"><i class="fas fa-sticky-note" aria-hidden="true"></i><span>${lastMemo ? sanitizeHTML(lastMemo.text) : '메모 작성'}</span>${memos.length ? '<small>(' + memos.length + ')</small>' : ''}</button>
                     </td>
-                    <td class="px-6 py-4">
+                    <td class="reception-memo-cell" data-label="메모"><button type="button" class="quote-list-memo-btn ${hasMemo ? 'has-memo' : ''}" data-id="${sanitizeHTML(q.id)}" aria-label="${hasMemo ? '등록된 메모 ' + memos.length + '개 확인' : '관리자 메모 작성'}" title="${hasMemo ? '메모 ' + memos.length + '개 확인' : '메모 작성'}"><i class="fas fa-sticky-note" aria-hidden="true"></i></button></td>
+                    <td class="px-6 py-4 reception-customer-cell">
                         <div class="customer-info-row flex items-center whitespace-nowrap">
                             ${userBadge}
                             <span class="customer-name font-bold text-slate-700">${sanitizeHTML(name)}</span>
@@ -1353,7 +1353,7 @@ async function listenToQuotes() {
                 try { return renderRow(q); } catch (error) {
                     logger.error('Reception row render failed', q.id, error);
                     const tr = document.createElement('tr');
-                    const td = document.createElement('td'); td.colSpan = 7; td.className = 'px-6 py-4 text-red-600';
+                    const td = document.createElement('td'); td.colSpan = 8; td.className = 'px-6 py-4 text-red-600';
                     td.textContent = '표시 오류 · 접수번호: ' + (q.receiptNo || q.id); tr.appendChild(td); return tr;
                 }
             });
@@ -2250,13 +2250,20 @@ try {
                 renderQuotes();
             },error=>{memoUnsubscribe=null;logger.error('Private memo subscription failed',error);});
         }
+        function resetListMemoEditor() {
+            listMemoEdit=null;
+            document.getElementById('list-memo-input').value='';
+            document.getElementById('list-memo-label').textContent='새 메모';
+            document.getElementById('list-memo-save').textContent='저장';
+            document.getElementById('list-memo-cancel-edit').classList.add('hidden');
+        }
         async function openListMemo(quoteId) {
             const quote=quotesCache.find(q=>q.id===quoteId);
             if (!quote) return;
             const dialog=document.getElementById('list-memo-dialog');
             listMemoQuoteId=quoteId;
             document.getElementById('list-memo-title').textContent='관리자 메모 · '+(quote.orderName || quote.receiptNo || quoteId);
-            document.getElementById('list-memo-input').value='';
+            resetListMemoEditor();
             document.getElementById('list-memo-items').textContent='메모 불러오는 중…';
             memoViews.delete(document.getElementById('list-memo-items'));
             if (!dialog.open) dialog.showModal();
@@ -2294,15 +2301,28 @@ try {
                 if (!view.memos[index]) return;
                 let value='';
                 if (action==='delete') { if (!window.confirm('이 메모를 삭제하시겠습니까?')) return; }
-                else { value=window.prompt('메모 내용을 수정하세요:',view.memos[index].text); if (value===null || !value.trim()) return; }
-                await saveAdminMemo(quoteId,action,value,index,view.expected);
+                else if (listId==='list-memo-items') {
+                    listMemoEdit={quoteId,index,expected:view.expected};
+                    input.value=view.memos[index].text;
+                    document.getElementById('list-memo-label').textContent='메모 수정';
+                    document.getElementById('list-memo-save').textContent='수정 저장';
+                    document.getElementById('list-memo-cancel-edit').classList.remove('hidden');
+                    input.focus();
+                    return;
+                } else { value=window.prompt('메모 내용을 수정하세요:',view.memos[index].text); if (value===null || !value.trim()) return; }
+                const saved=await saveAdminMemo(quoteId,action,value,index,view.expected);
+                if (saved && listId==='list-memo-items' && listMemoQuoteId===quoteId && listMemoEdit) resetListMemoEditor();
             });
             form?.addEventListener('submit',async event=>{
                 event.preventDefault();
                 const quoteId=getQuoteId(), text=input.value.trim();
                 if (!text || !quoteId || text.length>2000 || memoBusy.has(quoteId)) return;
-                const saved=await saveAdminMemo(quoteId,'add',text);
-                if (saved && getQuoteId()===quoteId && input.value.trim()===text) input.value='';
+                const edit=listId==='list-memo-items' && listMemoEdit?.quoteId===quoteId ? listMemoEdit : null;
+                const saved=await saveAdminMemo(quoteId,edit?'edit':'add',text,edit?.index,edit?.expected);
+                if (saved && getQuoteId()===quoteId && input.value.trim()===text) {
+                    if (listId==='list-memo-items') resetListMemoEditor();
+                    else input.value='';
+                }
             });
         }
 
@@ -3574,8 +3594,9 @@ async function handleNoticeSave(e) {
 
             bindMemoEditor('memo-list','memo-form','memo-input',()=>currentQuoteId);
             bindMemoEditor('list-memo-items','list-memo-form','list-memo-input',()=>listMemoQuoteId);
+            document.getElementById('list-memo-cancel-edit')?.addEventListener('click',resetListMemoEditor);
             document.getElementById('list-memo-close')?.addEventListener('click',()=>document.getElementById('list-memo-dialog').close());
-            document.getElementById('list-memo-dialog')?.addEventListener('close',()=>{listMemoQuoteId=null;memoViews.delete(document.getElementById('list-memo-items'));});
+            document.getElementById('list-memo-dialog')?.addEventListener('close',()=>{listMemoQuoteId=null;listMemoEdit=null;memoViews.delete(document.getElementById('list-memo-items'));});
             // 메모 패널 토글
             document.getElementById('toggle-memo-btn')?.addEventListener('click', () => {
                 const body = document.getElementById('memo-body');
