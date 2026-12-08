@@ -209,3 +209,18 @@ test('only administrators can atomically trash and restore an order without expo
   assert.equal((await getDoc(doc(customer,'quotes/order/messages/m1'))).data().text,'원본 상담');
   assert.equal((await getDoc(archive)).exists(),false);
 });
+
+
+test('private admin memos cannot be read, listed or changed by customers', async () => {
+  const admin=db('admin'), customer=db('customer');
+  const notes={memos:[{text:'내부 업무 메모'}],updatedAt:serverTimestamp()};
+  await assertSucceeds(setDoc(doc(admin,'quote_admin_memos/order'),notes));
+  await assertSucceeds(getDoc(doc(admin,'quote_admin_memos/order')));
+  await assertFails(getDoc(doc(customer,'quote_admin_memos/order')));
+  await assertFails(getDocs(collection(customer,'quote_admin_memos')));
+  await assertFails(setDoc(doc(customer,'quote_admin_memos/order'),notes));
+  await assertFails(updateDoc(doc(customer,'quotes/order'),{adminMemos:[{text:'위조'}]}));
+  const publicOrder=(await getDoc(doc(customer,'quotes/order'))).data();
+  assert.equal(publicOrder.adminMemos,undefined);
+  await assertFails(setDoc(doc(admin,'quote_admin_memos/missing'),notes));
+});

@@ -119,7 +119,7 @@ service cloud.firestore {
       return request.resource.data.status == '접수완료'
         && !request.resource.data.keys().hasAny([
           'adminFinalPrice', 'adminPrice', 'confirmedPrice', 'paymentStatus',
-          'paidAt', 'adminMemo', 'internalMemo', 'approvedBy', 'completedBy',
+          'paidAt', 'adminMemo', 'adminMemos', 'internalMemo', 'approvedBy', 'completedBy',
           'cancelApprovedAt', 'cancelRejectedAt', 'cancelHandledAt',
           'isTrashed', 'trashDeletedAt', 'trashDeletedBy', 'trashReceiptNo', 'trashOrderName', 'trashCustomerName', 'trashOriginalStatus',
           'holdBy', 'holdPreviousStatus', 'holdAt', 'emailFileStatus', 'emailFileConfirmedAt', 'emailFileReportedAt'
@@ -131,7 +131,7 @@ service cloud.firestore {
     function customerDidNotChangeAdminFields() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
         'adminFinalPrice', 'adminPrice', 'confirmedPrice', 'paymentStatus',
-        'paidAt', 'adminMemo', 'internalMemo', 'approvedBy', 'completedBy',
+        'paidAt', 'adminMemo', 'adminMemos', 'internalMemo', 'approvedBy', 'completedBy',
         'cancelApprovedAt', 'cancelRejectedAt', 'cancelHandledAt',
         'isTrashed', 'trashDeletedAt', 'trashDeletedBy', 'trashReceiptNo', 'trashOrderName', 'trashCustomerName', 'trashOriginalStatus',
           'holdBy', 'holdPreviousStatus', 'holdAt', 'emailFileStatus', 'emailFileConfirmedAt', 'emailFileReportedAt'
@@ -190,6 +190,17 @@ service cloud.firestore {
 
     function isQuoteTrashMarker(data) {
       return ('isTrashed' in data) && data.isTrashed == true;
+    }
+
+    match /quote_admin_memos/{quoteId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && exists(/databases/$(database)/documents/quotes/$(quoteId))
+        && !isQuoteTrashMarker(get(/databases/$(database)/documents/quotes/$(quoteId)).data)
+        && request.resource.data.keys().hasOnly(['memos','updatedAt'])
+        && request.resource.data.memos is list
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
     }
 
     match /quote_trash/{quoteId} {

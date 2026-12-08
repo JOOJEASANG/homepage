@@ -70,7 +70,7 @@ async function fixture(page, role = 'admin', realSession = true) {
         const data = path.startsWith('users/') ? { role: ${JSON.stringify(role)} } : path === 'settings/site' ? { maintenance: false } : (window.__fixtureSettings||{})[path] || null;
         return { exists: () => !!data, data: () => data || {} };
       }
-      let items = path === 'quotes' ? (window.__fixtureQuotes || []) : path === 'qna' ? (window.__fixtureQna || []) : path === 'work_guides' ? (window.__fixtureWorkGuides || []) : path.endsWith('/messages') ? ((window.__fixtureChatMessages || {})[path] || []) : [];
+      let items = path === 'quote_admin_memos' ? Object.entries(window.__fixturePrivateMemos || {}).map(([id,data])=>({id,...data})) : path === 'quotes' ? (window.__fixtureQuotes || []) : path === 'qna' ? (window.__fixtureQna || []) : path === 'work_guides' ? (window.__fixtureWorkGuides || []) : path.endsWith('/messages') ? ((window.__fixtureChatMessages || {})[path] || []) : [];
       for (const filter of source.filters || []) if (filter.field) items = items.filter(item => item[filter.field] === filter.value);
       const docs = items.map(data => ({ id: data.id, data: () => path === 'qna' ? qnaData(data) : ({ ...data }) }));
       return { docs, size: docs.length, empty: !docs.length, forEach: fn => docs.forEach(fn), docChanges: () => docs.map(doc => ({ type: 'added', doc })) };
@@ -97,6 +97,7 @@ async function fixture(page, role = 'admin', realSession = true) {
       }
       const data = path.startsWith('users/') ? { role: ${JSON.stringify(role)} }
         : path.startsWith('quotes/') ? ((window.__fixtureQuotes || []).find(item => item.id === path.slice(7)) || null)
+        : path.startsWith('quote_admin_memos/') ? ((window.__fixturePrivateMemos || {})[path.slice('quote_admin_memos/'.length)] || null)
         : path.startsWith('quote_trash/') ? ((window.__fixtureTrash || {})[path] || null)
         : path === 'settings/site' ? { maintenance: false, maintenanceMessage: '기존 안내문', qnaApiV2: window.__fixtureSecureQna === true }
         : path === 'settings/print' ? { guideHtml: window.__fixtureGuideHtml || '' }
@@ -115,6 +116,7 @@ async function fixture(page, role = 'admin', realSession = true) {
         window.__fixtureQna = (window.__fixtureQna || []).map(item => item.id === path.slice(4) ? { ...item, ...data } : item);
         queueMicrotask(() => window.__fixtureEmitQna?.());
       }
+      if (path.startsWith('quote_admin_memos/')) { (window.__fixturePrivateMemos ||= {})[path.slice('quote_admin_memos/'.length)] = {...data}; (window.__fixtureSnapshotListeners||[]).forEach(fn=>queueMicrotask(fn)); }
       if (path.startsWith('quote_trash/')) (window.__fixtureTrash ||= {})[path] = {...data};
       if (path.startsWith('quotes/') && path.split('/').length === 2) {
         window.__fixtureQuotes = (window.__fixtureQuotes || []).map(item => item.id === path.slice(7) ? { ...(options?.merge ? item : {}), ...data, id: item.id } : item);
@@ -1378,4 +1380,42 @@ test('admin moves a reception into trash and restores it without deleting attach
   expect(result.messages[0].text).toBe('원래 상담');
   expect(result.deletes).toHaveLength(0);
   expect(Object.keys(result.archive)).toHaveLength(0);
+});
+
+
+test('admin memo icon opens a layer, reopens saved text, edits and deletes', async ({page}) => {
+  await fixture(page);
+  await page.addInitScript(()=>{window.__fixtureQuotes=[{id:'memo-order',userId:'customer',status:'작업중',productType:'print',orderName:'메모 테스트',receiptNo:'Q-MEMO',createdAt:1764500000000,finalPrice:10000}];});
+  await page.goto('/admin.html',{waitUntil:'domcontentloaded'});
+  const row=page.locator('tr[data-quote-id="memo-order"]');
+  const button=row.locator('.quote-list-memo-btn');
+  await expect(button).toBeVisible();
+  await expect(button).not.toHaveClass(/has-memo/);
+  await expect(row.locator('td').nth(3)).toHaveClass(/reception-memo-cell/);
+  await expect(row.locator('td').nth(4)).toHaveClass(/reception-customer-cell/);
+  await button.click();
+  await expect(page.locator('#list-memo-dialog')).toBeVisible();
+  await page.locator('#list-memo-input').fill('표지 코팅 확인');
+  await page.locator('#list-memo-save').click();
+  await expect(page.locator('#list-memo-items')).toContainText('표지 코팅 확인');
+  await page.locator('#list-memo-close').click();
+  await expect(button).toHaveClass(/has-memo/);
+  await button.click();
+  await expect(page.locator('#list-memo-items')).toContainText('표지 코팅 확인');
+  await page.locator('#list-memo-items [data-memo-action="edit"]').click();
+  await expect(page.locator('#list-memo-input')).toHaveValue('표지 코팅 확인');
+  await page.locator('#list-memo-input').fill('금요일 납품');
+  await page.locator('#list-memo-save').click();
+  await expect(page.locator('#list-memo-items')).toContainText('금요일 납품');
+  await page.locator('#list-memo-close').click();
+  await button.click();
+  await expect(page.locator('#list-memo-items')).toContainText('금요일 납품');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#list-memo-items [data-memo-action="delete"]').click();
+  await expect(page.locator('#list-memo-items')).toContainText('등록된 메모가 없습니다.');
+  await page.locator('#list-memo-close').click();
+  await expect(button).not.toHaveClass(/has-memo/);
+  const data=await page.evaluate(()=>({memo:window.__fixturePrivateMemos['memo-order'],quote:window.__fixtureQuotes[0]}));
+  expect(data.memo.memos).toHaveLength(0);
+  expect(data.quote.adminMemos).toBeUndefined();
 });

@@ -52,6 +52,17 @@
     ::-webkit-scrollbar-thumb { background: #ccd4dc; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #a8b5c0; }
 
+    body[data-page="admin"] #quote-list-body .quote-list-memo-btn {display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border:1px solid #dbe3e8;border-radius:7px;background:#f3f5f7;color:#8b98a5;vertical-align:middle;}
+    body[data-page="admin"] #quote-list-body .quote-list-memo-btn.has-memo {background:#fef3c7;border-color:#f4cc71;color:#b45309;}
+    body[data-page="admin"] #quote-list-body .quote-list-memo-btn:hover {filter:brightness(.94);}
+    body[data-page="admin"] #quote-list-body .quote-list-memo-btn:focus-visible {outline:2px solid #15803d;outline-offset:2px;}
+    #list-memo-dialog {width:min(540px,calc(100% - 24px));max-height:85vh;overflow:auto;margin:auto;padding:20px;border:1px solid #e2e8f0;border-radius:14px;background:white;color:#1a2332;}
+    #list-memo-dialog::backdrop {background:rgba(15,23,42,.55);}
+    .admin-note-row {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px;background:#fffbeb;border:1px solid #f1dfab;border-radius:8px;margin-bottom:8px;font-size:13px;}
+    .admin-note-content {min-width:0;overflow-wrap:anywhere;flex:1;}
+    .admin-note-content small {display:block;color:#92400e;font-size:11px;margin-top:5px;}
+    .admin-note-controls {display:flex;gap:4px;flex:none;}
+    .admin-note-controls button {padding:4px 7px;font-size:11px;}
     /* ── 폼 요소 ── */
     .form-input, .form-select, .form-textarea {
         background: var(--surface);
@@ -582,7 +593,7 @@
 </style>
 
     <script src="assets/js/naver-analytics.js" defer></script>
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261126-chat-images">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261208-memo-column">
     <style id="admin-mobile-customer-contact-fix">
       /* 모바일 접수 목록: 고객명, 연락처, 작은 통화/문자 버튼을 한 줄로 표시합니다. */
       @media (max-width: 1279px) {
@@ -1019,6 +1030,7 @@
                 <col class="reception-col-date">
                 <col class="reception-col-number">
                 <col class="reception-col-order">
+                <col class="reception-col-memo">
                 <col class="reception-col-customer">
                 <col class="reception-col-price">
                 <col class="reception-col-status">
@@ -1029,6 +1041,7 @@
                     <th scope="col" class="px-6 py-4">접수일</th>
                     <th scope="col" class="px-6 py-4">접수번호</th>
 <th scope="col" class="px-6 py-4">주문 정보</th>
+                    <th scope="col" class="reception-memo-cell">메모</th>
                     <th scope="col" class="px-6 py-4">고객 정보</th>
                     <th scope="col" class="px-6 py-4 text-right">금액</th>
                     <th scope="col" class="px-6 py-4 text-center">상태</th>
@@ -1037,7 +1050,7 @@
             </thead>
             <tbody id="quote-list-body" class="divide-y divide-slate-100">
                 <tr id="loading-indicator">
-                    <td colspan="7" class="text-center py-16">
+                    <td colspan="8" class="text-center py-16">
                         <div class="flex flex-col items-center justify-center text-slate-400">
                             <i class="fas fa-circle-notch fa-spin text-2xl mb-3 text-brand-500"></i>
                             <span class="text-xs">데이터를 불러오는 중입니다...</span>
@@ -1431,7 +1444,7 @@
                         <div id="memo-body" class="hidden px-4 pb-3 bg-yellow-50/40">
                             <div id="memo-list" class="space-y-2 mb-2 max-h-32 overflow-y-auto"></div>
                             <form id="memo-form" class="flex gap-2">
-                                <input id="memo-input" type="text" class="form-input flex-grow text-xs py-1.5" placeholder="메모 입력 후 저장">
+                                <input id="memo-input" type="text" maxlength="2000" class="form-input flex-grow text-xs py-1.5" placeholder="메모 입력 후 저장">
                                 <button type="submit" class="btn btn-sm bg-yellow-400 hover:bg-yellow-500 text-yellow-900 border-0 font-bold whitespace-nowrap">저장</button>
                             </form>
                         </div>
@@ -1533,6 +1546,12 @@
         </div>
     </div>
     
+    <dialog id="list-memo-dialog" aria-labelledby="list-memo-title">
+        <div class="flex items-center justify-between gap-3 mb-3"><h2 id="list-memo-title" class="font-bold text-lg break-all">관리자 메모</h2><button type="button" id="list-memo-close" class="btn btn-secondary" aria-label="메모 닫기">나가기</button></div>
+        <p class="text-xs text-slate-500 mb-3">관리자 내부 업무용 메모입니다. 고객 상담 메시지로 전송되지 않습니다.</p>
+        <div id="list-memo-items" class="max-h-64 overflow-y-auto mb-3" aria-live="polite"></div>
+        <form id="list-memo-form" class="space-y-2"><label id="list-memo-label" for="list-memo-input" class="text-sm font-bold">새 메모</label><textarea id="list-memo-input" class="form-textarea" rows="3" maxlength="2000" required placeholder="작업 요청, 특이사항 등을 입력하세요."></textarea><div class="flex justify-end gap-2"><button type="button" id="list-memo-cancel-edit" class="btn btn-secondary hidden">수정 취소</button><button type="submit" id="list-memo-save" class="btn btn-primary">저장</button></div></form>
+    </dialog>
     <div id="confirmationModal" class="fixed inset-0 modal-bg flex items-center justify-center p-4 hidden z-[80]">
         <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-sm text-center border border-slate-100">
             <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
@@ -1647,7 +1666,7 @@ async function hardLogout(redirectUrl = 'index.html') {
 
 
 
-<script type="module" src="assets/js/pages/admin.js?v=20261208-trash"></script>
+<script type="module" src="assets/js/pages/admin.js?v=20261208-memo-column"></script>
 <script>
 /* 연락처 진단: ?contactDebug=1 일 때만 표시, 고객 개인정보는 노출하지 않습니다. */
 (function () {
@@ -1701,7 +1720,7 @@ async function hardLogout(redirectUrl = 'index.html') {
   }
   function ensureActions() {
     for (const row of list.querySelectorAll('tr[data-quote-id]')) {
-      const cell = row.cells[3];
+      const cell = row.querySelector('.reception-customer-cell') || row.querySelector('.customer-info-row')?.closest('td') || row.cells[row.cells.length === 8 ? 4 : 3];
       if (!cell) continue;
       let actions = cell.querySelector('.mobile-contact-actions');
       // 최신/구형 목록 양쪽에서 번호를 찾습니다. 접수번호나 상품번호는 사용하지 않습니다.
