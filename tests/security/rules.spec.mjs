@@ -2,7 +2,7 @@ import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteField, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteField, serverTimestamp, writeBatch, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getBytes } from 'firebase/storage';
 
 // Never run these write tests against production services.
@@ -173,4 +173,39 @@ test('studio public settings are readable but only admins can publish; private d
  const path='public/print-studio/templates/test-file.jpg';
  await assertFails(uploadBytes(ref(env.authenticatedContext('customer').storage(),path),new Uint8Array([1,2,3]),{contentType:'image/jpeg'}));
  await assertSucceeds(uploadBytes(ref(env.authenticatedContext('admin').storage(),path),new Uint8Array([1,2,3]),{contentType:'image/jpeg'}));
+});
+
+
+test('only administrators can atomically trash and restore an order without exposing its data', async () => {
+  const original = quote({ receiptNo:'Q-100', orderName:'원본 주문', attachments:[{path:'quotes/order/attachments/test.pdf'}] });
+  await seed({'quotes/order':original,'quotes/order/messages/m1':{sender:'customer',text:'원본 상담'}});
+  const admin = db('admin'), customer = db('customer');
+  const marker = {isTrashed:true,status:'관리자휴지통',trashDeletedAt:serverTimestamp(),trashDeletedBy:'admin',trashReceiptNo:'Q-100',trashOrderName:'원본 주문',trashCustomerName:'고객',trashOriginalStatus:'접수완료'};
+  const active = doc(admin,'quotes/order'), archive = doc(admin,'quote_trash/order');
+  await assertFails(setDoc(archive,original));
+  await assertFails(setDoc(active,marker));
+  await assertFails(setDoc(doc(customer,'quote_trash/order'),original));
+  await assertFails(updateDoc(doc(customer,'quotes/order'),{isTrashed:true}));
+  const trash = writeBatch(admin);
+  trash.set(archive,original);
+  trash.set(active,marker);
+  await assertSucceeds(trash.commit());
+  assert.equal((await getDoc(active)).data().isTrashed,true);
+  assert.deepEqual((await getDoc(archive)).data(),original);
+  await assertFails(getDoc(doc(customer,'quotes/order')));
+  await assertFails(getDoc(doc(customer,'quote_trash/order')));
+  await assertFails(getDoc(doc(customer,'quotes/order/messages/m1')));
+  await assertFails(setDoc(doc(customer,'quotes/order'),original));
+  await assertFails(deleteDoc(active));
+  await assertFails(updateDoc(active,{status:'접수완료'}));
+  await assertFails(deleteDoc(archive));
+  await assertFails(setDoc(active,original));
+  assert.equal((await getDocs(query(collection(customer,'quotes'),where('userId','==','customer')))).size,0);
+  const restore = writeBatch(admin);
+  restore.set(active,original);
+  restore.delete(archive);
+  await assertSucceeds(restore.commit());
+  assert.deepEqual((await getDoc(doc(customer,'quotes/order'))).data(),original);
+  assert.equal((await getDoc(doc(customer,'quotes/order/messages/m1'))).data().text,'원본 상담');
+  assert.equal((await getDoc(archive)).exists(),false);
 });
