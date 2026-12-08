@@ -17,5 +17,5 @@ test('transaction rechecks conversion and deletes eligible estimate atomically',
   assert.equal(writes.length,0);
   data=base;
   assert.equal(await deleteExpiredEstimate(db,ref,now,()=>0),true);
-  assert.deepEqual(writes.map(w=>w.slice(0,2)),[['delete','message'],['set','audit_logs'],['set','estimate_cleanup_queue'],['delete',ref]]);
+  assert.deepEqual(writes.map(w=>w.slice(0,2)),[['delete','message'],['set','audit_logs'],['set','estimate_cleanup_queue'],['delete','quote_admin_memos'],['delete',ref]]);
 });
