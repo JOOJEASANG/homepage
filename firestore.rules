@@ -121,6 +121,7 @@ service cloud.firestore {
           'adminFinalPrice', 'adminPrice', 'confirmedPrice', 'paymentStatus',
           'paidAt', 'adminMemo', 'internalMemo', 'approvedBy', 'completedBy',
           'cancelApprovedAt', 'cancelRejectedAt', 'cancelHandledAt',
+          'isTrashed', 'trashDeletedAt', 'trashDeletedBy', 'trashReceiptNo', 'trashOrderName', 'trashCustomerName', 'trashOriginalStatus',
           'holdBy', 'holdPreviousStatus', 'holdAt', 'emailFileStatus', 'emailFileConfirmedAt', 'emailFileReportedAt'
         ])
 
@@ -132,7 +133,8 @@ service cloud.firestore {
         'adminFinalPrice', 'adminPrice', 'confirmedPrice', 'paymentStatus',
         'paidAt', 'adminMemo', 'internalMemo', 'approvedBy', 'completedBy',
         'cancelApprovedAt', 'cancelRejectedAt', 'cancelHandledAt',
-        'holdBy', 'holdPreviousStatus', 'holdAt', 'emailFileStatus', 'emailFileConfirmedAt', 'emailFileReportedAt'
+        'isTrashed', 'trashDeletedAt', 'trashDeletedBy', 'trashReceiptNo', 'trashOrderName', 'trashCustomerName', 'trashOriginalStatus',
+          'holdBy', 'holdPreviousStatus', 'holdAt', 'emailFileStatus', 'emailFileConfirmedAt', 'emailFileReportedAt'
       ])
       && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastEditedBy'])
           || request.resource.data.lastEditedBy == 'customer');
@@ -186,6 +188,22 @@ service cloud.firestore {
         ]);
     }
 
+    function isQuoteTrashMarker(data) {
+      return ('isTrashed' in data) && data.isTrashed == true;
+    }
+
+    match /quote_trash/{quoteId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data == get(/databases/$(database)/documents/quotes/$(quoteId)).data
+        && !isQuoteTrashMarker(request.resource.data)
+        && isQuoteTrashMarker(getAfter(/databases/$(database)/documents/quotes/$(quoteId)).data);
+      allow update: if false;
+      allow delete: if isAdmin()
+        && isQuoteTrashMarker(get(/databases/$(database)/documents/quotes/$(quoteId)).data)
+        && getAfter(/databases/$(database)/documents/quotes/$(quoteId)).data == resource.data;
+    }
+
     match /quotes/{quoteId} {
       allow read: if isAdmin() || isMemberQuoteOwner(resource) || canReadGuestQuote(resource);
 
@@ -209,7 +227,19 @@ service cloud.firestore {
           )
         );
 
-      allow update: if isAdmin()
+      allow update: if (isAdmin() && (
+          (!isQuoteTrashMarker(resource.data) && !isQuoteTrashMarker(request.resource.data))
+          || (!isQuoteTrashMarker(resource.data) && isQuoteTrashMarker(request.resource.data)
+            && request.resource.data.keys().hasOnly(['isTrashed','status','trashDeletedAt','trashDeletedBy','trashReceiptNo','trashOrderName','trashCustomerName','trashOriginalStatus'])
+            && request.resource.data.status == '관리자휴지통'
+            && request.resource.data.trashDeletedBy == request.auth.uid
+            && !exists(/databases/$(database)/documents/quote_trash/$(quoteId))
+            && getAfter(/databases/$(database)/documents/quote_trash/$(quoteId)).data == resource.data)
+          || (isQuoteTrashMarker(resource.data)
+            && !isQuoteTrashMarker(request.resource.data)
+            && request.resource.data == get(/databases/$(database)/documents/quote_trash/$(quoteId)).data
+            && !existsAfter(/databases/$(database)/documents/quote_trash/$(quoteId)))
+        ))
         || isGuestClaimToMember()
         || ((isMemberQuoteOwner(resource) || isGuestOwnerUpdate()) && customerHoldIsSafe())
 
@@ -229,7 +259,7 @@ service cloud.firestore {
         )
         || ((isMemberQuoteOwner(resource) || isGuestOwnerUpdate()) && isChatMetaOnlyUpdate());
 
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() && !isQuoteTrashMarker(resource.data);
 
       function quoteDoc() {
         return get(/databases/$(database)/documents/quotes/$(quoteId));
