@@ -1383,20 +1383,39 @@ test('admin moves a reception into trash and restores it without deleting attach
 });
 
 
-test('admin adds a private memo directly from the reception list and sees its preview', async ({page}) => {
+test('admin memo icon opens a layer, reopens saved text, edits and deletes', async ({page}) => {
   await fixture(page);
   await page.addInitScript(()=>{window.__fixtureQuotes=[{id:'memo-order',userId:'customer',status:'작업중',productType:'print',orderName:'메모 테스트',receiptNo:'Q-MEMO',createdAt:1764500000000,finalPrice:10000}];});
   await page.goto('/admin.html',{waitUntil:'domcontentloaded'});
-  const button=page.locator('tr[data-quote-id="memo-order"] .quote-list-memo-btn');
-  await expect(button).toContainText('메모 작성');
+  const row=page.locator('tr[data-quote-id="memo-order"]');
+  const button=row.locator('.quote-list-memo-btn');
+  await expect(button).toBeVisible();
+  await expect(button).not.toHaveClass(/has-memo/);
+  await expect(row.locator('td').nth(3)).toHaveClass(/reception-memo-cell/);
+  await expect(row.locator('td').nth(4)).toHaveClass(/reception-customer-cell/);
   await button.click();
   await expect(page.locator('#list-memo-dialog')).toBeVisible();
   await page.locator('#list-memo-input').fill('표지 코팅 확인');
-  await page.locator('#list-memo-form button[type=submit]').click();
+  await page.locator('#list-memo-save').click();
   await expect(page.locator('#list-memo-items')).toContainText('표지 코팅 확인');
   await page.locator('#list-memo-close').click();
-  await expect(button).toContainText('표지 코팅 확인');
+  await expect(button).toHaveClass(/has-memo/);
+  await button.click();
+  await expect(page.locator('#list-memo-items')).toContainText('표지 코팅 확인');
+  await page.locator('#list-memo-items [data-memo-action="edit"]').click();
+  await expect(page.locator('#list-memo-input')).toHaveValue('표지 코팅 확인');
+  await page.locator('#list-memo-input').fill('금요일 납품');
+  await page.locator('#list-memo-save').click();
+  await expect(page.locator('#list-memo-items')).toContainText('금요일 납품');
+  await page.locator('#list-memo-close').click();
+  await button.click();
+  await expect(page.locator('#list-memo-items')).toContainText('금요일 납품');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#list-memo-items [data-memo-action="delete"]').click();
+  await expect(page.locator('#list-memo-items')).toContainText('등록된 메모가 없습니다.');
+  await page.locator('#list-memo-close').click();
+  await expect(button).not.toHaveClass(/has-memo/);
   const data=await page.evaluate(()=>({memo:window.__fixturePrivateMemos['memo-order'],quote:window.__fixtureQuotes[0]}));
-  expect(data.memo.memos[0].text).toBe('표지 코팅 확인');
+  expect(data.memo.memos).toHaveLength(0);
   expect(data.quote.adminMemos).toBeUndefined();
 });
