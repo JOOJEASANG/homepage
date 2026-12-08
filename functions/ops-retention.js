@@ -11,7 +11,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const FILE_RETENTION_DAYS = 30;
 const BACKUP_RETENTION_DAYS = 30;
 const BACKUP_COLLECTIONS = [
-  'settings', 'users', 'quotes', 'qna', 'notices', 'faq',
+  'settings', 'users', 'quotes', 'quote_trash', 'qna', 'notices', 'faq',
   'workGuideTabs', 'work_guides', 'cannedResponses',
 ];
 
