@@ -52,6 +52,17 @@
     ::-webkit-scrollbar-thumb { background: #ccd4dc; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #a8b5c0; }
 
+    .quote-list-memo-btn {display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;margin-top:5px;padding:3px 7px;border:1px solid #f1dfab;border-radius:6px;background:#fffbeb;color:#854d0e;font-size:12px;text-align:left;}
+    .quote-list-memo-btn span {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+    .quote-list-memo-btn i,.quote-list-memo-btn small {flex:none;}
+    .quote-list-memo-btn:hover {background:#fef3c7;}
+    #list-memo-dialog {width:min(540px,calc(100% - 24px));max-height:85vh;overflow:auto;margin:auto;padding:20px;border:1px solid #e2e8f0;border-radius:14px;background:white;color:#1a2332;}
+    #list-memo-dialog::backdrop {background:rgba(15,23,42,.55);}
+    .admin-note-row {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:10px;background:#fffbeb;border:1px solid #f1dfab;border-radius:8px;margin-bottom:8px;font-size:13px;}
+    .admin-note-content {min-width:0;overflow-wrap:anywhere;flex:1;}
+    .admin-note-content small {display:block;color:#92400e;font-size:11px;margin-top:5px;}
+    .admin-note-controls {display:flex;gap:4px;flex:none;}
+    .admin-note-controls button {padding:4px 7px;font-size:11px;}
     /* ── 폼 요소 ── */
     .form-input, .form-select, .form-textarea {
         background: var(--surface);
@@ -1431,7 +1442,7 @@
                         <div id="memo-body" class="hidden px-4 pb-3 bg-yellow-50/40">
                             <div id="memo-list" class="space-y-2 mb-2 max-h-32 overflow-y-auto"></div>
                             <form id="memo-form" class="flex gap-2">
-                                <input id="memo-input" type="text" class="form-input flex-grow text-xs py-1.5" placeholder="메모 입력 후 저장">
+                                <input id="memo-input" type="text" maxlength="2000" class="form-input flex-grow text-xs py-1.5" placeholder="메모 입력 후 저장">
                                 <button type="submit" class="btn btn-sm bg-yellow-400 hover:bg-yellow-500 text-yellow-900 border-0 font-bold whitespace-nowrap">저장</button>
                             </form>
                         </div>
@@ -1533,6 +1544,12 @@
         </div>
     </div>
     
+    <dialog id="list-memo-dialog" aria-labelledby="list-memo-title">
+        <div class="flex items-center justify-between gap-3 mb-3"><h2 id="list-memo-title" class="font-bold text-lg break-all">관리자 메모</h2><button type="button" id="list-memo-close" class="btn btn-secondary" aria-label="메모 닫기">닫기</button></div>
+        <p class="text-xs text-slate-500 mb-3">관리자 내부 업무용 메모입니다. 고객 상담 메시지로 전송되지 않습니다.</p>
+        <div id="list-memo-items" class="max-h-64 overflow-y-auto mb-3" aria-live="polite"></div>
+        <form id="list-memo-form" class="space-y-2"><label for="list-memo-input" class="text-sm font-bold">새 메모</label><textarea id="list-memo-input" class="form-textarea" rows="3" maxlength="2000" required placeholder="작업 요청, 특이사항 등을 입력하세요."></textarea><div class="flex justify-end"><button type="submit" class="btn btn-primary">저장</button></div></form>
+    </dialog>
     <div id="confirmationModal" class="fixed inset-0 modal-bg flex items-center justify-center p-4 hidden z-[80]">
         <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-sm text-center border border-slate-100">
             <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
@@ -1647,7 +1664,7 @@ async function hardLogout(redirectUrl = 'index.html') {
 
 
 
-<script type="module" src="assets/js/pages/admin.js?v=20261208-trash"></script>
+<script type="module" src="assets/js/pages/admin.js?v=20261208-memos"></script>
 <script>
 /* 연락처 진단: ?contactDebug=1 일 때만 표시, 고객 개인정보는 노출하지 않습니다. */
 (function () {
