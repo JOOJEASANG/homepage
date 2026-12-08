@@ -31,6 +31,7 @@ import { downloadAttachmentZip } from "./admin/attachment-zip.js";
 import { renderChatAttachment, safeChatFileUrl, bindChatImageViewer, syncChatImageViewer, deleteChatAttachment, quoteAttachmentStoragePath } from "./shared/chat-attachments.js?v=20261126-audit";
 import { createChatUploadSession, uniqueUploadName } from "./shared/chat-upload-session.js";
 bindChatImageViewer();
+import { quoteMemos, memoVersion, mutateQuoteMemo } from "./admin/quote-memos.js?v=1";
 import { isTrashedQuote, changeQuoteTrash } from "./admin/quote-trash.js?v=1";
 import { monthlyRevenue, renderMonthlyRevenue } from "./admin/monthly-revenue.js?v=20261125-calendar-year";
 
@@ -84,6 +85,8 @@ document.addEventListener("DOMContentLoaded", () => initHeader(""));
 await setPersistence(auth, browserLocalPersistence);
 // 변수 초기화
         let quotesCache = [];
+        let privateMemoCache = new Map(), memoUnsubscribe = null, listMemoQuoteId = null;
+        const memoViews = new Map(), memoBusy = new Set();
         let trashedQuotesCache = [];
         const trashBusyIds = new Set();
         let quotesUnsubscribe = null, quotesLoaded = false, quotesSyncError = false, quotesServerReady = false, quoteGeneration = 0;
@@ -1245,6 +1248,8 @@ async function listenToQuotes() {
                 }
                 
                 const userBadge = ``;
+                const memos = quoteMemos(q, privateMemoCache.get(q.id));
+                const lastMemo = memos[memos.length-1];
 
                 tr.innerHTML = `
                     <td class="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">${date}</td>
@@ -1257,6 +1262,7 @@ async function listenToQuotes() {
                             ${q.hasUnreadAdminMessage ? '<span class="ml-2 w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0"></span>' : ''}
                             ${newQuoteIds.has(q.id) ? '<span class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-green-50 text-green-700 border border-green-100 flex-shrink-0">NEW</span>' : ''}
                         </div>
+                        <button type="button" class="quote-list-memo-btn" aria-label="관리자 메모 ${sanitizeHTML(q.orderName || '접수 항목')}" data-id="${sanitizeHTML(q.id)}" title="${sanitizeHTML(lastMemo?.text || '관리자 메모 작성')}"><i class="fas fa-sticky-note" aria-hidden="true"></i><span>${lastMemo ? sanitizeHTML(lastMemo.text) : '메모 작성'}</span>${memos.length ? '<small>(' + memos.length + ')</small>' : ''}</button>
                     </td>
                     <td class="px-6 py-4">
                         <div class="customer-info-row flex items-center whitespace-nowrap">
@@ -2204,37 +2210,100 @@ try {
         });
 
         // --- 기타 기능 (메모, 파일목록) ---
-        async function loadMemo(quoteId) {
-            const docRef = doc(db, "quotes", quoteId);
-            const snap = await getDoc(docRef);
-            const list = document.getElementById('memo-list');
-            list.innerHTML = '';
-            
-            if(snap.exists() && snap.data().adminMemos) {
-                const memos = snap.data().adminMemos;
-                if (memos.length === 0) {
-                    list.innerHTML = '<p class="text-center text-xs text-slate-400 py-4">등록된 메모가 없습니다.</p>';
-                    return;
-                }
-
-                memos.forEach((m, index) => {
-                    const div = document.createElement('div');
-                    // group 클래스 추가 (hover시 버튼 보이기 위해)
-                    div.className = "bg-yellow-100 p-3 rounded text-sm text-yellow-900 border border-yellow-200 shadow-sm relative group";
-                    div.innerHTML = `
-                        <div class="whitespace-pre-wrap">${sanitizeHTML(m.text)}</div>
-                        <div class="text-[10px] text-yellow-600 mt-1 text-right">${m.createdAt ? new Date(m.createdAt.seconds ? m.createdAt.toDate() : m.createdAt).toLocaleString('ko-KR') : ''}</div>
-                        
-                        <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-yellow-100/80 backdrop-blur-sm rounded">
-                            <button class="edit-memo-btn w-6 h-6 flex items-center justify-center rounded bg-white text-blue-500 hover:text-blue-700 shadow-sm border border-yellow-200" data-index="${index}" title="수정"><i class="fas fa-pen text-xs"></i></button>
-                            <button class="delete-memo-btn w-6 h-6 flex items-center justify-center rounded bg-white text-red-500 hover:text-red-700 shadow-sm border border-yellow-200" data-index="${index}" title="삭제"><i class="fas fa-trash text-xs"></i></button>
-                        </div>
-                    `;
-                    list.appendChild(div);
-                });
-            } else {
-                list.innerHTML = '<p class="text-center text-xs text-slate-400 py-4">등록된 메모가 없습니다.</p>';
+        function renderMemoView(list, quoteId, memos) {
+            if (!list) return;
+            memoViews.set(list,{quoteId,expected:memoVersion(memos),memos});
+            list.replaceChildren();
+            if (!memos.length) {
+                const empty=document.createElement('p'); empty.className='text-xs text-slate-400 py-3'; empty.textContent='등록된 메모가 없습니다.'; list.append(empty);
             }
+            memos.forEach((memo,index)=>{
+                const row=document.createElement('div'); row.className='admin-note-row';
+                const body=document.createElement('div'); body.className='admin-note-content';
+                const value=document.createElement('div'); value.textContent=memo.text; value.style.whiteSpace='pre-wrap';
+                const date=document.createElement('small'); date.textContent=quoteDate(memo.createdAt)?.toLocaleString('ko-KR') || '';
+                body.append(value,date);
+                const controls=document.createElement('div'); controls.className='admin-note-controls';
+                for (const [action,label] of [['edit','수정'],['delete','삭제']]) {
+                    const button=document.createElement('button'); button.type='button'; button.className='btn btn-secondary'; button.textContent=label; button.dataset.memoAction=action; button.dataset.index=String(index); button.disabled=memoBusy.has(quoteId); controls.append(button);
+                }
+                row.append(body,controls); list.append(row);
+            });
+        }
+        function renderMemoViews(quoteId, memos) {
+            if (currentQuoteId===quoteId) renderMemoView(document.getElementById('memo-list'),quoteId,memos);
+            if (listMemoQuoteId===quoteId) renderMemoView(document.getElementById('list-memo-items'),quoteId,memos);
+        }
+        async function loadMemo(quoteId) {
+            try {
+                const [snap,notes]=await Promise.all([getDoc(doc(db,'quotes',quoteId)),getDoc(doc(db,'quote_admin_memos',quoteId))]);
+                if (!snap.exists() || isTrashedQuote(snap.data())) throw Error('QUOTE_UNAVAILABLE');
+                const memos=quoteMemos(snap.data(),notes.exists()?notes.data():null);
+                renderMemoViews(quoteId,memos);
+            } catch(error) { logger.error('Memo load failed',error); showToast('관리자 메모를 불러오지 못했습니다.','error'); }
+        }
+        function listenToPrivateMemos() {
+            if (memoUnsubscribe) return;
+            memoUnsubscribe=onSnapshot(collection(db,'quote_admin_memos'),{includeMetadataChanges:true},snap=>{
+                if (snap.metadata?.fromCache && privateMemoCache.size) return;
+                privateMemoCache=new Map(snap.docs.map(d=>[d.id,d.data()]));
+                renderQuotes();
+            },error=>{memoUnsubscribe=null;logger.error('Private memo subscription failed',error);});
+        }
+        async function openListMemo(quoteId) {
+            const quote=quotesCache.find(q=>q.id===quoteId);
+            if (!quote) return;
+            const dialog=document.getElementById('list-memo-dialog');
+            listMemoQuoteId=quoteId;
+            document.getElementById('list-memo-title').textContent='관리자 메모 · '+(quote.orderName || quote.receiptNo || quoteId);
+            document.getElementById('list-memo-input').value='';
+            document.getElementById('list-memo-items').textContent='메모 불러오는 중…';
+            memoViews.delete(document.getElementById('list-memo-items'));
+            if (!dialog.open) dialog.showModal();
+            await loadMemo(quoteId);
+        }
+        async function saveAdminMemo(quoteId,action,text,index,expected) {
+            if (!quoteId || memoBusy.has(quoteId)) return false;
+            memoBusy.add(quoteId);
+            try {
+                const memos=await mutateQuoteMemo({db,doc,runTransaction,deleteField,serverTimestamp,quoteId,action,text,index,expected});
+                const quote=quotesCache.find(q=>q.id===quoteId);
+                if (quote) delete quote.adminMemos;
+                privateMemoCache.set(quoteId,{memos});
+                renderQuotes();
+                renderMemoViews(quoteId,memos);
+                showToast('관리자 메모가 '+(action==='delete'?'삭제':action==='edit'?'수정':'저장')+'되었습니다.','success');
+                return true;
+            } catch(error) {
+                logger.error('Memo save failed',error);
+                showToast(error.message==='MEMO_CHANGED'?'메모가 변경되었습니다. 다시 확인해 주세요.':error.message==='MEMO_LIMIT'?'메모는 접수건당 최대 100개까지 저장할 수 있습니다.':'메모 처리에 실패했습니다. 내용을 확인해 주세요.','error');
+                await loadMemo(quoteId);
+                return false;
+            } finally {
+                memoBusy.delete(quoteId);
+                for (const [list,view] of memoViews) if (view.quoteId===quoteId) renderMemoView(list,quoteId,view.memos);
+            }
+        }
+        function bindMemoEditor(listId,formId,inputId,getQuoteId) {
+            const list=document.getElementById(listId), form=document.getElementById(formId), input=document.getElementById(inputId);
+            list?.addEventListener('click', async event=>{
+                const button=event.target.closest('[data-memo-action]');
+                const view=memoViews.get(list), quoteId=getQuoteId();
+                if (!button || !view || view.quoteId!==quoteId) return;
+                const index=Number(button.dataset.index), action=button.dataset.memoAction;
+                if (!view.memos[index]) return;
+                let value='';
+                if (action==='delete') { if (!window.confirm('이 메모를 삭제하시겠습니까?')) return; }
+                else { value=window.prompt('메모 내용을 수정하세요:',view.memos[index].text); if (value===null || !value.trim()) return; }
+                await saveAdminMemo(quoteId,action,value,index,view.expected);
+            });
+            form?.addEventListener('submit',async event=>{
+                event.preventDefault();
+                const quoteId=getQuoteId(), text=input.value.trim();
+                if (!text || !quoteId || text.length>2000 || memoBusy.has(quoteId)) return;
+                const saved=await saveAdminMemo(quoteId,'add',text);
+                if (saved && getQuoteId()===quoteId && input.value.trim()===text) input.value='';
+            });
         }
 
 // ── 첨부파일 목록 불러오기 ─────────────────────────────────────
@@ -2315,80 +2384,6 @@ function loadFiles(quoteId) {
                 logger.warn('Chat file deletion failed',error);
                 showToast('파일 삭제를 완료하지 못했습니다. 다시 시도해 주세요.', 'error');
             } finally { deletingChatFiles.delete(key); button.disabled = false; }
-        });
-
-        // [추가] 메모 리스트 클릭 이벤트 (수정/삭제 처리)
-        document.getElementById('memo-list')?.addEventListener('click', async (e) => {
-            const editBtn = e.target.closest('.edit-memo-btn');
-            const deleteBtn = e.target.closest('.delete-memo-btn');
-            
-            if (!currentQuoteId) return;
-
-            // 삭제 기능
-            if (deleteBtn) {
-                if (!confirm("이 메모를 삭제하시겠습니까?")) return;
-                
-                try {
-                    const index = parseInt(deleteBtn.dataset.index);
-                    const docRef = doc(db, "quotes", currentQuoteId);
-                    const snap = await getDoc(docRef);
-                    let memos = snap.data().adminMemos || [];
-                    
-                    memos.splice(index, 1); // 배열에서 해당 인덱스 삭제
-                    
-                    await updateDoc(docRef, { adminMemos: memos });
-                    loadMemo(currentQuoteId); // 목록 새로고침
-                    showToast("메모가 삭제되었습니다.", "success");
-                } catch(err) {
-                    logger.error(err);
-                    showToast("삭제 중 오류가 발생했습니다.", "error");
-                }
-            }
-
-            // 수정 기능
-            if (editBtn) {
-                const index = parseInt(editBtn.dataset.index);
-                const docRef = doc(db, "quotes", currentQuoteId);
-                const snap = await getDoc(docRef);
-                let memos = snap.data().adminMemos || [];
-                const currentText = memos[index].text;
-
-                const newText = prompt("메모 내용을 수정하세요:", currentText);
-                if (newText === null) return; // 취소 시
-                if (newText.trim() === "") {
-                    alert("내용을 입력해주세요.");
-                    return;
-                }
-
-                try {
-                    memos[index].text = newText; // 내용 업데이트
-                    // 날짜는 유지하거나, 수정일로 바꿀 수 있음. 여기선 유지.
-                    
-                    await updateDoc(docRef, { adminMemos: memos });
-                    loadMemo(currentQuoteId); // 목록 새로고침
-                    showToast("메모가 수정되었습니다.", "success");
-                } catch(err) {
-                    logger.error(err);
-                    showToast("수정 중 오류가 발생했습니다.", "error");
-                }
-            }
-        });
-
-        document.getElementById('memo-form')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const text = document.getElementById('memo-input').value.trim();
-            if(!text || !currentQuoteId) return;
-            
-            const docRef = doc(db, "quotes", currentQuoteId);
-            const memo = { text, createdAt: new Date() };
-            
-            const snap = await getDoc(docRef);
-            let memos = snap.data().adminMemos || [];
-            memos.push(memo);
-            
-            await updateDoc(docRef, { adminMemos: memos });
-            document.getElementById('memo-input').value = '';
-            loadMemo(currentQuoteId);
         });
 
         // --- 문의 관리 ---
@@ -3577,6 +3572,10 @@ async function handleNoticeSave(e) {
                 if (panel) panel.classList.toggle('hidden');
             });
 
+            bindMemoEditor('memo-list','memo-form','memo-input',()=>currentQuoteId);
+            bindMemoEditor('list-memo-items','list-memo-form','list-memo-input',()=>listMemoQuoteId);
+            document.getElementById('list-memo-close')?.addEventListener('click',()=>document.getElementById('list-memo-dialog').close());
+            document.getElementById('list-memo-dialog')?.addEventListener('close',()=>{listMemoQuoteId=null;memoViews.delete(document.getElementById('list-memo-items'));});
             // 메모 패널 토글
             document.getElementById('toggle-memo-btn')?.addEventListener('click', () => {
                 const body = document.getElementById('memo-body');
@@ -3643,6 +3642,8 @@ async function handleNoticeSave(e) {
 
 DOMElements.quoteListBody.addEventListener('click', (e) => {
                 const contactAction = e.target.closest('.mobile-contact-action');
+                const memoBtn = e.target.closest('.quote-list-memo-btn');
+                if (memoBtn) { openListMemo(memoBtn.dataset.id); return; }
                 const editBtn = e.target.closest('.admin-edit-quote-btn');
                 const convertEstimateBtn = e.target.closest('.admin-convert-estimate-btn');
                 const approveCancelBtn = e.target.closest('.approve-cancel-btn');
@@ -3783,6 +3784,7 @@ document.getElementById('auth-check-overlay').classList.add('hidden');
                 
                 setupEventListeners();
                 listenToQuotes();
+                listenToPrivateMemos();
                 listenToInquiries();
                 listenToNotices();
                 listenToCannedResponses();
