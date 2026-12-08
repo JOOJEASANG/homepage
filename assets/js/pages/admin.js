@@ -31,6 +31,7 @@ import { downloadAttachmentZip } from "./admin/attachment-zip.js";
 import { renderChatAttachment, safeChatFileUrl, bindChatImageViewer, syncChatImageViewer, deleteChatAttachment, quoteAttachmentStoragePath } from "./shared/chat-attachments.js?v=20261126-audit";
 import { createChatUploadSession, uniqueUploadName } from "./shared/chat-upload-session.js";
 bindChatImageViewer();
+import { isTrashedQuote, changeQuoteTrash } from "./admin/quote-trash.js?v=1";
 import { monthlyRevenue, renderMonthlyRevenue } from "./admin/monthly-revenue.js?v=20261125-calendar-year";
 
 // 페이지 로드 시 헤더 렌더링 (관리자 페이지는 활성 메뉴 없음)
@@ -83,6 +84,8 @@ document.addEventListener("DOMContentLoaded", () => initHeader(""));
 await setPersistence(auth, browserLocalPersistence);
 // 변수 초기화
         let quotesCache = [];
+        let trashedQuotesCache = [];
+        const trashBusyIds = new Set();
         let quotesUnsubscribe = null, quotesLoaded = false, quotesSyncError = false, quotesServerReady = false, quoteGeneration = 0;
         function quoteDate(value) {
             try { if (value == null || value === '') return null; const d = typeof value.toDate === 'function' ? value.toDate() : new Date(typeof value.seconds === 'number' ? value.seconds * 1000 : value); return Number.isFinite(d.getTime()) ? d : null; } catch (_) { return null; }
@@ -1034,11 +1037,12 @@ async function listenToQuotes() {
                 let firstNewIntake = null;
                 // 초기 로드 이후에만 '새 접수' 알림
                 if (!isInitialQuotesSnapshot && !fromCache) {
-                    const existingIds = new Set(quotesCache.map(q => q.id));
+                    const existingIds = new Set([...quotesCache,...trashedQuotesCache].map(q => q.id));
                     snapshot.docs.forEach(doc => {
                         if (existingIds.has(doc.id)) return;
                         const ch = { doc };
                         const data = ch.doc.data() || {};
+                        if (isTrashedQuote(data)) return;
                         const status = (data.status === 'submitted' || data.status === '접수대기' || !data.status) ? '접수완료' : data.status;
                         // 접수완료로 들어온 신규 건만 알림
                         if (status === '접수완료') {
@@ -1050,7 +1054,8 @@ async function listenToQuotes() {
                     });
                 }
 
-                const newQuotesCache = snapshot.docs.map(d => {
+                const trashedDocs = snapshot.docs.filter(d => isTrashedQuote(d.data()));
+                const newQuotesCache = snapshot.docs.filter(d => !isTrashedQuote(d.data())).map(d => {
                     const data = d.data() || {};
                     const total = (data.finalPrice ?? data.totalPrice ?? data.total ?? data.totalRounded ?? 0);
                     const supply = (data.supplyPrice ?? data.supply ?? (total ? Math.round(Number(total)/1.1) : 0));
@@ -1084,7 +1089,9 @@ async function listenToQuotes() {
                     window.__unreadChangedIds = [];
                 }
 
+                trashedQuotesCache = trashedDocs.map(d => ({...d.data(),id:d.id}));
                 quotesCache = newQuotesCache;
+                renderQuoteTrash();
                 const activeIds = new Set(quotesCache.map(q => q.id));
                 for (const id of newQuoteIds) if (!activeIds.has(id)) newQuoteIds.delete(id);
                 if (!fromCache) isInitialQuotesSnapshot = false;
@@ -1329,7 +1336,7 @@ async function listenToQuotes() {
                                     <button type="button" class="reject-cancel-btn px-3 py-2 text-xs font-bold rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 disabled:opacity-60" data-id="${q.id}" aria-label="${sanitizeHTML(name)} 취소 요청 거절" ${isCancelProcessing ? 'disabled' : ''}>취소거절</button>
                                 </div>
                             ` : `
-                                <button class="delete-quote-btn p-1.5 text-slate-400 hover:text-red-500 transition-colors" data-id="${q.id}" title="삭제"><i class="fas fa-trash"></i></button>
+                                <button class="delete-quote-btn p-1.5 text-slate-400 hover:text-red-500 transition-colors" data-id="${q.id}" title="휴지통으로 이동" aria-label="휴지통으로 이동"><i class="fas fa-trash"></i></button>
                             `}
                         </div>
                     </td>
@@ -1625,52 +1632,60 @@ function updateDashboard() {
             }
         }
 
-        async function deleteQuote(quoteId) {
-            const confirmed = await showConfirmation("견적 삭제", "정말로 삭제하시겠습니까? 채팅 내역과 파일도 함께 삭제됩니다.");
-            if (!confirmed) return;
-
-            try {
-                // 하위 컬렉션(messages) 삭제 로직은 클라이언트 SDK에서 직접 불가하므로, 
-                // 문서 하나씩 삭제하거나 서버 함수를 써야 함. 여기서는 단순화하여 문서와 Storage 파일만 처리 시도.
-                // (실제 프로덕션에서는 Cloud Functions 권장)
-                
-                const msgsRef = collection(db, "quotes", quoteId, "messages");
-                const msgsSnap = await getDocs(msgsRef);
-                const batch = writeBatch(db);
-                
-                // 파일 삭제 시도
-                for (const msgDoc of msgsSnap.docs) {
-                    const msg = msgDoc.data();
-                    if(msg.type === 'file' && msg.filePath) {
-                        try { await deleteObject(ref(storage, msg.filePath)); } catch(e) { logger.warn(e); }
-                    }
-                    batch.delete(msgDoc.ref);
-                }
-           try {
-            const quoteSnap = await getDoc(doc(db, "quotes", quoteId));
-            if (quoteSnap.exists()) {
-                const qd = quoteSnap.data();
-                const atts = Array.isArray(qd.attachments) ? qd.attachments : [];
-                for (const att of atts) {
-                    const p = (att?.path || extractStoragePathFromUrl(att?.url || '') || '').trim();
-                    if (p) {
-                        try {
-                            await deleteObject(ref(storage, p));
-                        } catch (storageError) {
-                            logger.warn(`Could not delete attachment ${p}:`, storageError);
-                        }
-                    }
-                }
+        function renderQuoteTrash() {
+            const count = document.getElementById('quote-trash-count');
+            const list = document.getElementById('quote-trash-list');
+            if (count) count.textContent = String(trashedQuotesCache.length);
+            if (!list) return;
+            if (!trashedQuotesCache.length) {
+                const empty = document.createElement('p');
+                empty.className = 'text-sm text-slate-500 py-3';
+                empty.textContent = '휴지통에 보관된 접수내역이 없습니다.';
+                list.replaceChildren(empty);
+                return;
             }
-        } catch (e) {
-            logger.warn("Could not load quote attachments for deletion:", e);
+            const rows = [...trashedQuotesCache].sort((a,b) => (quoteDate(b.trashDeletedAt)?.getTime() || 0) - (quoteDate(a.trashDeletedAt)?.getTime() || 0)).map(q => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap items-center justify-between gap-3 py-3 border-b border-slate-100';
+                const description = document.createElement('div');
+                const title = document.createElement('div'); title.className = 'font-bold text-slate-800 break-all';
+                title.textContent = (q.trashReceiptNo || q.id) + ' · ' + (q.trashOrderName || '제목 없음');
+                const meta = document.createElement('div'); meta.className = 'text-xs text-slate-500 mt-1';
+                meta.textContent = [q.trashCustomerName, q.trashOriginalStatus, '삭제: ' + (quoteDate(q.trashDeletedAt)?.toLocaleString('ko-KR') || '날짜 미확인')].filter(Boolean).join(' · ');
+                description.append(title,meta);
+                const restore = document.createElement('button');
+                restore.type = 'button'; restore.className = 'btn btn-secondary text-sm whitespace-nowrap';
+                restore.dataset.restoreQuote = q.id; restore.disabled = trashBusyIds.has(q.id);
+                restore.textContent = restore.disabled ? '처리 중…' : '복원';
+                row.append(description,restore);
+                return row;
+            });
+            list.replaceChildren(...rows);
         }
-                
-                batch.delete(doc(db, "quotes", quoteId));
-                await batch.commit();
-                showToast("삭제되었습니다.", "success");
-            } catch(e) { logger.error(e); showToast("삭제 중 오류 발생", "error"); }
+
+        async function handleQuoteTrash(quoteId, action) {
+            if (trashBusyIds.has(quoteId)) return;
+            trashBusyIds.add(quoteId);
+            try {
+                const moving = action === 'trash';
+                if (!await showConfirmation(moving ? '접수내역 휴지통 이동' : '접수내역 복원', moving
+                    ? '접수내역을 휴지통으로 이동하시겠습니까? 첨부파일과 채팅은 보존되며 관리자가 복원할 수 있습니다.'
+                    : '원래 접수번호, 주문 상태, 첨부파일 및 채팅 내역을 복원하시겠습니까?')) return;
+                await changeQuoteTrash({db,doc,runTransaction,serverTimestamp,quoteId,actorUid:auth.currentUser?.uid,action});
+                if (moving) {
+                    newQuoteIds.delete(quoteId);
+                    if (currentQuoteId === quoteId) document.getElementById('closeModalBtn')?.click();
+                }
+                showToast(moving ? '휴지통으로 이동했습니다.' : '접수내역을 복원했습니다.', 'success');
+            } catch (error) {
+                logger.error('Quote trash action failed', error);
+                showToast(action === 'trash' ? '휴지통 이동 실패. 기존 접수내역을 확인해 주세요.' : '복원 실패. 휴지통을 다시 확인해 주세요.', 'error');
+            } finally {
+                trashBusyIds.delete(quoteId);
+                renderQuoteTrash();
+            }
         }
+        async function deleteQuote(quoteId) { return handleQuoteTrash(quoteId,'trash'); }
 
         // --- 상세 HTML 생성 (핵심 로직) ---
        function generateDetailedSpecsHtml(quote) {
@@ -3510,6 +3525,19 @@ async function handleNoticeSave(e) {
             handleTab('homepage-sub-tab-nav', 'homepage-sub-tab-content');
             handleTab('image-modal-tabs', 'tab-content');
 
+            // 관리자 휴지통
+            document.getElementById('quote-trash-toggle')?.addEventListener('click', event => {
+                const panel = document.getElementById('quote-trash-panel');
+                if (!panel) return;
+                const opening = panel.classList.contains('hidden');
+                panel.classList.toggle('hidden', !opening);
+                event.currentTarget.setAttribute('aria-expanded', String(opening));
+                renderQuoteTrash();
+            });
+            document.getElementById('quote-trash-list')?.addEventListener('click', event => {
+                const button = event.target.closest('[data-restore-quote]');
+                if (button) handleQuoteTrash(button.dataset.restoreQuote, 'restore');
+            });
             // 검색/필터
             document.getElementById('quote-page-size')?.addEventListener('change', event => { itemsPerPage = Number(event.target.value) || 20; currentPage = 1; renderQuotes(); });
             document.getElementById('quote-reset-filter')?.addEventListener('click', () => { document.getElementById('searchInput').value = ''; document.getElementById('statusFilter').value = 'all'; currentPage = 1; renderQuotes(); });
