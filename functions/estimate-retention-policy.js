@@ -23,6 +23,7 @@ async function deleteExpiredEstimate(db, ref, now, serverTimestamp) {
     for (const message of messages.docs) tx.delete(message.ref);
     tx.set(db.collection('audit_logs').doc(), { type:'estimate-retention-delete', quoteId:ref.id, retentionDays:RETENTION_DAYS, createdAt:serverTimestamp() });
     tx.set(db.collection('estimate_cleanup_queue').doc(ref.id), { createdAt:serverTimestamp() });
+    tx.delete(db.collection('quote_admin_memos').doc(ref.id));
     tx.delete(ref);
     return true;
   });
