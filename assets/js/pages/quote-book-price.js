@@ -182,6 +182,24 @@ let unitPriceConfig = {};
             return mergeDeep(target, ...sources);
         }
 
+        const coverSurchargePapers = ['snow250', 'arte190'];
+        const coverPrintKeys = ['color_simplex', 'color_duplex'];
+        function coverTierPrice(tiers, quantity) {
+            return [...(tiers || [])].sort((a,b) => b.threshold-a.threshold).find(t => t.threshold <= quantity)?.price ?? 0;
+        }
+        function combineCoverTiers(base, extra, subtract = false) {
+            const thresholds = [...new Set([1, ...base.map(t=>t.threshold), ...extra.map(t=>t.threshold)])].sort((a,b)=>b-a);
+            return thresholds.map(threshold => ({
+                threshold,
+                price: subtract ? Math.max(0, coverTierPrice(extra, threshold)-coverTierPrice(base, threshold)) :
+                    coverTierPrice(base, threshold)+coverTierPrice(extra, threshold)
+            }));
+        }
+        function getCoverSurchargeTiers(config, key) {
+            const print = key.slice(key.indexOf('_')+1);
+            return config.coverUpcharges?.[key] || combineCoverTiers(config.cover['snow200_'+print] || [], config.cover[key] || [], true);
+        }
+
         async function loadUnitPriceConfig() {
             const defaultConfig = getDefaultPriceConfig();
             try {
@@ -315,6 +333,16 @@ let unitPriceConfig = {};
                 return; 
             }
             
+            newConfig.coverUpcharges = { ...newConfig.coverUpcharges };
+            for (const paper of coverSurchargePapers) {
+                for (const print of coverPrintKeys) {
+                    const key = paper + '_' + print;
+                    const card = document.querySelector('.price-section-card[data-type="cover"][data-key="' + key + '"]');
+                    const extra = card ? newConfig.cover[key] : getCoverSurchargeTiers(unitPriceConfig, key);
+                    newConfig.coverUpcharges[key] = extra;
+                    newConfig.cover[key] = combineCoverTiers(newConfig.cover['snow200_'+print] || [], extra);
+                }
+            }
             newConfig.etc.coverDesign = coverDesignPrice;
             newConfig.etc.coverOshi = coverOshiPrice;
             
@@ -430,8 +458,9 @@ let unitPriceConfig = {};
 	                    if (!Array.isArray(unitPriceConfig.cover[key])) {
 	                        unitPriceConfig.cover[key] = [{ threshold: 1, price: 0 }];
 	                    }
-	                    const title = `${p.t} / ${i.t}`;
-	                    coverSectionsEl.innerHTML += createPriceCardHTML(title, key, unitPriceConfig.cover[key], 'cover');
+	                    const isExtra = coverSurchargePapers.includes(p.v);
+	                    const title = `${p.t} / ${i.t}${isExtra ? ' (+ 추가금액)' : p.v === 'snow200' ? ' (기본 단가)' : ''}`;
+	                    coverSectionsEl.innerHTML += createPriceCardHTML(title, key, isExtra ? getCoverSurchargeTiers(unitPriceConfig, key) : unitPriceConfig.cover[key], 'cover');
 	                });
 	            });
 
@@ -444,7 +473,7 @@ let unitPriceConfig = {};
 	                    </h4>`;
 	                legacyCoverKeys.sort().forEach(k => {
 	                    if (!Array.isArray(unitPriceConfig.cover[k])) unitPriceConfig.cover[k] = [{ threshold: 1, price: 0 }];
-	                    coverSectionsEl.innerHTML += createPriceCardHTML(`기존 항목: ${k}`, k, unitPriceConfig.cover[k], 'cover');
+	                    coverSectionsEl.innerHTML += createPriceCardHTML(`기존 항목: ${k}${coverSurchargePapers.some(p => k.startsWith(p+'_')) ? ' (+ 추가금액)' : ''}`, k, coverSurchargePapers.some(p => k.startsWith(p+'_')) ? getCoverSurchargeTiers(unitPriceConfig, k) : unitPriceConfig.cover[k], 'cover');
 	                });
 	            }
 
