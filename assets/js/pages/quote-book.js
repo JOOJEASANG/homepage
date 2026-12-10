@@ -1075,10 +1075,20 @@ function applyImagePreviewsToUI(root=document) {
                 if (sectionCost > 0) {
                     const finishedSizeText = sectionSizeValue === 'a5' ? 'A5' : (sectionSizeValue === '0.9' ? 'B5' : (sectionSizeValue === '1' ? 'A4' : (sectionSizeValue === '1.8' ? 'B4' : 'A3')));
                     const outputText = saddleMetrics ? `, 출력 ${saddleMetrics.outputSize}` : '';
-                    const innerSpecText = `${finishedSizeText}, ${getSpecText('innerPaperType', paperTypeValue)}, ${getSpecText('innerPrintType', printTypeValue)}, ${pages}p${deductedMsg}${outputText} · 1부 ${printMetrics.sheetsPerCopy}장/${printMetrics.impressionsPerCopy}인쇄면`;
-                    const innerUnitLabel = '원/인쇄면';
+                    const innerSpecText = `${finishedSizeText} · ${getSpecText('innerPaperType', paperTypeValue)} · ${getSpecText('innerPrintType', printTypeValue)}`;
                     if (billablePages > 0) {
-                        itemBreakdownHtml += `<li><div class="flex justify-between"><span class="text-slate-700">- 내지 #${innerIndex + 1} (${innerSpecText})</span><span class="text-slate-500 text-xs">${Math.round(finalInnerUnitPrice).toLocaleString()}${innerUnitLabel}</span></div><div class="flex justify-end font-medium text-slate-800">${sectionCost.toLocaleString()}원</div></li>`;
+                        itemBreakdownHtml += `<li class="py-2 border-b border-slate-200">
+                            <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                                <span class="font-semibold text-slate-800">- 내지 #${innerIndex + 1}</span>
+                                <span class="font-bold text-slate-900 whitespace-nowrap tabular-nums">${sectionCost.toLocaleString()}원</span>
+                            </div>
+                            <div class="mt-1 text-xs text-slate-700 leading-relaxed break-words">${innerSpecText}</div>
+                            <dl class="mt-2 space-y-1 text-xs leading-relaxed">
+                                <div class="flex flex-wrap justify-between gap-x-2"><dt class="text-slate-600">페이지 수</dt><dd class="text-slate-800 text-right">${pages.toLocaleString()}p${deductedMsg}${outputText}</dd></div>
+                                <div class="flex flex-wrap justify-between gap-x-2"><dt class="text-slate-600">1부당 출력량</dt><dd class="text-slate-800 text-right">${printMetrics.sheetsPerCopy.toLocaleString()}장 / ${printMetrics.impressionsPerCopy.toLocaleString()}인쇄면</dd></div>
+                                <div class="flex flex-wrap justify-between gap-x-2"><dt class="text-slate-600">인쇄면당 단가</dt><dd class="font-medium text-slate-800 tabular-nums">${Math.round(finalInnerUnitPrice).toLocaleString()}원</dd></div>
+                            </dl>
+                        </li>`;
                     }
                 }
             });
