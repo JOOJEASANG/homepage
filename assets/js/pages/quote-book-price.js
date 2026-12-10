@@ -195,9 +195,12 @@ let unitPriceConfig = {};
                     coverTierPrice(base, threshold)+coverTierPrice(extra, threshold)
             }));
         }
-        function getCoverSurchargeTiers(config, key) {
-            const print = key.slice(key.indexOf('_')+1);
-            return config.coverUpcharges?.[key] || combineCoverTiers(config.cover['snow200_'+print] || [], config.cover[key] || [], true);
+        function getCoverPaperSurcharge(config, paper) {
+            const saved = config.coverPaperSurcharges?.[paper];
+            if (Number.isSafeInteger(saved) && saved >= 0) return saved;
+            const key = paper + '_color_simplex';
+            const old = config.coverUpcharges?.[key] || combineCoverTiers(config.cover.snow200_color_simplex || [], config.cover[key] || [], true);
+            return Math.max(0, coverTierPrice(old, 1));
         }
 
         async function loadUnitPriceConfig() {
@@ -326,6 +329,16 @@ let unitPriceConfig = {};
                 coverOshiInput.classList.add('border-red-500');
             }
             
+            newConfig.coverPaperSurcharges = { ...newConfig.coverPaperSurcharges };
+            document.querySelectorAll('.cover-upcharge-input').forEach(input => {
+                const price = Number(input.value);
+                if (input.value.trim() === '' || !Number.isSafeInteger(price) || price < 0) {
+                    isValid = false;
+                    input.classList.add('border-red-500');
+                } else {
+                    newConfig.coverPaperSurcharges[input.dataset.paper] = price;
+                }
+            });
             if (!isValid) { 
                 showToast('입력값이 유효하지 않거나 중복된 구간이 있습니다.', 'error'); 
                 btn.disabled = false;
@@ -337,8 +350,7 @@ let unitPriceConfig = {};
             for (const paper of coverSurchargePapers) {
                 for (const print of coverPrintKeys) {
                     const key = paper + '_' + print;
-                    const card = document.querySelector('.price-section-card[data-type="cover"][data-key="' + key + '"]');
-                    const extra = card ? newConfig.cover[key] : getCoverSurchargeTiers(unitPriceConfig, key);
+                    const extra = [{ threshold: 1, price: newConfig.coverPaperSurcharges[paper] }];
                     newConfig.coverUpcharges[key] = extra;
                     newConfig.cover[key] = combineCoverTiers(newConfig.cover['snow200_'+print] || [], extra);
                 }
@@ -445,37 +457,23 @@ let unitPriceConfig = {};
             };
 
 	            const coverPrints = [{v:'color_simplex',t:'컬러 단면'},{v:'color_duplex',t:'컬러 양면'}];
-	            // 이미지관리에서 새로 추가된 표지 용지(메타)도 "기존 단가를 지우지 않고" 자동으로 추가되도록 처리
-	            // - 메타에 있는 항목: 카드 표시 + (없으면 기본값으로 생성)
-	            // - 기존에 저장돼 있던 항목(메타에 없는 키): "기존 항목" 섹션에 그대로 표시
-	            const displayedCoverKeys = new Set();
-	            if (!unitPriceConfig.cover) unitPriceConfig.cover = {};
-	            coverPapers.forEach(p => {
-	                coverPrints.forEach(i => {
-	                    const key = `${p.v}_${i.v}`;
-	                    displayedCoverKeys.add(key);
-	                    // 자동생성: 없으면 기본 구간으로 생성(저장 시 upsert 됨)
-	                    if (!Array.isArray(unitPriceConfig.cover[key])) {
-	                        unitPriceConfig.cover[key] = [{ threshold: 1, price: 0 }];
-	                    }
-	                    const isExtra = coverSurchargePapers.includes(p.v);
-	                    const title = `${p.t} / ${i.t}${isExtra ? ' (+ 추가금액)' : p.v === 'snow200' ? ' (기본 단가)' : ''}`;
-	                    coverSectionsEl.innerHTML += createPriceCardHTML(title, key, isExtra ? getCoverSurchargeTiers(unitPriceConfig, key) : unitPriceConfig.cover[key], 'cover');
-	                });
-	            });
-
-	            // 메타에는 없지만 기존에 저장돼 있던 표지 단가(사용자 수동 추가/예전 데이터)를 보이게 유지
-	            const legacyCoverKeys = Object.keys(unitPriceConfig.cover || {}).filter(k => !displayedCoverKeys.has(k));
-	            if (legacyCoverKeys.length) {
-	                coverSectionsEl.innerHTML += `
-	                    <h4 class="text-md font-bold text-slate-800 col-span-full mt-10 border-b border-slate-200 pb-2 flex items-center gap-2">
-	                        <i class="fas fa-folder-open text-slate-400"></i> 기존 표지 단가(자동생성 외)
-	                    </h4>`;
-	                legacyCoverKeys.sort().forEach(k => {
-	                    if (!Array.isArray(unitPriceConfig.cover[k])) unitPriceConfig.cover[k] = [{ threshold: 1, price: 0 }];
-	                    coverSectionsEl.innerHTML += createPriceCardHTML(`기존 항목: ${k}${coverSurchargePapers.some(p => k.startsWith(p+'_')) ? ' (+ 추가금액)' : ''}`, k, coverSurchargePapers.some(p => k.startsWith(p+'_')) ? getCoverSurchargeTiers(unitPriceConfig, k) : unitPriceConfig.cover[k], 'cover');
-	                });
-	            }
+            if (!unitPriceConfig.cover) unitPriceConfig.cover = {};
+            coverPrints.forEach(i => {
+                const key = 'snow200_' + i.v;
+                if (!Array.isArray(unitPriceConfig.cover[key])) unitPriceConfig.cover[key] = [{threshold:1,price:0}];
+                coverSectionsEl.innerHTML += createPriceCardHTML('스노우지 (200g) / ' + i.t + ' (기본 단가)', key, unitPriceConfig.cover[key], 'cover');
+            });
+            coverSectionsEl.innerHTML += `
+                <h4 class="text-md font-bold text-slate-800 col-span-full mt-8 border-b border-slate-200 pb-2"><i class="fas fa-plus-circle text-green-600 mr-2"></i>표지 용지 추가금 설정 (표지 1장당)</h4>
+                <div class="col-span-full grid grid-cols-1 md:grid-cols-2 gap-4">
+                    ${coverSurchargePapers.map(paper => `
+                        <label class="flex items-center justify-between gap-3 border border-slate-200 rounded-lg p-3">
+                            <span class="text-sm font-medium">${paper === 'snow250' ? '스노우지 250g' : '고급지 아르떼 190g'}</span>
+                            <span class="flex items-center gap-2 text-sm"><span class="text-green-600">+</span>
+                            <input type="number" class="w-24 form-input text-sm cover-upcharge-input text-right font-bold" data-paper="${paper}" value="${getCoverPaperSurcharge(unitPriceConfig,paper)}" min="0" step="1">원</span>
+                        </label>`).join('')}
+                </div>
+                <p class="col-span-full text-sm text-slate-600">기본 단가에 동일한 용지 추가금을 적용합니다. 기존 구간별 추가금은 단면 1부 기준으로 초기 표시됩니다.</p>`;
 
             let innerHTML = '';
             const printTypes = { "bw_simplex": "흑백 단면", "bw_duplex": "흑백 양면", "color_simplex": "컬러 단면", "color_duplex": "컬러 양면" };
