@@ -1,5 +1,5 @@
 // GreenOffice 2026 UX/UI runtime — visual and accessibility only.
-const VERSION = '20261002';
+const VERSION = '20261210-contrast';
 
 function pageKey() {
   try {
