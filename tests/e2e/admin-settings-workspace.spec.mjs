@@ -909,7 +909,11 @@ test('administrator approves a customer cancellation directly in the reception l
   await expect(page.locator('#pending-cancel-filter-btn')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#quote-list-body tr[data-quote-id]')).toHaveCount(1);
   await expect(page.locator('#quote-list-body tr[data-quote-id="fixture-cancel"]')).toContainText('취소요청');
-  await page.locator('#quote-list-body .approve-cancel-btn').click();
+  const approvalButton=page.locator('#quote-list-body .approve-cancel-btn');
+  await expect(approvalButton).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(approvalButton).toHaveCSS('background-color','rgb(185, 28, 28)');
+  await expect(page.locator('#quote-list-body .reject-cancel-btn')).toHaveCSS('color','rgb(51, 65, 85)');
+  await approvalButton.click();
   await expect(page.locator('#confirmationModal')).not.toHaveClass(/hidden/);
   await page.locator('#confirmActionBtn').click();
   await expect.poll(() => page.evaluate(() => (window.__fixtureQuotes || []).find(q => q.id === 'fixture-cancel')?.status)).toBe('주문취소');

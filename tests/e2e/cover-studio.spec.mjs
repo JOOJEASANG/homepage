@@ -1,5 +1,8 @@
 import {test,expect} from '@playwright/test';
 test('cover studio geometry, design, editing, undo and print output',async({page})=>{
+ // This local PDF handoff test must not depend on the live site's maintenance switch.
+ // Keep the production maintenance module unchanged; only isolate its redirect in this test browser.
+ await page.route('**/assets/js/maintenance-check.js*',route=>route.fulfill({status:200,contentType:'application/javascript; charset=utf-8',body:'// E2E: live maintenance redirect isolated.'}));
  await page.goto('/cover-studio.html',{waitUntil:'domcontentloaded'});
  await expect(page.locator('#print-cover')).toBeEnabled();
  await expect(page.locator('#spine-width')).toHaveText('10');
