@@ -570,3 +570,29 @@ test('booklet calculator opens in a layer without leaving or changing the quote'
  await assertNoHorizontalOverflow(page);
 });
 
+
+
+test('maintenance contact and instructions have readable text contrast on desktop and mobile', async ({page}) => {
+  await page.route('**/assets/js/firebase.js*', route=>route.abort());
+  for (const width of [360,1280]) {
+    await page.setViewportSize({width,height:800});
+    await page.goto('/maintenance.html',{waitUntil:'domcontentloaded'});
+    await expect(page.locator('.maintenance-phone')).toHaveAttribute('href','tel:041-571-4370');
+    await expect(page.locator('.maintenance-email')).toHaveAttribute('href','mailto:winwork@hanmail.net');
+    await expect(page.locator('.maintenance-email')).toHaveText('winwork@hanmail.net');
+    for (const selector of ['.maintenance-phone','.maintenance-email','#maintenance-message','.maintenance-hours','.maintenance-note','.maintenance-label']) {
+      const ratios=await page.locator(selector).evaluateAll(nodes=>nodes.map(el=>{
+        const ctx=document.createElement('canvas').getContext('2d');
+        const rgba=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
+        const lum=rgb=>rgb.slice(0,3).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+        let parent=el,bg=[255,255,255,255];
+        while(parent){const c=rgba(getComputedStyle(parent).backgroundColor);if(c[3]===255){bg=c;break;}parent=parent.parentElement;}
+        const f=lum(rgba(getComputedStyle(el).color)),b=lum(bg);
+        return (Math.max(f,b)+.05)/(Math.min(f,b)+.05);
+      }));
+      expect(ratios.length).toBeGreaterThan(0);
+      for(const ratio of ratios) expect(ratio,selector+' contrast').toBeGreaterThanOrEqual(4.5);
+    }
+    await assertNoHorizontalOverflow(page);
+  }
+});
