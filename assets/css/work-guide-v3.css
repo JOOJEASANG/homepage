@@ -11,28 +11,28 @@
 #workGuideModal .wg-sidebar-heading { padding: 26px 23px 15px; border-bottom: 0; background: transparent; }
 #workGuideModal .wg-eyebrow { color: #087e69; font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
 #workGuideModal .wg-sidebar-title { color: #152e36; font-size: 23px; font-weight: 800; letter-spacing: -.05em; margin-top: 5px; }
-#workGuideModal .wg-sidebar-description { margin-top: 7px; font-size: 12px; color: #647a7c; line-height: 1.65; }
+#workGuideModal .wg-sidebar-description { margin-top: 7px; font-size: 12px; color: #45635f; line-height: 1.65; }
 #workGuideModal .wg-search-wrap { margin-top: 18px; position: relative; }
-#workGuideModal .wg-search-icon { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: #78918e; font-size: 13px; }
+#workGuideModal .wg-search-icon { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: #45635f; font-size: 13px; }
 #workGuideModal #guideSearch { width: 100%; border: 1px solid #d6e3e0; background: #fff; color: #173036; height: 43px; padding: 0 12px 0 37px; border-radius: 11px; outline: none; font-size: 12px; transition: border-color .15s, box-shadow .15s; }
 #workGuideModal #guideSearch:focus { border-color: #07987b; box-shadow: 0 0 0 3px #d8f5ed; }
 #workGuideModal .wg-filter-list { padding: 0 19px 17px; display: flex; flex-wrap: wrap; gap: 7px; }
-#workGuideModal .wg-filter-btn { border: 1px solid #d9e5e2; border-radius: 18px; background: #fff; padding: 7px 10px; color: #617775; font-size: 11px; font-weight: 700; line-height: 1.1; transition: .15s; }
+#workGuideModal .wg-filter-btn { border: 1px solid #d9e5e2; border-radius: 18px; background: #fff; padding: 7px 10px; color: #45635f; font-size: 11px; font-weight: 700; line-height: 1.1; transition: .15s; }
 #workGuideModal .wg-filter-btn:hover { border-color: #0d9b83; color: #087b69; }
 #workGuideModal .wg-filter-btn[aria-pressed="true"] { background: #146d5d; border-color: #146d5d; color: #fff; }
-#workGuideModal .wg-list-heading { display: flex; align-items: center; justify-content: space-between; padding: 7px 22px 12px; color: #6b8784; font-size: 11px; font-weight: 700; }
+#workGuideModal .wg-list-heading { display: flex; align-items: center; justify-content: space-between; padding: 7px 22px 12px; color: #45635f; font-size: 11px; font-weight: 700; }
 #workGuideModal #guideList { padding: 0 10px 15px; background: transparent; }
 #workGuideModal #guideList .wg-guide-item { border: 1px solid transparent; border-radius: 13px; margin-bottom: 5px; padding: 13px 12px; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background .15s, border-color .15s, box-shadow .15s; }
 #workGuideModal #guideList .wg-guide-item:hover { background: #fff; border-color: #deebe8; }
 #workGuideModal #guideList .wg-guide-item.is-active { background: #fff; border-color: #bae4d8; box-shadow: 0 3px 12px rgba(19, 116, 96, .08); }
-#workGuideModal .wg-item-number { flex: 0 0 auto; width: 31px; height: 31px; border-radius: 9px; display: grid; place-items: center; background: #e6eeeb; color: #6f8c85; font-size: 11px; font-weight: 800; }
+#workGuideModal .wg-item-number { flex: 0 0 auto; width: 31px; height: 31px; border-radius: 9px; display: grid; place-items: center; background: #e6eeeb; color: #45635f; font-size: 11px; font-weight: 800; }
 #workGuideModal .is-active .wg-item-number { background: #def4ec; color: #0e7a62; }
 #workGuideModal .wg-item-copy { min-width: 0; flex: 1; }
 #workGuideModal .wg-item-title { display: block; color: #263c44; font-size: 12.5px; font-weight: 750; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#workGuideModal .wg-item-category { display: block; color: #8b9e9f; font-size: 10px; margin-top: 3px; }
-#workGuideModal .wg-no-results { padding: 38px 16px; color: #728785; text-align: center; font-size: 12px; line-height: 1.8; }
+#workGuideModal .wg-item-category { display: block; color: #45635f; font-size: 10px; margin-top: 3px; }
+#workGuideModal .wg-no-results { padding: 38px 16px; color: #45635f; text-align: center; font-size: 12px; line-height: 1.8; }
 #workGuideModal .wg-topbar { min-height: 68px; display: flex; align-items: center; justify-content: space-between; padding: 0 62px 0 40px; border-bottom: 1px solid #edf2f1; gap: 12px; }
-#workGuideModal .wg-topbar-left { display: flex; gap: 9px; align-items: center; font-size: 12px; color: #708887; font-weight: 700; }
+#workGuideModal .wg-topbar-left { display: flex; gap: 9px; align-items: center; font-size: 12px; color: #45635f; font-weight: 700; }
 #workGuideModal .wg-topbar-left i { color: #0e8b73; }
 #workGuideModal .wg-topbar-link { display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; color: #0b7f67; background: #eaf8f3; padding: 9px 12px; font-size: 11px; font-weight: 800; white-space: nowrap; }
 #workGuideModal .wg-topbar-link:hover { background: #d9f2e9; }
