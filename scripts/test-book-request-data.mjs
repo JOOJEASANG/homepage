@@ -195,8 +195,8 @@ const quotePrintHtml = fs.readFileSync(path.join(root, 'quote-print.html'), 'utf
 const quotePrintSource = fs.readFileSync(path.join(root, 'assets/js/pages/quote-print.js'), 'utf8');
 const adminSource = fs.readFileSync(path.join(root, 'assets/js/pages/admin.js'), 'utf8');
 const mypageSource = fs.readFileSync(path.join(root, 'assets/js/pages/mypage.js'), 'utf8');
-assert.match(quoteBookHtml, /id="quoteOnlyBtn"[^>]*>[\s\S]*?견적만 요청/);
-assert.match(quotePrintHtml, /id="quoteOnlyBtn"[^>]*>[\s\S]*?견적만 요청/);
+assert.match(quoteBookHtml, /id="quoteOnlyBtn"[^>]*>[\s\S]*?견적만 확인/);
+assert.match(quotePrintHtml, /id="quoteOnlyBtn"[^>]*>[\s\S]*?견적만 확인/);
 assert.match(quotePrintSource, /requestType:[\s\S]*?'estimate'/);
 assert.match(adminSource, /estimate-status-select/);
 assert.match(mypageSource, /convert-estimate-btn/);
