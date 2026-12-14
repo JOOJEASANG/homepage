@@ -5,6 +5,20 @@ document.addEventListener("DOMContentLoaded", ()=>initHeader("book"));
 
 await setPersistence(auth, browserLocalPersistence);
 let unitPriceConfig = {};
+let priceUnlocked = false;
+let priceSaving = false;
+function syncPriceLock() {
+  const locked = !priceUnlocked || priceSaving;
+  document.querySelectorAll('[id^="price-panel-"] input, [id^="price-panel-"] select, [id^="price-panel-"] button').forEach(el => { el.disabled = locked; });
+  document.querySelectorAll('.tier-rows-container').forEach(el => window.Sortable?.get(el)?.option('disabled', locked));
+  const save = document.getElementById('saveUnitPriceBtn');
+  const toggle = document.getElementById('priceLockBtn');
+  if (save) save.disabled = locked;
+  if (toggle) { toggle.disabled = priceSaving; toggle.textContent = priceUnlocked ? '수정 취소 및 잠금' : '🔒 잠금 해제 (단가 수정)'; }
+  const status = document.getElementById('priceLockStatus');
+  if (status) status.textContent = priceUnlocked ? '수정 모드 · 저장하면 자동 잠금' : '잠금 상태 · 단가 변경 불가';
+}
+
         
         onAuthStateChanged(auth, async (user) => { try { window.__currentFirebaseUser = user; } catch(e) {}
             const pageContent = document.getElementById('page-content');
@@ -226,6 +240,7 @@ let unitPriceConfig = {};
         }
         
         async function saveUnitPriceConfig() {
+            if (!priceUnlocked || priceSaving) return;
             const btn = document.getElementById('saveUnitPriceBtn');
             btn.disabled = true;
             btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i>저장 중...`;
@@ -358,15 +373,19 @@ let unitPriceConfig = {};
             newConfig.etc.coverDesign = coverDesignPrice;
             newConfig.etc.coverOshi = coverOshiPrice;
             
-            unitPriceConfig = newConfig;
+            priceSaving = true;
+            syncPriceLock();
             try {
-                await setDoc(doc(db, "settings", "unitPriceConfig"), { book: unitPriceConfig }, { merge: true });
+                await setDoc(doc(db, "settings", "unitPriceConfig"), { book: newConfig }, { merge: true });
+                unitPriceConfig = newConfig;
+                priceUnlocked = false;
                 showToast('성공적으로 저장되었습니다.', 'success');
             } catch (e) {
                 console.error("Error saving unit price config: ", e);
                 showToast('저장 중 오류가 발생했습니다.', 'error');
             } finally {
-                btn.disabled = false;
+                priceSaving = false;
+                syncPriceLock();
                 btn.innerHTML = `<i class="fas fa-save mr-2"></i>단가 저장`;
             }
         }
@@ -516,8 +535,10 @@ let unitPriceConfig = {};
             `;
 
             document.querySelectorAll('.tier-rows-container').forEach(el => {
-                new Sortable(el, { animation: 150, handle: '.drag-handle', ghostClass: 'sortable-ghost' });
+                window.Sortable?.get(el)?.destroy();
+                new Sortable(el, { animation: 150, handle: '.drag-handle', ghostClass: 'sortable-ghost', disabled: !priceUnlocked || priceSaving });
             });
+            syncPriceLock();
         }
         
         function setupEventListeners() {
@@ -532,6 +553,16 @@ let unitPriceConfig = {};
                     document.getElementById(panelId)?.classList.remove('hidden');
                 }
 
+                if (e.target.closest('#priceLockBtn')) {
+                    if (priceSaving) return;
+                    if (priceUnlocked) {
+                        if (!confirm('저장하지 않은 변경사항을 취소하고 잠글까요?')) return;
+                        priceUnlocked = false;
+                        populatePriceEditor();
+                    } else { priceUnlocked = true; syncPriceLock(); }
+                    return;
+                }
+                if ((!priceUnlocked || priceSaving) && e.target.closest('.operator-toggle-btn, .add-tier-btn, .remove-tier-btn, #saveUnitPriceBtn')) return;
                 const toggleBtn = e.target.closest('.operator-toggle-btn');
                 if (toggleBtn) {
                     const currentValue = toggleBtn.dataset.value;
@@ -602,6 +633,7 @@ let unitPriceConfig = {};
                     </div>
                     </div>
                 
+                <div class="flex flex-wrap items-center gap-3 mb-4"><button type="button" id="priceLockBtn" disabled class="btn btn-secondary">🔒 잠금 해제 (단가 수정)</button><span id="priceLockStatus" class="text-sm font-bold text-slate-700">잠금 상태 · 단가 변경 불가</span></div>
                 <div class="flex border-b border-slate-200 mb-6 flex-shrink-0 gap-6 px-2">
                     <button id="price-tab-cover" class="tab-btn active">표지</button>
                     <button id="price-tab-inner" class="tab-btn">내지</button>
@@ -662,12 +694,13 @@ let unitPriceConfig = {};
                 </div>
                 
                 <div class="mt-6 flex justify-end flex-shrink-0 pt-6 border-t border-slate-200">
-                    <button id="saveUnitPriceBtn" class="btn btn-success px-6 py-3 text-sm shadow-md">
+                    <button id="saveUnitPriceBtn" disabled class="btn btn-success px-6 py-3 text-sm shadow-md">
                         <i class="fas fa-save mr-2"></i>변경사항 저장
                     </button>
                 </div>`;
 
             try {
+                priceUnlocked = false;
                 await loadUnitPriceConfig();
                 setupEventListeners();
             } catch (error) {
