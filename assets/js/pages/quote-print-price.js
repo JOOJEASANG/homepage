@@ -199,6 +199,21 @@ function deepMerge(base, patch){
 
   let currentConfig = null;
   let snowSortable = null;
+  let priceUnlocked = false;
+  let priceSaving = false;
+  let priceReady = false;
+  function syncPriceLock(){
+    const locked = !priceUnlocked || priceSaving || !priceReady || !isAdminEditMode();
+    document.querySelectorAll('#snowBaseWrap input, #snowBaseWrap button, #arteBaseWrap input, #arteBaseWrap button, #snowFactorWrap input, #arteFactorWrap input, #mulA3, #mulA4, #mulA5, #mulB5, #minMul, #oshiOne, #oshiTwo, #oshiThree').forEach(node => { node.disabled = locked; });
+    el.addTierBtn.disabled = locked;
+    el.saveBtn.disabled = locked;
+    el.reloadBtn.disabled = priceSaving;
+    snowSortable?.option('disabled', locked);
+    const toggle = document.getElementById('priceLockBtn');
+    toggle.disabled = !priceReady || priceSaving || !isAdminEditMode();
+    toggle.textContent = priceUnlocked ? '수정 취소 및 잠금' : '🔒 잠금 해제 (단가 수정)';
+    document.getElementById('priceLockStatus').textContent = priceUnlocked ? '수정 모드 · 저장하면 자동 잠금' : '잠금 상태 · 단가 변경 불가';
+  }
 
   function render(config){
     currentConfig = config;
@@ -247,6 +262,8 @@ function deepMerge(base, patch){
         snowSortable = new Sortable(el.snowBaseWrap, {
           animation: 150,
           handle: '.drag-handle',
+          disabled: !priceUnlocked || priceSaving,
+
           onEnd: (evt)=>{
             if (evt.oldIndex === evt.newIndex) return;
             const moved = tmp.tiers.splice(evt.oldIndex, 1)[0];
@@ -255,11 +272,12 @@ function deepMerge(base, patch){
           }
         });
       }
-
+      syncPriceLock();
     }
 
     if (el.addTierBtn){
       el.addTierBtn.onclick = ()=>{
+        if (!priceUnlocked || priceSaving) return;
         sanitizeAndSort();
         const last = tmp.tiers[tmp.tiers.length-1]?.threshold || 0;
         const next = last ? (last + 10) : 10;
@@ -297,6 +315,7 @@ function deepMerge(base, patch){
     el.oshiOne.value = o.oneLine ?? 50;
     el.oshiTwo.value = o.twoLine ?? 80;
     el.oshiThree.value = o.threeLine ?? 0;
+    syncPriceLock();
   }
 
   async function loadConfig(){
@@ -728,9 +747,17 @@ try{
   }
 
   async function save(){
-    const payload = buildPayload();
-    await setDoc(doc(db, 'settings', 'unitPriceConfig'), payload, { merge: true });
-    alert('저장 완료!');
+    if (!priceUnlocked || priceSaving || !priceReady || !isAdminEditMode()) return;
+    priceSaving = true;
+    syncPriceLock();
+    try {
+      const payload = buildPayload();
+      await setDoc(doc(db, 'settings', 'unitPriceConfig'), payload, { merge: true });
+      priceUnlocked = false;
+      render(payload);
+      alert('저장 완료!');
+    } catch (error) { console.error(error); alert('저장 실패. 다시 시도해 주세요.'); }
+    finally { priceSaving = false; syncPriceLock(); }
   }
 
   async function boot(){
@@ -741,6 +768,7 @@ try{
     });
 
     const cfg = await loadConfig();
+    priceReady = true;
     render(cfg);
 
     const adminEdit = isAdminEditMode();
@@ -754,7 +782,7 @@ try{
       el.guideEditHint?.classList.remove('hidden');
     }else{
       try{
-        el.saveBtn.disabled = false;
+        el.saveBtn.disabled = true;
         el.saveBtn.classList.remove('opacity-50','cursor-not-allowed');
       }catch(e){}
       el.guideEditorWrap?.classList.remove('hidden');
@@ -769,7 +797,21 @@ try{
     await loadGuide();
 
 
-    el.reloadBtn.addEventListener('click', async ()=> render(await loadConfig()));
+    syncPriceLock();
+    async function reloadLocked(){
+      priceUnlocked = false;
+      priceReady = false;
+      syncPriceLock();
+      try { render(await loadConfig()); priceReady = true; }
+      catch(error) { console.error(error); alert('단가 불러오기 실패'); }
+      finally { syncPriceLock(); }
+    }
+    document.getElementById('priceLockBtn').addEventListener('click', async ()=>{
+      if (!priceReady || priceSaving || !isAdminEditMode()) return;
+      if (priceUnlocked) { if (confirm('저장하지 않은 변경사항을 취소하고 잠글까요?')) await reloadLocked(); }
+      else { priceUnlocked = true; syncPriceLock(); }
+    });
+    el.reloadBtn.addEventListener('click', async ()=> { if (!priceUnlocked || confirm('저장하지 않은 변경사항을 취소할까요?')) await reloadLocked(); });
     el.saveBtn.addEventListener('click', save);
   }
 

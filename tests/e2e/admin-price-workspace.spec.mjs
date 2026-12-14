@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 async function fixture(page, role = 'admin') {
   await page.addInitScript(() => {
     localStorage.setItem('userRole', 'admin');
-    window.Sortable = class { constructor() {} };
+    window.Sortable = class { constructor() {} option() {} destroy() {} static get() { return null; } };
   });
   await page.route('**/assets/js/maintenance-check.js*', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.route('**/assets/js/header.js*', route => route.fulfill({ contentType: 'application/javascript', body: 'export function initHeader() {}' }));
@@ -55,6 +55,9 @@ test('price menus use the workspace and preserve editable forms and save handler
   const book = page.frameLocator('#book-price-frame');
   await expect(book.locator('html')).toHaveAttribute('data-admin-embedded', '1');
   await expect(book.locator('.price-input').first()).toBeVisible();
+  await expect(book.locator('.price-input').first()).toBeDisabled();
+  await expect(book.locator('#saveUnitPriceBtn')).toBeDisabled();
+  await book.locator('#priceLockBtn').click();
   await book.locator('.price-input').first().fill('12345');
   const frame = page.frames().find(f => f.url().includes('quote-book-price.html'));
   await frame.evaluate(() => { window.__draftMarker = 'retain-me'; });
@@ -66,12 +69,17 @@ test('price menus use the workspace and preserve editable forms and save handler
   await expect(print.locator('html')).toHaveAttribute('data-admin-embedded', '1');
   const printInput = print.locator('#snowBaseWrap input[type="number"]').last();
   await expect(printInput).toBeVisible();
+  await expect(printInput).toBeDisabled();
+  await expect(print.locator('#saveBtn')).toBeDisabled();
+  await print.locator('#priceLockBtn').click();
   await printInput.fill('23456');
   await choose(page, 'book-price-management-btn');
   await expect(book.locator('.price-input').first()).toHaveValue('12345');
   expect(await frame.evaluate(() => window.__draftMarker)).toBe('retain-me');
   await book.locator('#saveUnitPriceBtn').click();
   await expect.poll(() => frame.evaluate(() => window.__fixtureWrites?.length || 0)).toBe(1);
+  await expect(book.locator('.price-input').first()).toBeDisabled();
+  await expect(book.locator('#saveUnitPriceBtn')).toBeDisabled();
   const bookWrite = await frame.evaluate(() => window.__fixtureWrites[0]);
   expect(bookWrite.path).toBe('settings/unitPriceConfig');
   expect(JSON.stringify(bookWrite.data.book)).toContain('12345');
@@ -81,6 +89,8 @@ test('price menus use the workspace and preserve editable forms and save handler
   await print.locator('#saveBtn').click();
   const printFrame = page.frames().find(f => f.url().includes('quote-print-price.html'));
   await expect.poll(() => printFrame.evaluate(() => window.__fixtureWrites?.length || 0)).toBe(1);
+  await expect(printInput).toBeDisabled();
+  await expect(print.locator('#saveBtn')).toBeDisabled();
   const printWrite = await printFrame.evaluate(() => window.__fixtureWrites[0]);
   expect(printWrite.path).toBe('settings/unitPriceConfig');
   expect(JSON.stringify(printWrite.data.digital_print)).toContain('23456');
