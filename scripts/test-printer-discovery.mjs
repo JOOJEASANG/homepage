@@ -23,3 +23,13 @@ for(const view of ['overview','registration','diagnostics','meter']){assert.ok(i
 assert.ok(html.includes('Revoria Press SC180')&&html.includes('Revoria Press E1136CPB-W'));
 assert.ok(ui.includes("showView('diagnostics')")&&ui.includes("showView('meter')"));
 console.log('printer workspace layout contract passed');
+
+// Deleted equipment remains recoverable; active views and write paths exclude it.
+assert.ok(ids.includes('device-trash')&&ids.includes('trash-list'));
+assert.ok(ui.includes("devices=all.filter(x=>!x.archived)")&&ui.includes("trashed=all.filter(x=>x.archived)"));
+assert.ok(ui.includes('archived:remove,archivedAt:remove?serverTimestamp():null'));
+assert.ok(ui.includes('old.revision!==d.revision'));
+assert.ok(ui.includes("if(old.archived)throw Error('삭제된 장비는 수정할 수 없습니다.')"));
+assert.ok(ui.includes("if(d.archived)throw Error('삭제된 장비에는 검침할 수 없습니다.')"));
+assert.ok(ui.includes("if(old.archived)throw Error('삭제된 장비에는 진단을 저장할 수 없습니다.')"));
+console.log('printer trash and restore contract passed');
