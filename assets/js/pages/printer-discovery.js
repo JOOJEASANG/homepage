@@ -17,15 +17,20 @@ export const fields=Object.freeze([
  ['supplyLevel','소모품 현재 수준 (음수는 미확인 등)','1.3.6.1.2.1.43.11.1.1.9','tree'],
  ['trayDescr','용지함 이름','1.3.6.1.2.1.43.8.2.1.18','tree'],
  ['trayLevel','용지함 현재 수준','1.3.6.1.2.1.43.8.2.1.10','tree'],
- ['alertDescr','장비 알림','1.3.6.1.2.1.43.18.1.1.8','tree']
+ ['trayUnit','용지함 용량 단위','1.3.6.1.2.1.43.8.2.1.8','tree'],
+ ['trayMax','용지함 최대 용량','1.3.6.1.2.1.43.8.2.1.9','tree'],
+ ['alertDescr','장비 알림','1.3.6.1.2.1.43.18.1.1.8','tree'],
+ ['vendorNumeric','후지필름 숫자 OID 후보 (청구용 미검증)','1.3.6.1.4.1.297','vendor']
 ].map(Object.freeze));
-export function discoveryCommand(value){
+export function discoveryCommand(value,mode='standard'){
  const ip=localIp(value);
- const entries=fields.map(([key,,oid,kind])=>"@{key='"+key+"';oid='"+oid+"';kind='"+kind+"'}").join(',');
+ if(!['standard','vendor'].includes(mode))throw Error('잘못된 탐색 방식');
+ const chosen=fields.filter(([key,,,kind])=>mode==='vendor'?kind==='vendor'||['sysDescr','sysObjectID'].includes(key):kind!=='vendor');
+ const entries=chosen.map(([key,,oid,kind])=>"@{key='"+key+"';oid='"+oid+"';kind='"+kind+"'}").join(',');
  // Quote source as a PowerShell literal; no external packages or downloads.
  const source="'"+snmpSource.replaceAll("'","''").replaceAll("\r","").replaceAll("\n"," ")+"'";
  // Remove C# source newlines only because there are no line comments.
- return "$ip='"+ip+"'; $fields=@("+entries+"); $source="+source+"; "+snmpRunner;
+ return "$ip='"+ip+"'; $mode='"+mode+"'; $fields=@("+entries+"); $source="+source+"; "+snmpRunner;
 }
 export function parseDiscovery(raw,ip){
  if(typeof raw!=='string'||raw.length>250000)throw Error('JSON 결과 크기 또는 형식을 확인해 주세요.');
