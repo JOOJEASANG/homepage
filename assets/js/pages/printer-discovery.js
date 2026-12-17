@@ -30,7 +30,7 @@ export function discoveryCommand(value,mode='standard'){
  // Quote source as a PowerShell literal; no external packages or downloads.
  const source="'"+snmpSource.replaceAll("'","''").replaceAll("\r","").replaceAll("\n"," ")+"'";
  // Remove C# source newlines only because there are no line comments.
- return "$ip='"+ip+"'; $fields=@("+entries+"); $source="+source+"; "+snmpRunner;
+ return "$ip='"+ip+"'; $mode='"+mode+"'; $fields=@("+entries+"); $source="+source+"; "+snmpRunner;
 }
 export function parseDiscovery(raw,ip){
  if(typeof raw!=='string'||raw.length>250000)throw Error('JSON 결과 크기 또는 형식을 확인해 주세요.');
