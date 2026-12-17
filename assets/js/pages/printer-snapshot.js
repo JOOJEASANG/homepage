@@ -5,6 +5,7 @@ const normalizeOid=s=>String(s).replace(/^\./,'').replace(/^(?!1\.3\.6\.1\.2\.1\
 function integer(s){if(!/^-?\d+$/.test(s??''))return null;const v=Number(s);return Number.isSafeInteger(v)?v:null;}
 export function buildSnapshot(raw,ip){
  const r=parseDiscovery(raw,ip);
+ if(r.mode==='vendor'||r.rows.some(x=>x.key==='vendorNumeric')||r.errors.some(x=>x.key==='vendorNumeric'))throw Error('제조사 탐색은 검증용이며 최신 장비 정보에 저장하지 않습니다.');
  const rows=[],seen=new Set();
  for(const x of r.rows){
   const oid=normalizeOid(x.oid),root=rootByKey.get(x.key);
@@ -30,7 +31,7 @@ export function summarizeSnapshot(data){
   const max=integer(get('supplyMax',i)),level=integer(get('supplyLevel',i)),kind=integer(get('supplyClass',i)),unit=integer(get('supplyUnit',i));
   return {index:i,name,max,level,kind,unit,percent:max!==null&&level!==null&&max>0&&level>=0&&level<=max&&[3,4].includes(kind)?Math.round(level/max*100):null};
  });
- const trays=[...(by.get('trayDescr')??[])].map(([i,name])=>({index:i,name,level:integer(get('trayLevel',i))}));
+ const trays=[...(by.get('trayDescr')??[])].map(([i,name])=>{const level=integer(get('trayLevel',i)),max=integer(get('trayMax',i)),unit=integer(get('trayUnit',i));return {index:i,name,level,max,unit,percent:level!==null&&max!==null&&max>0&&level>=0&&level<=max?Math.round(level/max*100):null};});
  return {description:first('sysDescr'),serial:first('serial'),counters,supplies,trays,alerts:[...(by.get('alertDescr')??new Map()).values()],status:first('printerStatus')};
 }
 export function isNewerSnapshot(next,old){return !old||Date.parse(next.testedAt)>Date.parse(old.testedAt);}
