@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {fields,discoveryCommand,parseDiscovery} from '../assets/js/pages/printer-discovery.js';
+const ip='192.168.10.180',cmd=discoveryCommand(ip);
+assert.ok(cmd.startsWith("$ip='192.168.10.180';"));
+assert.ok(cmd.includes('OlePrn.OleSNMP')&&cmd.includes('.GetTree(')&&cmd.includes('.Get('));
+assert.ok(!cmd.includes('.Set('));
+assert.throws(()=>discoveryCommand("192.168.10.180'; whoami"));
+assert.equal(new Set(fields.map(f=>f[0])).size,fields.length);
+const r={version:2,ip,testedAt:'2026-12-17T04:43:39Z',rows:[{key:'lifeCount',oid:'1.3.6.1.2.1.43.10.2.1.4.1.1',value:'123'}],errors:[]};
+assert.deepEqual(parseDiscovery(JSON.stringify(r),ip),r);
+assert.throws(()=>parseDiscovery(JSON.stringify(r),'192.168.10.181'));
+assert.throws(()=>parseDiscovery(JSON.stringify({...r,rows:[{key:'billing',oid:'1',value:'1'}]}),ip));
+console.log('printer discovery contract passed');
