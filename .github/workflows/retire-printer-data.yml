@@ -1,0 +1,39 @@
+name: Retire printer-only Firestore data
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-printer-data.yml']
+permissions:
+  contents: read
+jobs:
+  delete_printer_records:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install Firebase Admin SDK
+        run: npm ci --prefix functions --ignore-scripts
+      - name: Delete only printer_devices and its descendants
+        working-directory: functions
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          node <<'NODE'
+          const admin = require('firebase-admin');
+          const projectId = 'worklist-1e83a';
+          const credential = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+          if (credential.project_id !== projectId) throw new Error('Unexpected Firebase project; no deletion performed');
+          admin.initializeApp({credential: admin.credential.cert(credential), projectId});
+          (async () => {
+            const db = admin.firestore();
+            const target = db.collection('printer_devices');
+            const before = await target.listDocuments();
+            console.log('Printer document references before cleanup:', before.length);
+            await db.recursiveDelete(target);
+            const after = await target.listDocuments();
+            if (after.length) throw new Error('Printer cleanup verification failed');
+            console.log('Verified printer_devices contains zero document references.');
+          })().catch(() => { console.error('Printer-only deletion failed; check service account permission.'); process.exitCode = 1; });
+          NODE
