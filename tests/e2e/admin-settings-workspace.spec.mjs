@@ -963,6 +963,9 @@ test('administrator directly cancels a telephone request without prior website c
   });
   await page.goto('/admin.html', { waitUntil: 'domcontentloaded' });
   const row = page.locator('#quote-list-body tr[data-quote-id="telephone-order"]');
+  await expect(row).toBeVisible();
+  await expect(row.locator('.direct-cancel-btn')).toHaveCount(0);
+  await page.locator('#statusFilter').selectOption('접수완료');
   await expect(row.locator('.direct-cancel-btn')).toBeVisible();
   await expect(row.locator('.approve-cancel-btn')).toHaveCount(0);
   await expect(page.locator('#pending-cancel-count')).toHaveText('0');
@@ -987,7 +990,7 @@ test('administrator directly cancels a telephone request without prior website c
   expect(await page.locator('#quote-list-body tr[data-quote-id="other-order"] .direct-cancel-btn').count()).toBe(1);
 });
 
-test('administrator direct cancellation warns on paid orders and can be aborted', async ({ page }) => {
+test('administrator direct cancellation is hidden for paid orders', async ({ page }) => {
   await fixture(page);
   await page.addInitScript(() => {
     window.__fixtureQuotes = [{ id: 'paid-telephone-order', userId: 'customer', isGuest: false,
@@ -995,12 +998,12 @@ test('administrator direct cancellation warns on paid orders and can be aborted'
       createdAt: { seconds: 12, toDate: () => new Date() } }];
   });
   await page.goto('/admin.html', { waitUntil: 'domcontentloaded' });
-  page.once('dialog', dialog => dialog.accept('전화 취소'));
-  await page.locator('#quote-list-body .direct-cancel-btn').click();
-  await expect(page.locator('#confirmationMessage')).toContainText('환불 및 제작 중단');
-  await page.locator('#confirmCancelBtn').click();
+  await expect(page.locator('#quote-list-body tr[data-quote-id="paid-telephone-order"]')).toBeVisible();
+  await expect(page.locator('#quote-list-body .direct-cancel-btn')).toHaveCount(0);
+  await page.locator('#statusFilter').selectOption('결제완료');
+  await expect(page.locator('#quote-list-body tr[data-quote-id="paid-telephone-order"]')).toBeVisible();
+  await expect(page.locator('#quote-list-body .direct-cancel-btn')).toHaveCount(0);
   expect((await writes(page, 'quotes/paid-telephone-order')).length).toBe(0);
-  await expect(page.locator('#quote-list-body .direct-cancel-btn')).toBeVisible();
 });
 
 test('admin calendar-year revenue displays January to December and accurate annual totals', async ({ page }) => {
