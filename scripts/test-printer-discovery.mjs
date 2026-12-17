@@ -11,3 +11,15 @@ assert.deepEqual(parseDiscovery(JSON.stringify(r),ip),r);
 assert.throws(()=>parseDiscovery(JSON.stringify(r),'192.168.10.181'));
 assert.throws(()=>parseDiscovery(JSON.stringify({...r,rows:[{key:'billing',oid:'1',value:'1'}]}),ip));
 console.log('printer discovery contract passed');
+
+// Layout contract: every fixed DOM reference exists and the four views are unique.
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../admin-printers.html',import.meta.url),'utf8');
+const ui=readFileSync(new URL('../assets/js/pages/admin-printers.js',import.meta.url),'utf8');
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(ids.length,new Set(ids).size);
+for(const m of ui.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(m[1]),m[1]);
+for(const view of ['overview','registration','diagnostics','meter']){assert.ok(ids.includes('view-'+view));assert.ok(html.includes('data-view="'+view+'"'));}
+assert.ok(html.includes('Revoria Press SC180')&&html.includes('Revoria Press E1136CPB-W'));
+assert.ok(ui.includes("showView('diagnostics')")&&ui.includes("showView('meter')"));
+console.log('printer workspace layout contract passed');
