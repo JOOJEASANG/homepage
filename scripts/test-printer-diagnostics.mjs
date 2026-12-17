@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {localIp,probeCommand,parseProbe} from '../assets/js/pages/printer-diagnostics.js';
+assert.equal(localIp('192.168.001.010'),'192.168.1.10');
+for(const ip of ['8.8.8.8','127.0.0.1','192.168.0.256',"192.168.0.1'; whoami",'172.32.0.1'])assert.throws(()=>localIp(ip));
+const cmd=probeCommand('192.168.1.10');
+assert.ok(cmd.startsWith("$ip='192.168.1.10';"));
+assert.ok(cmd.includes('Test-PrinterPort 9100')&&cmd.includes('Connect($ip,161)'));
+assert.ok(!cmd.includes('ExecutionPolicy'));
+const r={version:1,ip:'192.168.1.10',testedAt:'2026-12-17T00:00:00Z',http:true,https:false,ipp:false,raw:true,snmp:'get-response'};
+assert.equal(parseProbe(JSON.stringify(r),r.ip).snmp,'get-response');
+assert.throws(()=>parseProbe(JSON.stringify(r),'192.168.1.11'));
+assert.throws(()=>parseProbe(JSON.stringify({...r,http:'true'}),r.ip));
+assert.throws(()=>parseProbe('bad',r.ip));
+console.log('printer diagnostics contract passed');

@@ -24,6 +24,29 @@ service cloud.firestore {
       );
     }
 
+    // Internal printer management: no public or customer access.
+    match /printer_devices/{deviceId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      match /readings/{readingId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin()
+          && exists(/databases/$(database)/documents/printer_devices/$(deviceId))
+          && request.resource.data.keys().hasOnly(['mono','color','memo','source','recordedAt','recordedBy'])
+          && request.resource.data.mono is int && request.resource.data.mono >= 0
+          && request.resource.data.color is int && request.resource.data.color >= 0
+          && request.resource.data.memo is string && request.resource.data.memo.size() <= 200
+          && request.resource.data.source == 'manual'
+          && request.resource.data.recordedAt == request.time
+          && request.resource.data.recordedBy == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
     match /settings/{docId} {
       allow read: if isAdmin() || docId in ['unitPriceConfig', 'companyInfo', 'homepageContent', 'imagePreviews', 'print', 'site', 'aiChatPublic', 'paymentGuide', 'printStudio'];
       allow create, update, delete: if isAdmin();
