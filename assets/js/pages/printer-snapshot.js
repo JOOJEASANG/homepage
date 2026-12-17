@@ -28,7 +28,7 @@ export function summarizeSnapshot(data){
  const counters=[...(by.get('lifeCount')??[])].map(([i,v])=>({index:i,value:integer(v),unit:integer(get('counterUnit',i))}));
  const supplies=[...(by.get('supplyDescr')??[])].map(([i,name])=>{
   const max=integer(get('supplyMax',i)),level=integer(get('supplyLevel',i)),kind=integer(get('supplyClass',i)),unit=integer(get('supplyUnit',i));
-  return {index:i,name,max,level,kind,unit,percent:max>0&&level>=0&&level<=max&&[3,4].includes(kind)?Math.round(level/max*100):null};
+  return {index:i,name,max,level,kind,unit,percent:max!==null&&level!==null&&max>0&&level>=0&&level<=max&&[3,4].includes(kind)?Math.round(level/max*100):null};
  });
  const trays=[...(by.get('trayDescr')??[])].map(([i,name])=>({index:i,name,level:integer(get('trayLevel',i))}));
  return {description:first('sysDescr'),serial:first('serial'),counters,supplies,trays,alerts:[...(by.get('alertDescr')??new Map()).values()],status:first('printerStatus')};
