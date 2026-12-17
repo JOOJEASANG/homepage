@@ -21,13 +21,14 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           node <<'NODE'
-          const admin = require('firebase-admin');
+          const { initializeApp, cert } = require('firebase-admin/app');
+          const { getFirestore } = require('firebase-admin/firestore');
           const projectId = 'worklist-1e83a';
           const credential = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
           if (credential.project_id !== projectId) throw new Error('Unexpected Firebase project; no deletion performed');
-          admin.initializeApp({credential: admin.credential.cert(credential), projectId});
+          const app = initializeApp({credential: cert(credential), projectId});
           (async () => {
-            const db = admin.firestore();
+            const db = getFirestore(app);
             const target = db.collection('printer_devices');
             const before = await target.listDocuments();
             console.log('Printer document references before cleanup:', before.length);
@@ -35,5 +36,5 @@ jobs:
             const after = await target.listDocuments();
             if (after.length) throw new Error('Printer cleanup verification failed');
             console.log('Verified printer_devices contains zero document references.');
-          })().catch(() => { console.error('Printer-only deletion failed; check service account permission.'); process.exitCode = 1; });
+          })().catch((error) => { console.error('Printer-only deletion failed; error code:', error.code || error.name || 'unknown'); process.exitCode = 1; });
           NODE
