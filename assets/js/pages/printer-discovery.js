@@ -1,4 +1,5 @@
 import {localIp} from './printer-diagnostics.js';
+import {snmpSource,snmpRunner} from './printer-direct-snmp.js';
 // Printer-MIB and Host Resources MIB column roots; never interpret engine counters as billing counters.
 export const fields=Object.freeze([
  ['sysDescr','장비 설명','1.3.6.1.2.1.1.1.0','scalar'],
@@ -20,8 +21,11 @@ export const fields=Object.freeze([
 ].map(Object.freeze));
 export function discoveryCommand(value){
  const ip=localIp(value);
- const entries=fields.map(([key,,oid,kind])=>"@{key='"+key+"';oid='."+oid+"';kind='"+kind+"'}").join(',');
- return "$ip='"+ip+"'; $fields=@("+entries+"); "+"$rows=@(); $errors=@(); $s=$null; try { $s=New-Object -ComObject OlePrn.OleSNMP -ErrorAction Stop; [void]$s.Open($ip,'public',1,1200); foreach($f in $fields){ try { if($f.kind -eq 'scalar'){ try{$v=$s.Get($f.oid)}catch{$v=$s.Get($f.oid.Substring(13))}; if($null -ne $v){ $rows+=@{key=$f.key;oid=$f.oid;value=[string]$v} } }else{ try{$a=$s.GetTree($f.oid)}catch{$a=$s.GetTree($f.oid.Substring(13))}; if($null -ne $a -and $a.Rank -eq 2){ $x=$a.GetLowerBound(0); $y=$a.GetLowerBound(1); $first=[string]$a[$x,$y]; if($a.GetLength(0) -eq 2 -and $first -match '^[.]?[0-9]+([.][0-9]+)+$'){ for($i=0;$i -lt [Math]::Min(100,$a.GetLength(1));$i++){ $o=[string]$a[$x,($y+$i)]; if($o -match '^[.]?[0-9]+([.][0-9]+)+$'){ $rows+=@{key=$f.key;oid=$o;value=[string]$a[($x+1),($y+$i)]} } } }elseif($a.GetLength(1) -eq 2){ for($i=0;$i -lt [Math]::Min(100,$a.GetLength(0));$i++){ $o=[string]$a[($x+$i),$y]; if($o -match '^[.]?[0-9]+([.][0-9]+)+$'){ $rows+=@{key=$f.key;oid=$o;value=[string]$a[($x+$i),($y+1)]} } } }else{ $errors+=@{key=$f.key;message='Unsupported table shape'} } }else{ $errors+=@{key=$f.key;message='No table or unsupported shape'} } } } catch { $errors+=@{key=$f.key;message=$_.Exception.Message} } } } catch { $errors+=@{key='connection';message=$_.Exception.Message} } finally { if($null -ne $s){try{[void]$s.Close()}catch{};try{[void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($s)}catch{}} }; [ordered]@{version=2;ip=$ip;testedAt=[DateTime]::UtcNow.ToString('o');rows=@($rows);errors=@($errors)} | ConvertTo-Json -Depth 5 -Compress";
+ const entries=fields.map(([key,,oid,kind])=>"@{key='"+key+"';oid='"+oid+"';kind='"+kind+"'}").join(',');
+ // Quote source as a PowerShell literal; no external packages or downloads.
+ const source="'"+snmpSource.replaceAll("'","''").replaceAll("\r","").replaceAll("\n"," ")+"'";
+ // Remove C# source newlines only because there are no line comments.
+ return "$ip='"+ip+"'; $fields=@("+entries+"); $source="+source+"; "+snmpRunner;
 }
 export function parseDiscovery(raw,ip){
  if(typeof raw!=='string'||raw.length>250000)throw Error('JSON 결과 크기 또는 형식을 확인해 주세요.');

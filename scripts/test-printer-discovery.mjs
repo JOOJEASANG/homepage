@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {fields,discoveryCommand,parseDiscovery} from '../assets/js/pages/printer-discovery.js';
 const ip='192.168.10.180',cmd=discoveryCommand(ip);
 assert.ok(cmd.startsWith("$ip='192.168.10.180';"));
-assert.ok(cmd.includes('OlePrn.OleSNMP')&&cmd.includes('.GetTree(')&&cmd.includes('.Get('));
+assert.ok(cmd.includes('GreenOfficeSnmpV3')&&cmd.includes('next?161:160')&&cmd.includes('u.Connect(IPAddress.Parse(ip),161)'));
 assert.ok(!cmd.includes('.Set('));
 assert.throws(()=>discoveryCommand("192.168.10.180'; whoami"));
 assert.equal(new Set(fields.map(f=>f[0])).size,fields.length);
