@@ -27,7 +27,7 @@ function summaryCards(root,data){
  function card(title,lines){const c=node('article',null,'device');c.append(node('h3',title));for(const x of lines)c.append(node('p',x));root.append(c);}
  card('장비 정보',[v.description||'설명 미확인','시리얼: '+(v.serial||'미확인'),'상태 코드: '+(v.status||'미확인')]);
  card('엔진 카운터 · 청구용 아님',v.counters.length?v.counters.map(x=>'인덱스 '+x.index+' · '+fmt(x.value)+' (단위 코드 '+(x.unit??'미확인')+')'):['미확인']);
- card('소모품',v.supplies.length?v.supplies.map(x=>x.name+' · '+(x.percent===null?'수준 '+(x.level??'미확인'):(x.kind===4?'채움률 ':'잔량 ')+x.percent+'%')):['미확인']);
+ card('소모품',v.supplies.length?v.supplies.map(x=>x.name+' · '+(x.percent===null?'수준 '+(x.level===null||x.level<0?'미확인':x.level):(x.kind===4?'남은 수용 공간 ':'잔량 ')+x.percent+'%')):['미확인']);
  card('용지함 / 알림',[...v.trays.map(x=>x.name+' · 수준 '+(x.level??'미확인')),...v.alerts].concat(v.trays.length||v.alerts.length?[]:['미확인 · 정상 여부를 의미하지 않음']));
 }
 function render(){
