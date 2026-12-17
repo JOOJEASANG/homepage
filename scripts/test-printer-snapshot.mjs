@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {buildSnapshot,summarizeSnapshot,isNewerSnapshot} from '../assets/js/pages/printer-snapshot.js';
+const ip='192.168.1.10',testedAt='2026-12-17T00:00:00Z',r=(key,oid,value)=>({key,oid,value});
+const rows=[r('sysDescr','.1.3.6.1.2.1.1.1.0','Example device'),r('lifeCount','43.10.2.1.4.1.1','12345'),r('counterUnit','43.10.2.1.3.1.1','7'),r('supplyDescr','43.11.1.1.6.1.1','Black toner'),r('supplyClass','43.11.1.1.4.1.1','3'),r('supplyMax','43.11.1.1.8.1.1','100'),r('supplyLevel','43.11.1.1.9.1.1','42'),r('supplyDescr','43.11.1.1.6.1.2','Waste toner'),r('supplyClass','43.11.1.1.4.1.2','4'),r('supplyMax','43.11.1.1.8.1.2','100'),r('supplyLevel','43.11.1.1.9.1.2','-2'),r('supplyDescr','43.11.1.1.6.1.3','Missing'),r('supplyClass','43.11.1.1.4.1.3','3'),r('supplyMax','43.11.1.1.8.1.3','100'),r('lifeCount','1.3.6.1.4.1.999.1','9999')];
+const raw=JSON.stringify({version:2,ip,testedAt,rows,errors:[]}),s=buildSnapshot(raw,ip),v=summarizeSnapshot(s);
+assert.equal(v.counters.length,1);assert.equal(v.counters[0].value,12345);assert.equal(v.counters[0].unit,7);
+assert.equal(v.supplies[0].percent,42);assert.equal(v.supplies[1].percent,null);assert.equal(v.supplies[2].percent,null);
+assert.equal(isNewerSnapshot(s,s),false);assert.equal(isNewerSnapshot(s,null),true);assert.equal(isNewerSnapshot({...s,testedAt:'2026-12-17T01:00:00Z'},s),true);
+assert.throws(()=>buildSnapshot(raw,'192.168.1.11'));assert.throws(()=>buildSnapshot(JSON.stringify({version:2,ip,testedAt,rows:[],errors:[]}),ip));
+assert.ok(!('latestMono' in s)&&!('latestColor' in s));
+console.log('printer snapshot tests passed');
