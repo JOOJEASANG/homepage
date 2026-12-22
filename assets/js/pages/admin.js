@@ -1332,7 +1332,7 @@ async function listenToQuotes() {
                             <button class="admin-edit-quote-btn p-1.5 text-slate-400 hover:text-indigo-600 transition-colors" data-id="${q.id}" title="견적수정(내용 변경)"><i class="fas fa-pen-to-square"></i></button>
                             ${(statusFilter === 'all' || statusFilter === '접수완료') && q.status === '접수완료' && !isEstimate && !isCancelRequest && !isCancelRejected && canAdminDirectCancel(q) ? `
                                 <button type="button" class="direct-cancel-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-orange-50 text-red-700 border border-orange-200 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500 disabled:opacity-60"
-                                    data-id="${q.id}" title="고객 전화·상담 요청 시 관리자가 직접 주문취소" aria-label="${sanitizeHTML(name)} 관리자 직접 주문취소" ${isCancelProcessing ? 'disabled' : ''}>
+                                    data-id="${q.id}" title="관리자가 고객에게 안내할 사유를 입력하여 직접 주문취소" aria-label="${sanitizeHTML(name)} 관리자 직접 주문취소" ${isCancelProcessing ? 'disabled' : ''}>
                                     <i class="fas fa-ban" aria-hidden="true"></i>직접 취소
                                 </button>
                             ` : ''}
@@ -1567,12 +1567,16 @@ function updateDashboard() {
                 if (decision === 'reject' || decision === 'direct') {
                     const answer = window.prompt(
                         decision === 'direct'
-                            ? '직접 취소 사유를 기록해 주세요. (취소 버튼을 누르면 처리되지 않습니다)'
+                            ? '직접 취소 사유를 입력해 주세요. (필수·고객 주문조회에 표시됩니다. 취소 버튼을 누르면 처리되지 않습니다)'
                             : '취소거절 사유를 입력하세요. (선택, 취소 버튼을 누르면 처리되지 않습니다)',
-                        decision === 'direct' ? '전화로 취소 요청' : ''
+                        ''
                     );
                     if (answer === null) return;
                     reason = answer.trim().slice(0, 500);
+                    if (decision === 'direct' && !reason) {
+                        showToast('고객에게 안내할 취소 사유를 입력해 주세요.', 'error');
+                        return;
+                    }
                 }
                 const title = decision === 'approve' ? '주문취소 처리' : decision === 'direct' ? '관리자 직접 취소' : '취소요청 거절';
                 const status = String(latest.data()?.status || '접수완료');
@@ -1580,7 +1584,7 @@ function updateDashboard() {
                 const message = decision === 'approve'
                     ? '고객의 취소요청을 승인하여 주문 상태를 주문취소로 변경합니다. 접수내역과 첨부파일은 삭제하지 않습니다. 진행하시겠습니까?'
                     : decision === 'direct'
-                        ? `고객의 홈페이지 취소요청 없이 관리자가 직접 주문을 취소합니다. 현재 상태: ${status}. ${isInProduction ? '이미 제작·결제가 진행되었을 수 있으니 환불 및 제작 중단 여부를 별도로 확인하세요. ' : ''}접수내역과 파일은 보존되며 자동 환불은 실행되지 않습니다. 계속할까요?`
+                        ? `고객의 홈페이지 취소요청 없이 관리자가 직접 주문을 취소합니다. 현재 상태: ${status}. 고객에게 표시될 취소 사유: ${reason}. ${isInProduction ? '이미 제작·결제가 진행되었을 수 있으니 환불 및 제작 중단 여부를 별도로 확인하세요. ' : ''}접수내역과 파일은 보존되며 자동 환불은 실행되지 않습니다. 계속할까요?`
                         : '취소요청을 거절하고 고객에게 결과를 안내합니다. 진행하시겠습니까?';
                 if (!await showConfirmation(title, message)) return;
 
