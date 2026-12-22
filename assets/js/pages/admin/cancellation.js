@@ -24,14 +24,13 @@ export function cancellationResolution(quote, decision, reason = '') {
   if (decision === 'direct') {
     if (!canAdminDirectCancel(quote)) throw new Error('CANCEL_ALREADY_HANDLED');
     const cleanedReason = String(reason || '').trim().slice(0, 500);
+    if (!cleanedReason) throw new Error('CANCEL_REASON_REQUIRED');
     return {
       status: '주문취소',
       cancelRequestState: 'admin_cancelled',
       cancelSource: 'admin_direct',
       cancelReason: cleanedReason,
-      message: cleanedReason
-        ? '관리자가 주문을 취소 처리했습니다. 사유: ' + cleanedReason
-        : '관리자가 주문을 취소 처리했습니다.'
+      message: '관리자가 주문을 취소 처리했습니다. 사유: ' + cleanedReason
     };
   }
   if (!isPendingCancellation(quote) || quote?.status === '주문취소') {
