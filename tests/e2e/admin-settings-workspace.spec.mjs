@@ -971,10 +971,20 @@ test('administrator directly cancels a telephone request without prior website c
   await expect(row.locator('.direct-cancel-btn')).toBeVisible();
   await expect(row.locator('.approve-cancel-btn')).toHaveCount(0);
   await expect(page.locator('#pending-cancel-count')).toHaveText('0');
+  page.once('dialog', async dialog => {
+    expect(dialog.message()).toContain('고객 주문조회에 표시');
+    expect(dialog.defaultValue()).toBe('');
+    await dialog.accept('   ');
+  });
+  await row.locator('.direct-cancel-btn').click();
+  await expect(page.getByText('고객에게 안내할 취소 사유를 입력해 주세요.', { exact: true })).toBeVisible();
+  await expect(page.locator('#confirmationModal')).toHaveClass(/hidden/);
+  expect((await writes(page, 'quotes/telephone-order')).length).toBe(0);
   page.once('dialog', dialog => dialog.accept('고객 전화로 접수'));
   await row.locator('.direct-cancel-btn').click();
   await expect(page.locator('#confirmationModal')).not.toHaveClass(/hidden/);
   await expect(page.locator('#confirmationMessage')).toContainText('홈페이지 취소요청 없이');
+  await expect(page.locator('#confirmationMessage')).toContainText('고객에게 표시될 취소 사유: 고객 전화로 접수');
   await page.locator('#confirmActionBtn').click();
   await expect.poll(() => page.evaluate(() =>
     (window.__fixtureQuotes || []).find(q => q.id === 'telephone-order')?.status
@@ -1032,6 +1042,53 @@ test('direct cancellation appears only on received orders in the mixed reception
   await expect(buttons).toHaveCount(2);
   expect((await page.evaluate(() => window.__fixtureWrites || [])).some(w => w.path.startsWith('quotes/'))).toBe(false);
 });
+
+for (const guest of [false, true]) {
+  test(`customer sees the administrator cancellation reason in the list and details (${guest ? 'guest' : 'member'})`, async ({ page }) => {
+    await fixture(page, 'user', false);
+    await page.addInitScript(guest => {
+      localStorage.removeItem('userRole'); sessionStorage.removeItem('userRole');
+      if (guest) {
+        sessionStorage.setItem('guestLookupKey','fixture-lookup');
+        sessionStorage.setItem('guestName','테스트 고객');
+      }
+      const ownership = guest ? { userId:'guest', isGuest:true, guestUid:'fixture-admin' } : { userId:'fixture-admin', isGuest:false };
+      window.__fixtureQuotes = [
+        { id:'cancel-reason', status:'주문취소', cancelRequestState:'admin_cancelled', cancelSource:'admin_direct',
+          cancelReason:'용지 재고 부족 & <img src=x onerror=window.__cancelXss=true>\n작업이 어렵습니다.' },
+        { id:'cancel-legacy', status:'주문취소', cancelSource:'admin_direct' },
+        { id:'cancel-live', status:'접수완료', cancelReason:'아직 표시하면 안 되는 사유' },
+        { id:'customer-approved', status:'주문취소', cancelRequestState:'approved', cancelReason:'관리자 사유 아님' }
+      ].map((q,i)=>({ ...ownership, orderName:q.id, productType:'print', finalPrice:12000,
+        createdAt:{seconds:i+1,toDate:()=>new Date()}, ...q }));
+    },guest);
+    await page.goto(guest ? '/mypage.html?guest=1' : '/mypage.html', {waitUntil:'domcontentloaded'});
+    const notices = page.locator('.customer-cancel-notice:visible');
+    await expect(notices).toHaveCount(2);
+    const reason = page.locator('.customer-cancel-reason:visible').filter({hasText:'용지 재고 부족'});
+    await expect(reason).toContainText('<img src=x onerror=window.__cancelXss=true>');
+    await expect(reason.locator('img')).toHaveCount(0);
+    await expect(page.locator('.customer-cancel-reason:visible').filter({hasText:'등록된 취소 사유가 없습니다.'})).toBeVisible();
+    await expect(page.getByText('아직 표시하면 안 되는 사유',{exact:true})).toHaveCount(0);
+    await expect(page.getByText('관리자 사유 아님',{exact:true})).toHaveCount(0);
+    await page.locator('#statusFilter').selectOption('주문취소');
+    await expect(page.locator('.view-details-btn[data-id="cancel-live"]:visible')).toHaveCount(0);
+    await page.locator('.view-details-btn[data-id="cancel-reason"]:visible').first().click();
+    await expect(page.locator('#modalContent .customer-cancel-reason')).toContainText('작업이 어렵습니다.');
+    await expect(page.locator('#modalContent .customer-cancel-reason img')).toHaveCount(0);
+    await page.locator('#closeModalBtn').click();
+    await page.locator('#statusFilter').selectOption('all');
+    await page.locator('.view-details-btn[data-id="cancel-live"]:visible').first().click();
+    await expect(page.locator('#modalContent .customer-cancel-notice')).toHaveCount(0);
+    await page.evaluate(()=>{
+      const q = window.__fixtureQuotes.find(q=>q.id==='cancel-live');
+      Object.assign(q,{status:'주문취소',cancelRequestState:'admin_cancelled',cancelSource:'admin_direct',cancelReason:'장비 고장으로 제작 불가'});
+      window.__fixtureEmitQuotes();
+    });
+    await expect(page.locator('#modalContent .customer-cancel-reason')).toHaveText('장비 고장으로 제작 불가');
+    expect(await page.evaluate(()=>!!window.__cancelXss)).toBe(false);
+  });
+}
 
 test('administrator direct cancellation is hidden for paid orders', async ({ page }) => {
   await fixture(page);
