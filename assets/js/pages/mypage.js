@@ -320,6 +320,10 @@ try { window.auth = auth; } catch(e) {}
                 return tb - ta;
             });
             renderQuoteList();
+            if (isDetailModalOpen()) {
+                const openQuote = myQuotesCache.find(q => q.id === currentQuoteId);
+                if (openQuote) updateDetailCancellationNotice(openQuote);
+            }
             updateOverallNotificationStatus();
         }
 
@@ -622,7 +626,24 @@ try { window.auth = auth; } catch(e) {}
             });
         }
 
+        // Only show reasons recorded for an administrator's direct cancellation.
+        function renderAdminCancellationNotice(quote) {
+            if (quote?.status !== '주문취소' ||
+                (quote.cancelRequestState !== 'admin_cancelled' && quote.cancelSource !== 'admin_direct')) return '';
+            const reason = typeof quote.cancelReason === 'string' ? quote.cancelReason.trim() : '';
+            return `<div class="customer-cancel-notice mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left text-red-900 text-sm">
+                <p class="font-bold">관리자 취소 사유</p>
+                <p class="customer-cancel-reason mt-1 font-normal whitespace-pre-wrap break-words" style="overflow-wrap:anywhere">${sanitizeHTML(reason || '등록된 취소 사유가 없습니다. 자세한 내용은 관리자에게 문의해 주세요.')}</p>
+            </div>`;
+        }
+
+        function updateDetailCancellationNotice(quote) {
+            DOMElements.modalContent.querySelector('.customer-cancel-notice')?.remove();
+            DOMElements.modalContent.insertAdjacentHTML('afterbegin', renderAdminCancellationNotice(quote));
+        }
+
         function getCustomerDisplayStatus(quote) {
+            if (quote?.status === '주문취소') return '주문취소';
             if (quote?.status === '보류') return '보류';
             if (quote?.requestType === 'estimate') {
                 return quote.estimateStatus === 'completed' ? '견적완료' : '견적요청';
@@ -647,7 +668,7 @@ try { window.auth = auth; } catch(e) {}
                 return matchesSearch && matchesStatus;
             });
 
-            const isMobile = window.matchMedia('(max-width: 640px)').matches;
+            const isMobile = window.matchMedia('(max-width: 767px)').matches;
             if (DOMElements.quoteCardsWrap) DOMElements.quoteCardsWrap.innerHTML = '';
 
             if (filteredQuotes.length === 0) {
@@ -821,6 +842,7 @@ let buttonsHtml = `
 
                 // 금액 포맷팅 (q.finalPrice가 숫자라고 가정)
                 const priceStr = q.finalPrice ? Number(q.finalPrice).toLocaleString() + '원' : '0원';
+                const cancellationNotice = renderAdminCancellationNotice(q);
 
                 tr.innerHTML = `
                     <td class="px-6 py-4 text-slate-500 col-date">${createdAt}</td>
@@ -836,6 +858,7 @@ let buttonsHtml = `
                         ${q.requestType === 'estimate' ? '<span class="inline-flex items-center px-2 py-0.5 mr-2 rounded border text-[11px] font-extrabold bg-violet-50 text-violet-700 border-violet-200">견적만 · 미주문</span>' : ''}
                         ${sanitizeHTML(q.orderName)}
                         ${hasUnread ? '<span class="ml-2 text-red-500 inline-block animate-pulse" title="새 메시지"><i class="fas fa-comment-dots"></i></span>' : ''}
+                        ${cancellationNotice}
                     </td>
                     
                     <td class="px-6 py-4 text-right font-medium text-slate-600 tracking-tight col-price">
@@ -873,6 +896,7 @@ let buttonsHtml = `
                                 <div class="mt-1">${statusBadge}</div>
                             </div>
                         </div>
+                        ${cancellationNotice}
                         ${q.requestType === 'estimate' ? '<p class="mt-3 rounded-md bg-amber-50 p-2 text-xs font-bold text-amber-900">아직 미주문 · 제작은 진행되지 않습니다.</p>' : ''}
                         <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2 justify-end">
                             ${buttonsHtml}
@@ -944,6 +968,7 @@ let buttonsHtml = `
                 notice.textContent = '견적만 요청한 건입니다. 아직 주문은 접수되지 않았으며 실제 제작은 진행되지 않습니다. 제작을 원하시면 주문 접수로 전환해 주세요.';
                 DOMElements.modalContent.prepend(notice);
             }
+            updateDetailCancellationNotice(quote);
             DOMElements.detailsModal.classList.remove('hidden');
             listenToMessages(quote.id);
             if (quote.hasUnreadCustomerMessage) updateDoc(doc(db, "quotes", quote.id), { hasUnreadCustomerMessage: false });
