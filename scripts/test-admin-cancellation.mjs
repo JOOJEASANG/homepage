@@ -36,3 +36,8 @@ assert.deepEqual(cancellationResolution({ status: '작업중' }, 'direct', '전�
 });
 assert.throws(() => cancellationResolution({ status: '주문취소' }, 'direct'), /CANCEL_ALREADY_HANDLED/);
 assert.throws(() => cancellationResolution({ status: '접수완료', cancelRequestState: 'admin_cancelled' }, 'direct'), /CANCEL_ALREADY_HANDLED/);
+
+assert.throws(() => cancellationResolution({ status: '접수완료' }, 'direct', '   '), /CANCEL_REASON_REQUIRED/);
+assert.throws(() => cancellationResolution({ status: '접수완료' }, 'direct'), /CANCEL_REASON_REQUIRED/);
+const longReason = '가'.repeat(501);
+assert.equal(cancellationResolution({ status: '접수완료' }, 'direct', longReason).cancelReason.length, 500);
