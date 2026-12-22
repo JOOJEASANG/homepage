@@ -1330,7 +1330,7 @@ async function listenToQuotes() {
                                     ${convertingEstimateIds.has(q.id) ? '전환 중…' : '주문 접수'}
                                 </button>` : ''}
                             <button class="admin-edit-quote-btn p-1.5 text-slate-400 hover:text-indigo-600 transition-colors" data-id="${q.id}" title="견적수정(내용 변경)"><i class="fas fa-pen-to-square"></i></button>
-                            ${statusFilter === '접수완료' && q.status === '접수완료' && !isEstimateRequest(q) && !isCancelRequest && canAdminDirectCancel(q) ? `
+                            ${(statusFilter === 'all' || statusFilter === '접수완료') && q.status === '접수완료' && !isEstimate && !isCancelRequest && !isCancelRejected && canAdminDirectCancel(q) ? `
                                 <button type="button" class="direct-cancel-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-orange-50 text-red-700 border border-orange-200 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500 disabled:opacity-60"
                                     data-id="${q.id}" title="고객 전화·상담 요청 시 관리자가 직접 주문취소" aria-label="${sanitizeHTML(name)} 관리자 직접 주문취소" ${isCancelProcessing ? 'disabled' : ''}>
                                     <i class="fas fa-ban" aria-hidden="true"></i>직접 취소
