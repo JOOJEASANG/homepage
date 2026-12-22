@@ -964,8 +964,10 @@ test('administrator directly cancels a telephone request without prior website c
   await page.goto('/admin.html', { waitUntil: 'domcontentloaded' });
   const row = page.locator('#quote-list-body tr[data-quote-id="telephone-order"]');
   await expect(row).toBeVisible();
-  await expect(row.locator('.direct-cancel-btn')).toHaveCount(0);
+  await expect(row.locator('.direct-cancel-btn')).toBeVisible();
   await page.locator('#statusFilter').selectOption('접수완료');
+  await expect(row.locator('.direct-cancel-btn')).toBeVisible();
+  await page.locator('#statusFilter').selectOption('all');
   await expect(row.locator('.direct-cancel-btn')).toBeVisible();
   await expect(row.locator('.approve-cancel-btn')).toHaveCount(0);
   await expect(page.locator('#pending-cancel-count')).toHaveText('0');
@@ -988,6 +990,47 @@ test('administrator directly cancels a telephone request without prior website c
   expect(result.some(w => w.path === 'quotes/other-order')).toBe(false);
   expect(await page.locator('#quote-list-body tr[data-quote-id="telephone-order"] .direct-cancel-btn').count()).toBe(0);
   expect(await page.locator('#quote-list-body tr[data-quote-id="other-order"] .direct-cancel-btn').count()).toBe(1);
+});
+
+test('direct cancellation appears only on received orders in the mixed reception list', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    window.__fixtureQuotes = [
+      { id: 'received', status: '접수완료' },
+      { id: 'legacy', status: 'submitted' },
+      { id: 'working', status: '작업중' },
+      { id: 'held', status: '보류' },
+      { id: 'finished', status: '작업완료' },
+      { id: 'paid', status: '결제완료' },
+      { id: 'canceled', status: '주문취소', cancelRequestState: 'admin_cancelled' },
+      { id: 'pending', status: '접수완료', cancelRequestState: 'requested' },
+      { id: 'rejected', status: '접수완료', cancelRequestState: 'rejected' },
+      { id: 'estimate', status: '접수완료', requestType: 'estimate' },
+      { id: 'completed-estimate', status: '접수완료', requestType: 'estimate', estimateStatus: 'completed' }
+    ].map((q, i) => ({ userId: 'customer', productType: 'print', orderName: q.id,
+      finalPrice: 10000, createdAt: { seconds: i + 1, toDate: () => new Date(2026, 11, i + 1) }, ...q }));
+  });
+  await page.goto('/admin.html', { waitUntil: 'domcontentloaded' });
+  const rows = page.locator('#quote-list-body tr[data-quote-id]');
+  const buttons = page.locator('#quote-list-body .direct-cancel-btn');
+  const filter = page.locator('#statusFilter');
+  await expect(filter).toHaveValue('all');
+  await expect(rows).toHaveCount(11);
+  await expect(buttons).toHaveCount(2);
+  for (const id of ['received', 'legacy']) {
+    await expect(page.locator(`.direct-cancel-btn[data-id="${id}"]`)).toBeVisible();
+  }
+  await expect(page.locator('tr[data-quote-id="pending"] .approve-cancel-btn')).toBeVisible();
+  await filter.selectOption('접수완료');
+  await expect(buttons).toHaveCount(2);
+  for (const status of ['작업중', '보류', '작업완료', '결제완료', '주문취소', '취소요청', '취소거절', '견적요청', '견적완료']) {
+    await filter.selectOption(status);
+    await expect(rows).not.toHaveCount(0);
+    await expect(buttons).toHaveCount(0);
+  }
+  await filter.selectOption('all');
+  await expect(buttons).toHaveCount(2);
+  expect((await page.evaluate(() => window.__fixtureWrites || [])).some(w => w.path.startsWith('quotes/'))).toBe(false);
 });
 
 test('administrator direct cancellation is hidden for paid orders', async ({ page }) => {
