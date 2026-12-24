@@ -392,14 +392,10 @@ try { window.auth = auth; } catch(e) {}
             loadingOverlay: document.getElementById('loading-overlay'),
             mainContent: document.getElementById('main-content'),
             welcomeMessage: document.getElementById('welcome-message'),
-            welcomeDetailMsg: document.getElementById('welcome-detail-msg'),
-            userTypeBadge: document.getElementById('user-type-badge'),
             guestEmptyBanner: document.getElementById('guest-empty-banner'),
             searchInput: document.getElementById('searchInput'),
             statusFilter: document.getElementById('statusFilter'),
-            quoteListBody: document.getElementById('quote-list-body'),
             quoteCardsWrap: document.getElementById('quote-cards-wrap'),
-            tableLoadingIndicator: document.getElementById('table-loading-indicator'),
             notificationIndicator: document.getElementById('notification-indicator'),
             paymentInfoFooter: document.getElementById('payment-info-footer'),
             accountDetails: document.getElementById('account-details'),
@@ -568,16 +564,8 @@ try { window.auth = auth; } catch(e) {}
 
             p.then(({ snapshot, usedKey }) => {
                 if (snapshot.empty) {
-                    DOMElements.tableLoadingIndicator.classList.add('hidden');
-                    if (currentUser.isGuest) {
-                        DOMElements.guestEmptyBanner.classList.remove('hidden');
-                    }
-                    DOMElements.quoteListBody.innerHTML = `<tr><td colspan="6" class="text-center py-12 text-slate-400 bg-slate-50/50">
-                        <div class="flex flex-col items-center gap-3">
-                            <i class="fas fa-folder-open text-3xl opacity-20"></i>
-                            <span>조회할 접수 내역이 없습니다.</span>
-                        </div>
-                    </td></tr>`;
+                    DOMElements.quoteCardsWrap.innerHTML = '';
+                    DOMElements.guestEmptyBanner.classList.remove('hidden');
                     return;
                 }
 
@@ -598,18 +586,7 @@ try { window.auth = auth; } catch(e) {}
                 }catch(e){ console.warn('startQuotesRealtimeListener failed:', e); }
             }).catch((error) => {
                 console.error("Error fetching quotes: ", error);
-                try {
-                    const msg = String(error && (error.message || error.code) ? (error.message || error.code) : "");
-                    if (msg.includes("Missing or insufficient permissions") || msg.toLowerCase().includes("permission")) {
-                        if (currentUser && currentUser.isGuest) {
-                            showToast('Firestore 권한 오류(403): 비회원 조회는 Firebase "익명 로그인(Anonymous)" 활성화가 필요합니다.\nFirebase 콘솔 → Authentication → Sign-in method → Anonymous 활성화 후 다시 시도해주세요.', 'error');
-                        }
-                    }
-                } catch(_) {}
-                if(DOMElements.tableLoadingIndicator) {
-                    const cell = DOMElements.tableLoadingIndicator.querySelector('td');
-                    cell.innerHTML = `<p class="text-red-500 py-4">목록 로드 실패<br><span class="text-xs text-slate-400">(${error.message})</span></p>`;
-                }
+                DOMElements.quoteCardsWrap.innerHTML = '<p class="order-empty">주문을 불러오지 못했습니다. 잠시 후 새로고침하거나 041-571-4370으로 전화해 주세요.</p>';
             });
         }
 
@@ -618,9 +595,9 @@ try { window.auth = auth; } catch(e) {}
             if (quote?.status !== '주문취소' ||
                 (quote.cancelRequestState !== 'admin_cancelled' && quote.cancelSource !== 'admin_direct')) return '';
             const reason = typeof quote.cancelReason === 'string' ? quote.cancelReason.trim() : '';
-            return `<div class="customer-cancel-notice mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left text-red-900 text-sm">
-                <p class="font-bold">관리자 취소 사유</p>
-                <p class="customer-cancel-reason mt-1 font-normal whitespace-pre-wrap break-words" style="overflow-wrap:anywhere">${sanitizeHTML(reason || '등록된 취소 사유가 없습니다. 자세한 내용은 관리자에게 문의해 주세요.')}</p>
+            return `<div class="customer-cancel-notice">
+                <p><strong>취소 사유</strong></p>
+                <p class="customer-cancel-reason">${sanitizeHTML(reason || '등록된 취소 사유가 없습니다. 자세한 내용은 관리자에게 문의해 주세요.')}</p>
             </div>`;
         }
 
@@ -638,271 +615,125 @@ try { window.auth = auth; } catch(e) {}
             return quote?.status || '접수대기';
         }
 
+        const STATUS_TONES = {
+            '접수대기': 'gray', '접수완료': 'gray', '접수확인': 'gray',
+            '작업중': 'blue', '제작중': 'blue', '진행중': 'blue',
+            '작업완료': 'green', '결제완료': 'green', '완료': 'green',
+            '견적요청': 'gray', '견적완료': 'green',
+            '보류': 'amber', '취소요청': 'amber', '취소거절': 'amber',
+            '취소확정': 'red', '주문취소': 'red',
+        };
+        const ORDER_STEPS = ['접수완료', '작업중', '작업완료', '결제완료'];
+
+        function getCustomerStatusLabel(quote) {
+            if (quote.cancelRequestState === 'approved' || quote.cancelApprovedAt) return '취소확정';
+            if (quote.cancelRequestState === 'requested') return '취소요청';
+            if (quote.status === '보류') return '보류';
+            if (quote.cancelRequestState === 'rejected') return '취소거절';
+            return getCustomerDisplayStatus(quote);
+        }
+
+        function renderStatusChip(quote) {
+            const label = getCustomerStatusLabel(quote);
+            return `<span class="order-status is-${STATUS_TONES[label] || 'gray'}">${sanitizeHTML(label)}</span>`;
+        }
+
+        // 제작이 진행되는 주문만 어디까지 왔는지 단계로 보여 줍니다.
+        function renderOrderSteps(quote) {
+            const current = ORDER_STEPS.indexOf(quote.status);
+            if (quote.requestType === 'estimate' || current < 0) return '';
+            return `<ol class="order-steps" aria-label="진행 단계">${ORDER_STEPS.map((step, i) =>
+                `<li class="${i <= current ? 'is-done' : ''}"${i === current ? ' aria-current="step"' : ''}>${step}</li>`).join('')}</ol>`;
+        }
+
+        function productLabel(quote) {
+            return quote.productType === 'book' ? '책자/제본' : '디지털출력';
+        }
+
+        function formatPrice(value) {
+            return Number(value) ? `${Number(value).toLocaleString()}원` : '금액 확인 중';
+        }
+
+        // 자주 쓰지 않는 기능은 '더보기' 안에 모읍니다.
+        function renderMoreActions(q) {
+            const id = sanitizeHTML(q.id);
+            const canEdit = !q.status || q.status === '접수완료';
+            let items = `<button type="button" class="view-quote-btn menu-btn" data-id="${id}">견적서 보기</button>`;
+            if (canEdit) items += `<button type="button" class="reload-quote-btn menu-btn" data-id="${id}">내용 수정</button>`;
+            if (q.status === '작업완료' || q.status === '결제완료') {
+                items += `<button type="button" class="view-statement-btn menu-btn" data-id="${id}">거래명세서 보기</button>`;
+                items += q.taxInvoiceInfo
+                    ? '<button type="button" class="menu-btn" disabled>세금계산서 신청 완료</button>'
+                    : `<button type="button" class="request-tax-invoice-btn menu-btn" data-id="${id}">세금계산서 신청</button>`;
+            }
+            if (canHold(q, 'customer') || canResume(q, 'customer')) {
+                const resume = q.status === '보류';
+                items += `<button type="button" class="customer-order-hold-btn menu-btn" data-id="${id}" data-action="${resume ? 'resume' : 'hold'}">${resume ? '보류 해제' : '잠시 보류하기'}</button>`;
+            }
+            if (q.status === '접수완료' && q.cancelRequestState !== 'requested' && !(q.requestType === 'estimate' && q.estimateStatus !== 'completed')) {
+                items += `<button type="button" class="request-cancel-btn menu-btn is-danger" data-id="${id}">주문취소</button>`;
+            }
+            return `<div class="more-actions-wrap relative">
+                <button type="button" class="more-actions-btn btn btn-secondary" data-id="${id}" aria-haspopup="true">더보기</button>
+                <div class="more-actions-menu hidden" data-id="${id}">${items}</div>
+            </div>`;
+        }
+
+        function renderOrderNote(q) {
+            if (q.requestType === 'estimate') return '<p class="order-card__note">견적만 요청한 건입니다. 아직 주문 전이라 제작하지 않습니다.</p>';
+            if (q.status === '보류' && !canResume(q, 'customer')) return '<p class="order-card__note">관리자가 잠시 보류한 주문입니다. 다시 진행하시려면 문의해 주세요.</p>';
+            if (q.cancelRequestState === 'requested') return '<p class="order-card__note">취소를 요청했습니다. 담당자가 확인하고 있습니다.</p>';
+            return '';
+        }
+
         // ── 접수 목록 렌더링 ──────────────────────────────────────
-        // 필터(상태, 탭)와 검색어를 적용해 테이블 행을 생성합니다.
+        // 필터(상태)와 검색어를 적용해 주문 카드를 만듭니다. PC와 휴대폰이 같은 카드를 씁니다.
         function renderQuoteList() {
-            if(DOMElements.tableLoadingIndicator) DOMElements.tableLoadingIndicator.classList.add('hidden');
-            DOMElements.quoteListBody.innerHTML = '';
-            if (DOMElements.quoteCardsWrap) DOMElements.quoteCardsWrap.innerHTML = '';
-            
-            const searchTerm = DOMElements.searchInput.value.toLowerCase();
+            const wrap = DOMElements.quoteCardsWrap;
+            if (!wrap) return;
+            // 화면 밖으로 옮겨 둔 '더보기' 메뉴가 다시 그린 뒤에도 남지 않게 정리합니다.
+            document.querySelectorAll('body > .more-actions-menu').forEach(menu => menu.remove());
+
+            const searchTerm = DOMElements.searchInput.value.trim().toLowerCase();
             const statusFilter = DOMElements.statusFilter.value;
             const filteredQuotes = myQuotesCache.filter(q => {
                 const receiptNo = (q.receiptNo || '').toString().toLowerCase();
                 const orderName = (q.orderName || '').toString().toLowerCase();
                 const matchesSearch = searchTerm === '' || orderName.includes(searchTerm) || receiptNo.includes(searchTerm);
-                const matchesStatus = statusFilter === 'all' || getCustomerDisplayStatus(q) === statusFilter;
-                return matchesSearch && matchesStatus;
+                return matchesSearch && (statusFilter === 'all' || getCustomerDisplayStatus(q) === statusFilter);
             });
-
-            const isMobile = window.matchMedia('(max-width: 767px)').matches;
-            if (DOMElements.quoteCardsWrap) DOMElements.quoteCardsWrap.innerHTML = '';
+            // 몇 건 안 될 때는 검색 칸이 오히려 번거롭습니다.
+            document.getElementById('order-filter')?.classList.toggle('hidden', myQuotesCache.length === 0);
 
             if (filteredQuotes.length === 0) {
-                if (DOMElements.quoteListBody) DOMElements.quoteListBody.innerHTML = `<tr><td colspan="6" class="text-center py-12 text-slate-400">조건에 맞는 작업이 없습니다.</td></tr>`;
-                if (DOMElements.quoteCardsWrap) DOMElements.quoteCardsWrap.innerHTML = `<div class="text-center py-10 text-slate-400">조건에 맞는 작업이 없습니다.</div>`;
+                wrap.innerHTML = myQuotesCache.length ? '<p class="order-empty">조건에 맞는 주문이 없습니다.</p>' : '';
                 return;
             }
 
-            filteredQuotes.forEach(q => {
-                const tr = document.createElement('tr');
-                tr.className = 'bg-white border-b border-slate-50 hover:bg-slate-50 transition-colors group';
+            wrap.innerHTML = filteredQuotes.map(q => {
+                const id = sanitizeHTML(q.id);
                 const createdAt = q.createdAt ? q.createdAt.toDate().toLocaleDateString('ko-KR') : '-';
-                const hasUnread = q.hasUnreadCustomerMessage;
-                const editedBy = q.lastEditedBy || '';
-                const editedAt = q.lastEditedAt ? q.lastEditedAt.toDate().toLocaleString('ko-KR') : '';
-                
-                // 상태 뱃지(확실히 구분되도록 색상/테두리 강화)
-                const statusRaw = (q.cancelRequestState === 'approved' || q.cancelApprovedAt) ? '취소확정'
-                                : (q.cancelRequestState === 'requested') ? '취소요청'
-                                : (q.status === '보류') ? '보류'
-                                : (q.cancelRequestState === 'rejected') ? '취소거절'
-                                : getCustomerDisplayStatus(q);
-
-                const statusStyleMap = {
-                    // 기본/대기: 회색(파스텔)
-                    '접수대기':   'bg-slate-100 text-slate-700 ring-1 ring-slate-200',
-                    '접수완료':   'bg-slate-200 text-slate-800 ring-1 ring-slate-300',
-                    '접수확인':   'bg-slate-200 text-slate-800 ring-1 ring-slate-300',
-                    '보류':       'bg-amber-100 text-amber-900 ring-1 ring-amber-300',
-
-                    // 진행/작업: 파랑(파스텔)
-                    '작업중':     'bg-blue-200/70 text-blue-900 ring-1 ring-blue-300',
-                    '제작중':     'bg-blue-200/70 text-blue-900 ring-1 ring-blue-300',
-                    '진행중':     'bg-blue-200/70 text-blue-900 ring-1 ring-blue-300',
-
-                    // 견적: 보라(파스텔)
-                    '견적요청':   'bg-violet-100 text-violet-800 ring-1 ring-violet-200',
-                    '견적완료':   'bg-violet-200/70 text-violet-900 ring-1 ring-violet-300',
-                    '견적발송':   'bg-violet-200/70 text-violet-900 ring-1 ring-violet-300',
-
-                    // 결제: 노랑/연두(파스텔)
-                    '결제대기':   'bg-yellow-200/75 text-yellow-900 ring-1 ring-yellow-300',
-                    '결제완료':   'bg-lime-200/75 text-lime-900 ring-1 ring-lime-300',
-
-                    // 배송: 하늘(파스텔)
-                    '배송중':     'bg-sky-200/75 text-sky-900 ring-1 ring-sky-300',
-                    '출고':       'bg-sky-200/75 text-sky-900 ring-1 ring-sky-300',
-
-                    // 완료: 초록(파스텔)
-                    '완료':       'bg-emerald-200/75 text-emerald-900 ring-1 ring-emerald-300',
-                    '작업완료':   'bg-emerald-200/75 text-emerald-900 ring-1 ring-emerald-300',
-                    '주문완료':   'bg-emerald-200/75 text-emerald-900 ring-1 ring-emerald-300',
-
-                    // 취소류: 빨강/주황/핑크(파스텔)
-                    '취소요청':   'bg-orange-200/75 text-orange-900 ring-1 ring-orange-300',
-                    '취소거절':   'bg-fuchsia-200/75 text-fuchsia-900 ring-1 ring-fuchsia-300',
-                    '취소확정':   'bg-red-200/75 text-red-900 ring-1 ring-red-300',
-                    '주문취소':   'bg-red-200/75 text-red-900 ring-1 ring-red-300',
-                };
-
-                const pickStyle = (s) => {
-                    if (!s) return statusStyleMap['접수대기'];
-                    // 키워드 기반 보정
-                    if (s.includes('취소')) return statusStyleMap[s] || statusStyleMap['주문취소'];
-                    if (s.includes('완료')) return statusStyleMap[s] || statusStyleMap['완료'];
-                    if (s.includes('결제')) return statusStyleMap[s] || statusStyleMap['결제완료'];
-                    if (s.includes('배송') || s.includes('출고')) return statusStyleMap[s] || statusStyleMap['배송중'];
-                    if (s.includes('견적')) return statusStyleMap[s] || statusStyleMap['견적완료'];
-                    if (s.includes('진행') || s.includes('제작') || s.includes('작업')) return statusStyleMap[s] || statusStyleMap['작업중'];
-                    return statusStyleMap[s] || 'bg-slate-100 text-slate-700 ring-1 ring-slate-200';
-                };
-
-                const statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold tracking-tight ${pickStyle(statusRaw)}">${statusRaw}</span>`;
-
-const canEdit = (!q.status || q.status === '접수완료');
-               
-               // [수정된 버튼 HTML] 텍스트를 <span class="lbl">로 감싸 모바일에서 숨김 처리
-               
-// [개선] 관리 버튼이 많아져도 표가 좁아지지 않도록: 기본 3개 + 더보기(드롭다운)로 분리
-const primaryButtons = `
-     <button type="button" class="view-quote-btn action-btn items-center justify-center px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm" data-id="${sanitizeHTML(q.id)}" title="견적서 보기">
-         <i class="fas fa-file-invoice text-slate-400"></i><span class="lbl">견적서</span>
-     </button>
-
-     ${canEdit ? `
-     <button type="button" class="reload-quote-btn action-btn items-center justify-center px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-colors shadow-sm" data-id="${sanitizeHTML(q.id)}" title="이 내용으로 견적 수정/재신청">
-         <i class="fas fa-pen-to-square"></i><span class="lbl">수정하기</span>
-     </button>` : `
-     <button type="button" class="reload-quote-btn action-btn items-center justify-center px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-100 border border-slate-200 rounded-lg cursor-not-allowed opacity-70" data-id="${sanitizeHTML(q.id)}" data-locked="1" title="작업 진행 상태에서는 고객 수정이 불가합니다. (상태: ${q.status})">
-         <i class="fas fa-lock"></i><span class="lbl">수정불가</span>
-     </button>`}
-
-     <button type="button" class="view-details-btn action-btn items-center justify-center px-3 py-1.5 text-xs font-bold text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 shadow-sm transition-all active:scale-95" data-id="${sanitizeHTML(q.id)}">
-         <i class="fas fa-comments"></i><span class="lbl">상세/상담</span>
-     </button>
-     ${q.requestType === 'estimate' && q.estimateStatus === 'completed' && canEdit ? `
-     <button type="button" class="convert-estimate-btn action-btn inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-extrabold text-white bg-violet-600 border border-violet-700 rounded-lg hover:bg-violet-700" data-id="${sanitizeHTML(q.id)}" title="관리자 승인 없이 견적금액을 확인하고 주문으로 전환">
-         <i class="fas fa-cart-plus"></i><span>바로 주문 접수 (작업 요청)</span>
-     </button>` : ''}
-`;
-
-let extraButtons = '';
-if (canHold(q,'customer') || canResume(q,'customer')) {
-    const resume = q.status === '보류';
-    extraButtons += `<button type="button" class="customer-order-hold-btn menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-bold text-amber-800 hover:bg-amber-50 rounded-md" data-id="${sanitizeHTML(q.id)}" data-action="${resume ? 'resume' : 'hold'}"><i class="fas ${resume ? 'fa-play' : 'fa-pause'}"></i><span>${resume ? '보류 해제' : '보류'}</span></button>`;
-} else if (q.status === '보류') {
-    extraButtons += '<p class="px-3 py-2 text-xs text-amber-800">관리자 보류 중 · 작업 재개는 관리자에게 문의</p>';
-}
-
-// 상태별 취소 버튼 처리 (더보기로 이동)
-if (q.requestType === 'estimate' && q.estimateStatus !== 'completed') {
-     extraButtons += `
-         <button type="button" class="menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-bold text-slate-400 rounded-md cursor-not-allowed" disabled>
-             <i class="fas fa-hourglass-half"></i><span>견적 확인 중</span>
-         </button>`;
-} else if (q.status === '주문취소' && (q.cancelRequestState === 'approved' || q.cancelApprovedAt)) {
-     extraButtons += `
-         <button type="button" class="cancel-confirmed-btn menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-bold text-red-700 hover:bg-slate-50 rounded-md cursor-not-allowed" data-id="${sanitizeHTML(q.id)}" disabled>
-             <i class="fas fa-circle-check"></i><span>취소확정</span>
-         </button>`;
-} else if (q.status === '취소요청' || q.cancelRequestState === 'requested') {
-     extraButtons += `
-         <button type="button" class="cancel-requested-btn menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-bold text-amber-800 hover:bg-slate-50 rounded-md cursor-not-allowed" data-id="${sanitizeHTML(q.id)}" disabled>
-             <i class="fas fa-triangle-exclamation"></i><span>취소요청됨</span>
-         </button>`;
-} else if (q.status === '접수완료') {
-     extraButtons += `
-         <button type="button" class="request-cancel-btn menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-bold text-red-700 hover:bg-slate-50 rounded-md" data-id="${sanitizeHTML(q.id)}" title="접수완료 상태에서만 주문취소가 가능합니다.">
-             <i class="fas fa-ban"></i><span>주문취소</span>
-         </button>`;
-} else if (q.status !== '주문취소') {
-     extraButtons += `
-         <button type="button" class="cancel-disabled-btn menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-bold text-slate-400 hover:bg-slate-50 rounded-md cursor-not-allowed" data-id="${sanitizeHTML(q.id)}" disabled title="작업 진행 상태에서는 주문취소가 불가합니다. (상태: ${sanitizeHTML(q.status || '-')})">
-             <i class="fas fa-ban"></i><span>취소불가</span>
-         </button>`;
-}
-
-// 작업완료/결제완료 시 명세서/계산서
-if (q.status === '작업완료' || q.status === '결제완료') {
-     extraButtons += `
-         <button type="button" class="view-statement-btn menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-slate-50 rounded-md" data-id="${sanitizeHTML(q.id)}" title="거래명세서 발급">
-             <i class="fas fa-receipt"></i><span>거래명세서</span>
-         </button>`;
-     if (!q.taxInvoiceInfo) {
-         extraButtons += `
-             <button type="button" class="request-tax-invoice-btn menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 rounded-md" data-id="${sanitizeHTML(q.id)}" title="세금계산서 신청">
-                 <i class="fas fa-won-sign"></i><span>세금계산서 신청</span>
-             </button>`;
-     } else {
-         extraButtons += `
-             <button type="button" class="menu-btn w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-400 hover:bg-slate-50 rounded-md cursor-not-allowed" disabled>
-                 <i class="fas fa-won-sign"></i><span>세금계산서 신청완료</span>
-             </button>`;
-     }
-}
-
-let buttonsHtml = `
-     <div class="action-bar flex flex-nowrap items-center justify-end gap-1.5">
-         ${primaryButtons}
-         ${extraButtons.trim() ? `
-         <div class="relative more-actions-wrap">
-             <button type="button" class="more-actions-btn action-btn items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors shadow-sm" data-id="${sanitizeHTML(q.id)}" title="더보기">
-                 <i class="fas fa-ellipsis"></i><span class="lbl">더보기</span>
-             </button>
-             <div class="more-actions-menu hidden absolute right-0 mt-2 w-44 bg-white border border-slate-200 rounded-xl shadow-lg p-2 z-50" data-id="${sanitizeHTML(q.id)}">
-                 ${extraButtons}
-             </div>
-         </div>` : ``}
-     </div>
-`;
-
-                // 금액 포맷팅 (q.finalPrice가 숫자라고 가정)
-                const priceStr = q.finalPrice ? Number(q.finalPrice).toLocaleString() + '원' : '0원';
-                const cancellationNotice = renderAdminCancellationNotice(q);
-
-                tr.innerHTML = `
-                    <td class="px-6 py-4 text-slate-500 col-date">${createdAt}</td>
-                    <td class="px-6 py-4 text-xs font-mono text-slate-700 whitespace-nowrap col-receipt">${sanitizeHTML(q.receiptNo || "-")}</td>
-                    <td class="px-6 py-4 font-bold text-slate-800 group-hover:text-brand-700 transition-colors col-name break-words">
-                        ${(() => {
-                            const t = (q.productType === 'book') ? '책자/제본' : '디지털인쇄';
-                            const cls = (q.productType === 'book')
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                            return `<span class="inline-flex items-center px-2 py-0.5 mr-2 rounded border text-[11px] font-extrabold ${cls}">${t}</span>`;
-                        })()}
-                        ${q.requestType === 'estimate' ? '<span class="inline-flex items-center px-2 py-0.5 mr-2 rounded border text-[11px] font-extrabold bg-violet-50 text-violet-700 border-violet-200">견적만 · 미주문</span>' : ''}
-                        ${sanitizeHTML(q.orderName)}
-                        ${hasUnread ? '<span class="ml-2 text-red-500 inline-block animate-pulse" title="새 메시지"><i class="fas fa-comment-dots"></i></span>' : ''}
-                        ${cancellationNotice}
-                    </td>
-                    
-                    <td class="px-6 py-4 text-right font-medium text-slate-600 tracking-tight col-price">
-                        ${priceStr}
-                    </td>
-
-                    <td class="px-6 py-4 col-status">${statusBadge}${q.requestType === 'estimate' ? '<p class="mt-1 text-xs font-bold text-amber-800">제작 미진행</p>' : ''}</td>
-                    <td class="px-6 py-4 text-right col-actions">${buttonsHtml}</td>
-                `;
-                DOMElements.quoteListBody.appendChild(tr);
-
-                // 모바일 카드 렌더링
-                if (isMobile && DOMElements.quoteCardsWrap) {
-                    const card = document.createElement('div');
-                    card.className = 'rounded-xl border border-slate-200 bg-white shadow-sm p-4';
-                    card.innerHTML = `
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="text-[11px] text-slate-500">${createdAt} · <span class="font-mono">${sanitizeHTML(q.receiptNo || "-")}</span></div>
-                                <div class="mt-1 font-extrabold text-slate-800 leading-snug break-words">
-                                    ${(() => {
-                                        const t = (q.productType === 'book') ? '책자/제본' : '디지털인쇄';
-                                        const cls = (q.productType === 'book')
-                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                                        return `<span class=\"inline-flex items-center px-2 py-0.5 mr-2 rounded border text-[11px] font-extrabold ${cls}\">${t}</span>`;
-                                    })()}
-                                    ${q.requestType === 'estimate' ? '<span class="inline-flex items-center px-2 py-0.5 mr-2 rounded border text-[11px] font-extrabold bg-violet-50 text-violet-700 border-violet-200">견적만 · 미주문</span>' : ''}
-                                    ${sanitizeHTML(q.orderName)}
-                                    ${hasUnread ? '<span class="ml-2 text-red-500 inline-block animate-pulse" title="새 메시지"><i class="fas fa-comment-dots"></i></span>' : ''}
-                                </div>
-                            </div>
-                            <div class="shrink-0 text-right">
-                                <div class="text-sm font-extrabold text-slate-800">${priceStr}</div>
-                                <div class="mt-1">${statusBadge}</div>
-                            </div>
+                const canOrder = q.requestType === 'estimate' && q.estimateStatus === 'completed' && (!q.status || q.status === '접수완료');
+                return `<article class="order-card">
+                    <div class="order-card__head">
+                        <div class="min-w-0">
+                            <p class="order-card__meta">${renderStatusChip(q)}<span>${productLabel(q)}</span><span>${createdAt} 접수</span></p>
+                            <h2>${sanitizeHTML(q.orderName || '품명 없음')}</h2>
                         </div>
-                        ${cancellationNotice}
-                        ${q.requestType === 'estimate' ? '<p class="mt-3 rounded-md bg-amber-50 p-2 text-xs font-bold text-amber-900">아직 미주문 · 제작은 진행되지 않습니다.</p>' : ''}
-                        <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2 justify-end">
-                            ${buttonsHtml}
-                        </div>
-                    `;
-                    // buttonsHtml 안의 외부 래퍼(div.flex...)가 들어가므로 중복 래퍼를 제거
-                    const inner = card.querySelector('div.mt-3');
-                    if (inner) {
-                        const wrap = inner.querySelector('div');
-                        if (wrap) {
-                            wrap.classList.remove('w-full');
-                            wrap.className = 'flex flex-wrap gap-2 justify-end';
-                        }
-                    }
-                    DOMElements.quoteCardsWrap.appendChild(card);
-                }
-            });
+                        <strong class="order-card__price">${formatPrice(q.finalPrice)}</strong>
+                    </div>
+                    ${renderAdminCancellationNotice(q)}
+                    ${renderOrderSteps(q)}
+                    ${renderOrderNote(q)}
+                    <div class="order-card__actions">
+                        ${canOrder ? `<button type="button" class="convert-estimate-btn btn btn-primary" data-id="${id}">바로 주문 접수</button>` : ''}
+                        <button type="button" class="view-details-btn btn ${canOrder ? 'btn-secondary' : 'btn-primary'}" data-id="${id}">상세 보기·상담${q.hasUnreadCustomerMessage ? '<span class="order-new">새 메시지</span>' : ''}</button>
+                        ${renderMoreActions(q)}
+                    </div>
+                </article>`;
+            }).join('');
         }
-        
+
         // ── 견적 상세 모달 열기 ──────────────────────────────────
         // 선택한 견적의 전체 정보와 채팅창을 팝업으로 표시합니다.
         function showDetailsModal(quote) {
@@ -911,7 +742,7 @@ let buttonsHtml = `
                 resetUploadUI(); DOMElements.chatInput.value=''; syncChatImageViewer([]);
             }
             currentQuoteId = quote.id;
-            DOMElements.modalTitle.textContent = `'${quote.orderName}' 상세 정보`;
+            DOMElements.modalTitle.textContent = quote.orderName || '주문 상세';
             
             if (typeof window.generateDetailedSpecsHtml === 'function') {
                 DOMElements.modalContent.innerHTML = window.generateDetailedSpecsHtml(quote);
@@ -922,37 +753,27 @@ let buttonsHtml = `
             try {
                 const atts = Array.isArray(quote.attachments) ? quote.attachments : [];
                 if (atts.length > 0) {
-                    const block = document.createElement('div');
-                    block.className = 'bg-white border border-slate-200 rounded-xl shadow-sm p-5 mb-6';
+                    const block = document.createElement('section');
+                    block.className = 'detail-section';
                     block.innerHTML = `
-                        <div class="flex items-center justify-between mb-3">
-                            <h4 class="font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-paperclip text-slate-400"></i>접수 첨부파일</h4>
-                            <span class="text-xs text-slate-400">${atts.length}개</span>
-                        </div>
-                        <div class="space-y-2">
+                        <h3>보내주신 파일 ${atts.length}개</h3>
+                        <ul class="detail-files">
                             ${atts.map((a, i) => {
                                 const name = sanitizeHTML(a?.name || `첨부파일_${i+1}`);
                                 const url = sanitizeHTML(safeFileUrl(a?.url));
                                 if (!url) return '';
-                                return `
-                                  <div class="flex items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
-                                    <div class="min-w-0">
-                                      <p class="text-sm font-medium text-slate-700 truncate">${name}</p>
-                                    </div>
-                                    <a href="${url}" data-force-download="1" download="${name}" class="shrink-0 px-3 py-1.5 rounded-md text-xs font-bold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700">저장</a>
-                                  </div>`;
+                                return `<li><span>${name}</span><a href="${url}" data-force-download="1" download="${name}">저장</a></li>`;
                             }).join('')}
-                        </div>
-                        <p class="mt-3 text-[11px] text-slate-400">※ ‘저장’을 누르면 브라우저 다운로드로 컴퓨터에 저장됩니다.</p>
+                        </ul>
                     `;
-                    DOMElements.modalContent.prepend(block);
+                    DOMElements.modalContent.appendChild(block);
                 }
             } catch (e) { console.warn('attachments render failed', e); }
             
             if (quote.requestType === 'estimate') {
                 const notice = document.createElement('p');
-                notice.className = 'mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900';
-                notice.textContent = '견적만 요청한 건입니다. 아직 주문은 접수되지 않았으며 실제 제작은 진행되지 않습니다. 제작을 원하시면 주문 접수로 전환해 주세요.';
+                notice.className = 'order-card__note';
+                notice.textContent = '견적만 요청한 건입니다. 아직 주문 전이라 제작하지 않습니다. 제작하시려면 목록에서 "바로 주문 접수"를 눌러 주세요.';
                 DOMElements.modalContent.prepend(notice);
             }
             updateDetailCancellationNotice(quote);
@@ -1093,7 +914,7 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
             // 파일 개수 배지 업데이트
             const badge = document.getElementById('files-count-badge');
             if (badge) badge.textContent = fileMessages.length > 0 ? `파일 ${fileMessages.length}` : '파일';
-            if (fileMessages.length === 0) { DOMElements.fileList.innerHTML = '<div class="text-center py-4 text-slate-300 text-xs">파일이 없습니다.</div>'; return; }
+            if (fileMessages.length === 0) { DOMElements.fileList.innerHTML = '<p class="order-empty">주고받은 파일이 없습니다.</p>'; return; }
             DOMElements.fileList.innerHTML = '';
             fileMessages.forEach(msg => {
                 const fileItem = document.createElement('div');
@@ -1114,7 +935,7 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
         
         function renderProofList(messages) {
             const proofMessages = messages.filter(msg => msg.type === 'file' && msg.isProof);
-            if (proofMessages.length === 0) { DOMElements.proofList.innerHTML = '<div class="text-center py-10 text-slate-300 text-sm">확인할 시안이 없습니다.</div>'; return; }
+            if (proofMessages.length === 0) { DOMElements.proofList.innerHTML = '<p class="order-empty">확인할 시안이 없습니다.</p>'; return; }
             DOMElements.proofList.innerHTML = '';
              proofMessages.forEach(msg => {
                 const proofItem = document.createElement('div');
@@ -1122,7 +943,7 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
                 let statusBadge = '';
                 if (msg.proofStatus === 'approved') statusBadge = `<span class="text-xs font-bold text-green-600 bg-green-100 px-2 py-1 rounded-full">승인됨</span>`;
                 else if (msg.proofStatus === 'rejected') statusBadge = `<span class="text-xs font-bold text-red-600 bg-red-100 px-2 py-1 rounded-full">수정 요청</span>`;
-                else statusBadge = `<span class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-1 rounded-full">확인 대기중</span>`;
+                else statusBadge = `<span class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-1 rounded-full">확인 필요</span>`;
                 
                 const isImage = isChatImage(msg);
                 proofItem.innerHTML = `
@@ -1140,7 +961,7 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
                     </div>
                     ${renderChatImage(msg)}
                     <div class="flex flex-wrap gap-2 justify-end border-t border-slate-100 pt-3">
-                        ${msg.proofStatus !== 'approved' && msg.proofStatus !== 'rejected' ? `<button class="btn btn-success btn-sm approve-proof-btn py-1 px-3 text-xs h-8" data-msg-id="${sanitizeHTML(msg.id)}"><i class="fas fa-check "></i>승인</button><button class="btn btn-danger btn-sm reject-proof-btn py-1 px-3 text-xs h-8" data-msg-id="${sanitizeHTML(msg.id)}"><i class="fas fa-times "></i>수정요청</button>` : ''}
+                        ${msg.proofStatus !== 'approved' && msg.proofStatus !== 'rejected' ? `<button class="btn btn-primary approve-proof-btn" data-msg-id="${sanitizeHTML(msg.id)}">이대로 승인</button><button class="btn btn-secondary reject-proof-btn" data-msg-id="${sanitizeHTML(msg.id)}">수정 요청</button>` : ''}
                     </div>
                     ${msg.rejectionReason ? `<p class="text-xs text-red-600 mt-3 p-3 bg-red-50 rounded-lg border border-red-100"><strong><i class="fas fa-comment-alt "></i>수정 요청:</strong> ${sanitizeHTML(msg.rejectionReason)}</p>` : ''}
                 `;
@@ -1166,7 +987,7 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
                     if (msgDate && msgDate !== lastDate) {
                         const dateDiv = document.createElement('div');
                         dateDiv.className = 'text-center my-4';
-                        dateDiv.innerHTML = `<span class="bg-slate-100 text-slate-400 text-[10px] px-3 py-1 rounded-full">${msgDate}</span>`;
+                        dateDiv.innerHTML = `<span class="text-slate-500 text-xs">${msgDate}</span>`;
                         DOMElements.chatMessages.appendChild(dateDiv);
                         lastDate = msgDate;
                     }
@@ -1178,7 +999,7 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
                     let messageContent = '';
                     if (msg.type === 'file') {
                         messageContent = renderChatAttachment(msg);
-                        if (msg.isProof) messageContent += '<button type="button" class="chat-open-proof">시안 확인 / 승인</button>';
+                        if (msg.isProof) messageContent += '<button type="button" class="chat-open-proof">시안 확인하고 승인하기</button>';
                     } else if (msg.text) {
                         messageContent = sanitizeHTML(msg.text);
                     }
@@ -1189,7 +1010,7 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
                     msgContainer.innerHTML = `
                         <div class="flex items-end gap-1 ${isCustomer ? 'flex-row-reverse' : 'flex-row'}">
                             <div class="chat-bubble ${isCustomer ? 'chat-bubble-customer' : 'chat-bubble-admin'} ${msg.type === 'file' ? 'chat-bubble-file' : ''}">${messageContent}</div>
-                            <span class="text-[10px] text-slate-300 min-w-[35px] ${isCustomer ? 'text-right' : 'text-left'}">${timeStr}</span>
+                            <span class="text-xs text-slate-500 min-w-[35px] whitespace-nowrap ${isCustomer ? 'text-right' : 'text-left'}">${timeStr}</span>
                         </div>
                     `;
                     DOMElements.chatMessages.appendChild(msgContainer);
@@ -1396,11 +1217,7 @@ const clickedInsideMoreMenu = !!e.target.closest('.more-actions-menu');
                 }
             };
 
-            // 리스트 이벤트 리스너 등록 (데스크탑 테이블 & 모바일 카드)
-            DOMElements.quoteListBody.addEventListener('click', handleQuoteAction);
-            if (DOMElements.quoteCardsWrap) {
-                DOMElements.quoteCardsWrap.addEventListener('click', handleQuoteAction);
-            }
+            DOMElements.quoteCardsWrap?.addEventListener('click', handleQuoteAction);
 
             
 
@@ -1709,11 +1526,8 @@ if (__activeMoreMenu === menu) __activeMoreMenu = null;
                 await loadCompanyInfo(); 
                 
                 const displayName = currentUser.name || '고객';
-                if(DOMElements.welcomeMessage) DOMElements.welcomeMessage.textContent = `${displayName}님의 주문 현황`;
-                if(DOMElements.welcomeDetailMsg) DOMElements.welcomeDetailMsg.textContent = `${(currentUser.name||'고객')}님 조회/접수현황`;
+                if(DOMElements.welcomeMessage) DOMElements.welcomeMessage.textContent = `${displayName}님의 주문`;
                 
-                DOMElements.userTypeBadge.textContent = '';
-                DOMElements.userTypeBadge.className = 'hidden';
                 DOMElements.loadingOverlay.classList.add('hidden');
                 DOMElements.mainContent.classList.remove('hidden');
 
@@ -1780,8 +1594,7 @@ if (__activeMoreMenu === menu) __activeMoreMenu = null;
                             console.warn('Anonymous sign-in failed:', e);
                             // ✅ 중요: Firestore Rules가 signedIn()을 요구하므로 익명로그인이 실패하면 비회원 조회가 불가능합니다.
                             try {
-                                showToast(`비회원 조회를 위해 "Firebase 익명 로그인(Anonymous)"이 필요합니다.
-Firebase 콘솔 → Authentication → Sign-in method에서 Anonymous를 활성화해주세요.`, 'error');
+                                showToast('주문을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.', 'error');
                             } catch(_) {}
                         }
 
@@ -1789,21 +1602,9 @@ Firebase 콘솔 → Authentication → Sign-in method에서 Anonymous를 활성�
                     if (!u) {
                         // 익명 로그인 실패 -> Firestore Rules(signedIn) 때문에 비회원 조회가 불가능합니다.
                         try {
-                            DOMElements.tableLoadingIndicator && DOMElements.tableLoadingIndicator.classList.add('hidden');
-                            DOMElements.quoteListBody && (DOMElements.quoteListBody.innerHTML = `
-                                <tr>
-                                  <td colspan="6" class="text-center py-12 text-slate-400 bg-slate-50/50">
-                                    <div class="flex flex-col items-center gap-3">
-                                      <i class="fas fa-lock text-3xl opacity-20"></i>
-                                      <div class="font-bold text-slate-500">비회원 조회 권한이 없습니다</div>
-                                      <div class="text-xs text-slate-400 leading-relaxed">
-                                        Firebase 익명 로그인(Anonymous)이 비활성화되어 있어요.<br/>
-                                        Firebase 콘솔 → Authentication → Sign-in method에서 Anonymous를 활성화한 뒤 다시 접속해주세요.
-                                      </div>
-                                    </div>
-                                  </td>
-                                </tr>
-                            `);
+                            DOMElements.loadingOverlay.classList.add('hidden');
+                            DOMElements.mainContent.classList.remove('hidden');
+                            DOMElements.quoteCardsWrap.innerHTML = '<p class="order-empty">지금은 주문을 불러올 수 없습니다. 잠시 후 다시 시도하거나 041-571-4370으로 전화해 주세요.</p>';
                         } catch(_) {}
                         return;
                     }

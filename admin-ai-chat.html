@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI 상담 설정 | 그린오피스</title>
-  <link rel="stylesheet" href="assets/css/tailwind.css?v=20261006-customer-center">
+  <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261210-contrast">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
     <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
     <script>
       if (window.parent !== window && new URLSearchParams(location.search).get('embed') === 'admin') {
         document.documentElement.dataset.adminEmbedded = '1';
       }
     </script>
-    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261210-contrast">
+    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261224-renewal">
 </head>
 <body data-page="admin-ai-chat" class="bg-slate-100 text-slate-800 min-h-screen">
   <header class="bg-slate-900 text-white border-b border-slate-800">
@@ -152,7 +152,7 @@
     function addFaqExample(item={enabled:true,question:'',answerPrompt:'',tags:''}){const current=collectFaqExamples(); current.push(item); renderFaqExamples(current);}
     function fill(data){ const d={...defaults,...(data||{})}; setToggle(d.enabled!==false); $('defaultMode').value=d.defaultMode||'lite'; $('showModeSelector').checked=d.showModeSelector!==false; $('dailyGlobalLimit').value=d.dailyGlobalLimit||50; $('dailyClientLimit').value=d.dailyClientLimit||5; ids.forEach(id=>{$(id).value=d[id]||''}); $('quickPrompts').value=qText(d.quickPrompts); renderFaqExamples(d.faqExamples||[]); renderPreview(); loadUsage(); }
     function collect(){ const enabled=$('enabled').value==='true'; const quickPrompts=qList($('quickPrompts').value); const faqExamples=collectFaqExamples(); const base={enabled,defaultMode:$('defaultMode').value,showModeSelector:$('showModeSelector').checked,dailyGlobalLimit:Number($('dailyGlobalLimit').value||50),dailyClientLimit:Number($('dailyClientLimit').value||5),quickPrompts,faqExamples}; ids.forEach(id=>base[id]=($(id).value||'').trim()); const publicConfig={enabled,defaultMode:base.defaultMode,showModeSelector:base.showModeSelector,dailyClientLimit:base.dailyClientLimit,buttonLabel:base.buttonLabel,widgetTitle:base.widgetTitle,widgetSubtitle:base.widgetSubtitle,welcomeMessage:base.welcomeMessage,usageNote:base.usageNote,inputPlaceholder:base.inputPlaceholder,quickPrompts,updatedAt:serverTimestamp()}; return {privateConfig:{...base,updatedAt:serverTimestamp()},publicConfig}; }
-    function renderPreview(){ const quick=qList($('quickPrompts').value); $('previewTitle').textContent=$('widgetTitle').value||defaults.widgetTitle; $('previewSubtitle').textContent=$('widgetSubtitle').value||defaults.widgetSubtitle; $('previewNote').textContent=`${$('usageNote').value||defaults.usageNote} 하루 ${$('dailyClientLimit').value||5}회까지 사용할 수 있습니다.`; $('previewWelcome').textContent=$('welcomeMessage').value||defaults.welcomeMessage; $('previewPlaceholder').textContent=$('inputPlaceholder').value||defaults.inputPlaceholder; $('previewQuick').innerHTML=''; quick.forEach(p=>{const b=document.createElement('span'); b.className='whitespace-nowrap rounded-full border bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600'; b.textContent=p; $('previewQuick').appendChild(b);}); $('disabledPreview').classList.toggle('hidden',$('enabled').value==='true'); }
+    function renderPreview(){ const quick=qList($('quickPrompts').value); $('previewTitle').textContent=$('widgetTitle').value||defaults.widgetTitle; $('previewSubtitle').textContent=$('widgetSubtitle').value||defaults.widgetSubtitle; $('previewNote').textContent=`${$('usageNote').value||defaults.usageNote} 하루 ${$('dailyClientLimit').value||5}회까지 사용할 수 있습니다.`; $('previewWelcome').textContent=$('welcomeMessage').value||defaults.welcomeMessage; $('previewPlaceholder').textContent=$('inputPlaceholder').value||defaults.inputPlaceholder; $('previewQuick').innerHTML=''; quick.forEach(p=>{const b=document.createElement('span'); b.className='whitespace-nowrap rounded-full border bg-white px-2.5 py-1.5 text-xs font-bold text-slate-600'; b.textContent=p; $('previewQuick').appendChild(b);}); $('disabledPreview').classList.toggle('hidden',$('enabled').value==='true'); }
     function dayKey(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
     async function loadUsage(){ try{ const snap=await getDoc(doc(db,'ai_usage_daily',dayKey())); const cnt=snap.exists()?Number(snap.data().count||0):0; $('usageToday').textContent=cnt.toLocaleString(); $('usageLimitText').textContent=`전체 제한 ${Number($('dailyGlobalLimit').value||50).toLocaleString()}회`; $('usageClientLimit').textContent=String($('dailyClientLimit').value||5); const cs=await getDocs(collection(db,'ai_usage_daily',dayKey(),'clients')); const rows=[]; cs.forEach(d=>rows.push({id:d.id,count:Number(d.data().count||0)})); rows.sort((a,b)=>b.count-a.count); $('usageClients').innerHTML=rows.slice(0,8).map(r=>`<div class="flex justify-between gap-2"><span class="truncate">${r.id}</span><b>${r.count}회</b></div>`).join('')||'오늘 사용 기록 없음'; }catch(e){ $('usageToday').textContent='-'; $('usageClients').textContent='사용량을 불러오지 못했습니다.'; } }
     async function requireAdmin(user){ if(!user||user.isAnonymous) return false; const s=await getDoc(doc(db,'users',user.uid)); return s.exists()&&s.data()?.role==='admin'; }

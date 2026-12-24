@@ -5,7 +5,7 @@ export function nearestDigitalPrintFormat(size, cw, ch) {
   const w=Number(cw),h=Number(ch);
   if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return '';
   const short=Math.min(w,h),long=Math.max(w,h);
-  if(short>330||long>482)throw Error('디지털 인쇄 최대 사이즈는 13×19인치(482×330mm) 이하입니다.');
+  if(short>330||long>482)throw Error('디지털출력 최대 사이즈는 13×19인치(482×330mm) 이하입니다.');
   // Preserve the larger-than-A3 price cap, and compare the two dimensions in mm.
   if(short>=297&&long>=420)return 'A3';
   let closest='',distance=Infinity;

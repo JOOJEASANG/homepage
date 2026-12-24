@@ -122,7 +122,7 @@ function activateCustomerQuote(quoteId) {
 
 function receiptMarkup(read) {
   const state = read ? 'read' : 'unread';
-  return `<span data-customer-read-receipt="1" data-read-state="${state}" class="text-[10px] mt-1 px-1 font-bold ${read ? 'text-emerald-600' : 'text-amber-600'}">${read ? '읽음' : '안읽음'}</span>`;
+  return `<span data-customer-read-receipt="1" data-read-state="${state}" class="text-xs mt-1 px-1 font-bold ${read ? 'text-emerald-600' : 'text-amber-600'}">${read ? '읽음' : '안읽음'}</span>`;
 }
 
 function syncReceiptElement(element, read) {

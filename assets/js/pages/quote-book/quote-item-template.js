@@ -4,17 +4,12 @@
 export function renderQuoteItemTemplate({ quoteItemCounter }) {
     return `
             <div class="quote-item-header">
-                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                    <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-600 text-xs flex items-center justify-center">${quoteItemCounter}</span>
-                    견적 항목
-                </h3>
-                <button type="button" class="remove-quote-item-btn text-red-400 hover:text-red-600 transition-colors p-2 ${quoteItemCounter === 1 ? 'hidden' : ''}" title="삭제"><i class="fas fa-trash-alt"></i></button>
+                <h3 class="text-xl font-extrabold text-slate-800">${quoteItemCounter}번째 책</h3>
+                <button type="button" class="remove-quote-item-btn font-bold text-red-700 px-3 ${quoteItemCounter === 1 ? 'hidden' : ''}">삭제</button>
             </div>
 
             <div class="order-stage" data-order-stage="basics">
-                <h2 class="text-sm font-bold text-brand-600 mb-3 uppercase tracking-wider flex items-center gap-2">
-                    <i class="fas fa-pen-nib"></i> <span class="step-number">01</span> 기본 정보
-                </h2>
+                <h2><span class="step-number">01</span> 기본 정보</h2>
                 <div class="book-basic-fields grid grid-cols-1 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-100">
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">품명</label>
@@ -28,12 +23,10 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
             </div>
 
             <div class="order-stage" data-order-stage="cover">
-                <h2 class="text-sm font-bold text-brand-600 mb-3 uppercase tracking-wider flex items-center gap-2">
-                    <i class="fas fa-book-open"></i> <span class="step-number">02</span> 표지 선택
-                </h2>
+                <h2><span class="step-number">02</span> 표지 선택</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-100">
                     <div>
-                        <label class="block text-xs font-bold text-slate-500 mb-1">표지 용지 <button type="button" class="ml-1 text-[10px] text-blue-700 underline cover-paper-preview-btn">📘 미리보기</button></label>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">표지 용지 <button type="button" class="paper-preview-link cover-paper-preview-btn">종이 사진 보기</button></label>
                         <select name="coverPaperType" class="form-select w-full coverPaperType"></select>
                     </div>
                     <div>
@@ -49,21 +42,19 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
             </div>
 
             <div class="order-stage" data-order-stage="inner">
-                <h2 class="text-sm font-bold text-brand-600 mb-3 uppercase tracking-wider flex items-center gap-2">
-                    <i class="fas fa-file-alt"></i> <span class="step-number">03</span> 규격·내지 인쇄
-                </h2>
+                <h2><span class="step-number">03</span> 규격·내지 인쇄</h2>
                 <div class="space-y-3 inner-sections-container"></div>
                 <div class="mt-3 grid grid-cols-2 gap-3">
-                    <button type="button" class="add-inner-section-btn py-2 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors">
+                    <button type="button" class="add-inner-section-btn py-2 px-3 border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-slate-50">
                         <i class="fas fa-plus text-xs mr-1"></i> 내지 추가
                     </button>
-                    <button type="button" class="add-interleaf-btn py-2 px-3 border border-slate-300 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors">
+                    <button type="button" class="add-interleaf-btn py-2 px-3 border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-slate-50">
                         <i class="fas fa-palette text-xs mr-1"></i> 색지(간지) 추가
                     </button>
                 </div>
                 
-                <div class="interleaf-section mt-4 bg-orange-50 border border-orange-100 p-4 rounded-lg hidden">
-                    <h3 class="text-sm font-bold text-orange-800 mb-3">🎨 간지(색지) 설정</h3>
+                <div class="interleaf-section order-subpanel mt-4 hidden">
+                    <h3 class="mb-3 font-bold text-slate-800">색지(간지)</h3>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-slate-500 mb-1">간지 색상 (90g)</label>
@@ -89,9 +80,7 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
             </div>
 
             <div class="order-stage" data-order-stage="binding">
-                <h2 class="text-sm font-bold text-brand-600 mb-3 uppercase tracking-wider flex items-center gap-2">
-                    <i class="fas fa-cogs"></i> <span class="step-number">04</span> 제본방식
-                </h2>
+                <h2><span class="step-number">04</span> 제본방식</h2>
                 <div class="space-y-4">
                      <div>
                         <input type="hidden" name="bindingType" class="bindingType" value="">
@@ -126,15 +115,15 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
                             </button>
                         </div>
                     </div>
-                    <div class="staple-section hidden rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3">
+                    <div class="staple-section order-subpanel hidden space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="flex items-center gap-2 text-sm font-bold text-indigo-900 cursor-pointer">
-                                <input type="checkbox" name="stapleEnabled" class="stapleEnabled h-4 w-4 rounded border-indigo-300">
-                                스테플 작업 요청
+                            <label class="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                                <input type="checkbox" name="stapleEnabled" class="stapleEnabled h-5 w-5 rounded border-slate-300">
+                                스테이플러로 묶기
                             </label>
-                            <span class="staple-sheet-count text-xs font-semibold text-indigo-700">1부당 출력 장수 확인 중</span>
+                            <span class="staple-sheet-count text-sm text-slate-600">1부당 출력 장수 확인 중</span>
                         </div>
-                        <p class="text-xs text-slate-600 leading-relaxed">제본 없이 낱장 인쇄 후 스테플 작업이 필요하면 체크해 주세요. 1부당 출력 용지 50장까지 선택할 수 있습니다.</p>
+                        <p class="text-sm text-slate-600">한 부당 50장까지 묶어 드립니다.</p>
                         <div class="staple-position-section hidden">
                             <input type="hidden" name="staplePosition" class="staplePosition" value="">
                             <div class="grid grid-cols-2 gap-3 staple-position-options">
@@ -148,7 +137,7 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
                                         </span>
                                     </div>
                                     <span class="title">세로좌상</span>
-                                    <span class="description">↖ 왼쪽 위 스테플 위치</span>
+                                    <span class="description">왼쪽 위 스테플 위치</span>
                                 </button>
                                 <button type="button" class="option-card" data-value="landscape-upper-left" aria-label="가로좌상 스테플">
                                     <div class="w-14 h-10 mb-2 bg-white border border-slate-300 rounded-sm relative shadow-sm">
@@ -160,7 +149,7 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
                                         </span>
                                     </div>
                                     <span class="title">가로좌상</span>
-                                    <span class="description">↖ 왼쪽 위 스테플 위치</span>
+                                    <span class="description">왼쪽 위 스테플 위치</span>
                                 </button>
                             </div>
                         </div>
@@ -210,10 +199,8 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
             </div>
             
              <div class="order-stage" data-order-stage="remarks">
-                <h2 class="text-sm font-bold text-brand-600 mb-3 uppercase tracking-wider flex items-center gap-2">
-                    <i class="fas fa-comment-dots"></i> <span class="step-number">05</span> 요청사항
-                </h2>
-                <textarea name="remarks" rows="2" class="form-textarea w-full remarks resize-none" placeholder="특별히 요청하실 내용이 있다면 적어주세요."></textarea>
+                <h2><span class="step-number">05</span> 요청사항</h2>
+                <textarea name="remarks" rows="3" class="form-textarea w-full remarks resize-none" placeholder="원하시는 날짜나 특별히 부탁할 내용이 있으면 적어 주세요."></textarea>
             </div>`;
 }
 
@@ -222,7 +209,7 @@ export function renderInnerSectionTemplate({ sectionCount }) {
             ${sectionCount > 0 ? `<button type="button" class="remove-inner-section-btn absolute top-2 right-2 w-6 h-6 rounded-full bg-slate-200 text-slate-500 hover:bg-red-100 hover:text-red-500 flex items-center justify-center transition-colors" title="삭제"><i class="fas fa-times text-xs"></i></button>` : ''}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-1">규격 (사이즈) 단위(mm)</label>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">크기 (mm)</label>
                     <select name="paperSize" class="form-select w-full paperSize">
                         <option value="1" selected>A4 (210×297)</option>
                         <option value="a5" data-size-key="a5" data-multiplier="0.70">A5 (148×210) · 내지 A4의 70%</option>
@@ -232,7 +219,7 @@ export function renderInnerSectionTemplate({ sectionCount }) {
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-500 mb-1">내지 용지 <button type="button" class="ml-1 text-[10px] text-emerald-700 underline inner-paper-preview-btn">📄 미리보기</button></label>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">내지 용지 <button type="button" class="paper-preview-link inner-paper-preview-btn">종이 사진 보기</button></label>
                     <select name="innerPaperType" class="form-select w-full innerPaperType"></select>
                 </div>
                 <div>

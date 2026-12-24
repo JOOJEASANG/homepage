@@ -7,141 +7,85 @@
     <title>작업 가이드 | 그린오피스</title>
   <link rel="icon" href="favicon.ico" />
 
-    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261007-support">
+    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <style>
-        /* 모바일 터치감 개선 */
-        html, body { height: 100%; -webkit-tap-highlight-color: transparent; }
-        
-        /* 커스텀 스크롤바 */
-        ::-webkit-scrollbar { width: 5px; height: 5px; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        
-        /* 사이드바 스크롤바 숨김 */
-        .sidebar-scroll::-webkit-scrollbar { display: none; }
-        .sidebar-scroll { -ms-overflow-style: none; scrollbar-width: none; }
-
-        /* 뷰어 스타일 */
-        .ql-view-content h1 { font-size: 1.6em; font-weight: 800; color: #1e293b; margin: 0.8em 0 0.5em; line-height: 1.3; }
-        .ql-view-content h2 { font-size: 1.3em; font-weight: 700; color: #334155; margin: 1em 0 0.5em; border-left: 4px solid #16a34a; padding-left: 10px; }
-        .ql-view-content p { margin-bottom: 0.8em; line-height: 1.7; color: #475569; word-break: keep-all; }
-        .ql-view-content ul, .ql-view-content ol { padding-left: 1.4em; margin-bottom: 1em; color: #475569; }
-        .ql-view-content ul { list-style-type: disc; } 
-        .ql-view-content ol { list-style-type: decimal; }
-        .ql-view-content img { border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); max-width: 100%; margin: 1rem 0; }
-        .ql-view-content blockquote { border-left: 3px solid #cbd5e1; background: #f8fafc; padding: 0.8rem; margin: 1rem 0; color: #64748b; font-size: 0.95em; }
-        .ql-view-content strong { color: #0f172a; font-weight: 700; }
-        
-        /* 에디터 placeholder */
-        #wg-content-editor:empty:before { content: attr(data-placeholder); color: #cbd5e1; }
-        #wg-content-editor ul { list-style: disc; padding-left: 1.25rem; }
-        #wg-content-editor ol { list-style: decimal; padding-left: 1.25rem; }
-        #wg-content-editor img { max-width: 100%; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin: 0.75rem 0; }
-    </style>
     <script src="assets/js/naver-analytics.js" defer></script>
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261210-contrast">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
     <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
     <script>
       if (window.parent !== window && new URLSearchParams(location.search).get('embed') === 'admin') {
         document.documentElement.dataset.adminEmbedded = '1';
       }
+      // 주소로 바로 연 경우에는 다른 화면과 같은 일반 페이지로, 레이어에서 열린 경우에는 창으로 보여 줍니다.
+      document.documentElement.dataset.guideMode = window.parent !== window ? 'framed'
+        : new URLSearchParams(location.search).has('embed') ? 'window' : 'page';
     </script>
-    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261210-contrast">
-    <link rel="stylesheet" href="assets/css/work-guide-v3.css?v=20261210-contrast">
+    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261224-renewal">
+    <link rel="stylesheet" href="assets/css/work-guide-v3.css?v=20261224-renewal">
 </head>
-<body data-page="work-guide" class="bg-gray-100/60 font-sans text-slate-600">
+<body data-page="work-guide">
+    <div id="site-header"></div>
+    <script src="assets/js/header-shell.js"></script>
 
-    <div id="workGuideModal" class="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center md:p-4 transition-all duration-200">
-        <div class="bg-white w-full h-full md:max-w-6xl md:h-full md:rounded-2xl shadow-soft overflow-hidden flex flex-col md:flex-row animate-fade-in relative wg-shell">
-            
-            <div class="md:hidden h-14 bg-white border-b border-slate-100 flex items-center justify-between px-4 shrink-0 z-50">
-                <span class="font-bold text-slate-700">작업 가이드</span>
-                <button id="closeGuideMobile" class="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-800 -mr-2">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
+    <div id="workGuideModal" class="guide-window">
+        <div class="wg-shell">
+
+            <div class="wg-window-bar md:hidden">
+                <span>작업 가이드</span>
+                <button id="closeGuideMobile" type="button" aria-label="닫기"><i class="fas fa-times" aria-hidden="true"></i></button>
             </div>
 
-            <div id="sidebarArea" class="w-full md:w-[280px] bg-[#f8fafc] border-r border-slate-200/80 flex flex-col h-full shrink-0 z-20">
-                
+            <div id="sidebarArea" class="flex flex-col">
                 <div class="wg-sidebar-heading shrink-0">
-                    <span class="wg-eyebrow">GREEN OFFICE · PRINT GUIDE</span>
                     <h2 class="wg-sidebar-title">작업 가이드</h2>
-                    <p class="wg-sidebar-description">파일 준비부터 디지털출력·제본·재단·후가공까지<br>제작 전에 꼭 알아야 할 실무 안내입니다.</p>
                     <div class="wg-search-wrap">
                         <i class="fas fa-magnifying-glass wg-search-icon" aria-hidden="true"></i>
-                        <input id="guideSearch" type="search" placeholder="가이드 제목·내용 검색" autocomplete="off" aria-label="작업가이드 검색">
+                        <input id="guideSearch" type="search" placeholder="궁금한 내용 검색" autocomplete="off" aria-label="작업가이드 검색">
                     </div>
                 </div>
                 <div id="guideFilters" class="wg-filter-list" role="group" aria-label="가이드 분야 필터"></div>
-                <div class="wg-list-heading"><span>GUIDE LIBRARY</span><span id="guideResultCount" aria-live="polite"></span></div>
+                <div class="wg-list-heading"><span id="guideResultCount" aria-live="polite"></span></div>
 
-                <div id="guideList" class="flex-1 overflow-y-auto sidebar-scroll bg-slate-50">
-                    <div class="text-center py-10">
-                        <i class="fas fa-circle-notch fa-spin text-brand-500 mb-2"></i>
-                        <p class="text-xs text-slate-400">Loading...</p>
-                    </div>
+                <div id="guideList" class="flex-1 overflow-y-auto sidebar-scroll">
+                    <p class="wg-no-results">불러오는 중입니다.</p>
                 </div>
 
-                <div id="adminSidebarAction" class="p-3 border-t border-slate-200 bg-white hidden shrink-0">
-                    <button onclick="window.openGuideEditor()" class="w-full py-3 rounded-lg bg-slate-800 text-white text-sm font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2">
-                        <i class="fas fa-plus text-xs"></i> 새 가이드
-                    </button>
+                <div id="adminSidebarAction" class="wg-add hidden shrink-0">
+                    <button type="button" class="btn btn-primary" onclick="window.openGuideEditor()">새 가이드 쓰기</button>
                 </div>
             </div>
 
-            <div id="contentArea" class="fixed inset-0 md:static bg-white z-30 flex-col h-full hidden md:flex flex-1 w-full">
-                
-                <div class="md:hidden h-14 bg-white border-b border-slate-100 flex items-center px-2 shrink-0">
-                    <button onclick="window.showSidebar()" class="w-10 h-10 flex items-center justify-center text-slate-500 mr-2">
-                        <i class="fas fa-arrow-left"></i>
-                    </button>
-                    <span class="font-bold text-slate-800 truncate pr-4" id="mobileHeaderTitle">내용 보기</span>
+            <div id="contentArea" class="hidden md:flex flex-col">
+
+                <div class="wg-back-bar md:hidden shrink-0">
+                    <button type="button" onclick="window.showSidebar()"><i class="fas fa-arrow-left" aria-hidden="true"></i>목록</button>
+                    <span class="sr-only" id="mobileHeaderTitle">내용 보기</span>
                 </div>
 
-                <button id="closeGuideDesktop" class="hidden md:flex items-center justify-center absolute top-5 right-5 w-8 h-8 rounded-full text-slate-300 hover:text-slate-600 transition z-50">
-                    <i class="fas fa-times text-xl"></i>
-                </button>
+                <button id="closeGuideDesktop" type="button" class="hidden md:grid" aria-label="닫기"><i class="fas fa-times" aria-hidden="true"></i></button>
 
-                <div id="guideViewer" class="flex-1 flex flex-col h-full overflow-hidden">
-                    <div class="wg-topbar shrink-0">
-                        <span class="wg-topbar-left"><i class="fas fa-layer-group" aria-hidden="true"></i> PRINT PRODUCTION LIBRARY</span>
-                        <a class="wg-topbar-link" href="quote-book.html" target="_top"><i class="fas fa-calculator" aria-hidden="true"></i> 책자/제본 견적</a>
-                    </div>
-                    <div class="wg-view-heading shrink-0">
-                        <div class="wg-view-meta">
-                            <span class="wg-view-pill" id="viewCategory">작업가이드</span>
-                            <span id="viewIndex"></span>
+                <div id="guideViewer" class="flex-1 flex flex-col overflow-hidden">
+                    <div class="wg-scroll" id="guideScroll">
+                        <div class="wg-view-heading">
+                            <p class="wg-view-meta"><span id="viewCategory">작업가이드</span><span id="viewIndex"></span></p>
+                            <h1 id="viewTitle">가이드를 선택해주세요</h1>
+                            <p id="viewSummary"></p>
                         </div>
-                        <h1 id="viewTitle">가이드를 선택해주세요</h1>
-                        <p id="viewSummary">왼쪽 목록에서 항목을 선택하면 작업 기준과 주의사항을 확인할 수 있습니다.</p>
+                        <div id="viewContent" class="ql-view-content break-words"></div>
+                        <div id="guideNavigation" class="wg-navigation" aria-label="이전·다음 가이드">
+                            <button id="guidePrev" class="wg-nav-btn" type="button" disabled>이전 가이드</button>
+                            <button id="guideNext" class="wg-nav-btn" type="button" disabled>다음 가이드</button>
+                        </div>
                     </div>
-                    <div id="viewContent" class="flex-1 overflow-y-auto ql-view-content custom-scrollbar break-words">
-                        <p>목록에서 문서를 선택하세요.</p>
-                    </div>
-                    <div id="guideNavigation" class="wg-navigation shrink-0" aria-label="이전·다음 가이드">
-                        <button id="guidePrev" class="wg-nav-btn" type="button" disabled>이전 가이드</button>
-                        <button id="guideNext" class="wg-nav-btn" type="button" disabled>다음 가이드</button>
-                    </div>
-                    <div id="adminContentAction" class="px-6 py-4 bg-white border-t border-slate-100 flex justify-end gap-2 hidden shrink-0 pb-safe">
-                        <button onclick="window.deleteCurrentGuide()" class="px-3 py-2 rounded-lg text-red-500 hover:bg-red-50 text-xs font-bold transition">
-                            삭제
-                        </button>
-                        <button onclick="window.editCurrentGuide()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold transition">
-                            수정하기
-                        </button>
+                    <div id="adminContentAction" class="wg-admin-actions hidden shrink-0">
+                        <button type="button" class="btn btn-danger" onclick="window.deleteCurrentGuide()">삭제</button>
+                        <button type="button" class="btn btn-secondary" onclick="window.editCurrentGuide()">수정하기</button>
                     </div>
                 </div>
 
                 <div id="guideEditor" class="hidden flex-col h-full bg-slate-50">
                     <div class="flex-1 flex flex-col p-4 md:p-8 overflow-hidden">
-                        <div class="flex items-center justify-between mb-4 shrink-0">
-                            <h3 class="text-base font-bold text-slate-700 flex items-center gap-2">
-                                <i class="fas fa-pen text-brand-600"></i> 작성 모드
-                            </h3>
-                        </div>
-                        
                         <input type="hidden" id="editGuideId">
                         
                         <div class="flex flex-col h-full gap-3 w-full">
@@ -149,22 +93,22 @@
                             
                             <div class="flex-1 bg-white border border-slate-200 rounded-lg flex flex-col overflow-hidden relative">
                                 <div class="flex flex-wrap items-center gap-1 p-2 bg-slate-50 border-b border-slate-200">
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="bold" title="굵게"><i class="fas fa-bold"></i></button>
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="italic" title="기울임"><i class="fas fa-italic"></i></button>
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="underline" title="밑줄"><i class="fas fa-underline"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="bold" title="굵게"><i class="fas fa-bold"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="italic" title="기울임"><i class="fas fa-italic"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="underline" title="밑줄"><i class="fas fa-underline"></i></button>
                                     <span class="h-6 w-px bg-slate-200 mx-1"></span>
 
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="left" title="왼쪽 정렬"><i class="fas fa-align-left"></i></button>
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="center" title="가운데 정렬"><i class="fas fa-align-center"></i></button>
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="right" title="오른쪽 정렬"><i class="fas fa-align-right"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="left" title="왼쪽 정렬"><i class="fas fa-align-left"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="center" title="가운데 정렬"><i class="fas fa-align-center"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="right" title="오른쪽 정렬"><i class="fas fa-align-right"></i></button>
                                     <span class="h-6 w-px bg-slate-200 mx-1"></span>
 
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-list="ul" title="글머리"><i class="fas fa-list-ul"></i></button>
-                                    <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-list="ol" title="번호"><i class="fas fa-list-ol"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-list="ul" title="글머리"><i class="fas fa-list-ul"></i></button>
+                                    <button type="button" class="wg-editor-btn rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-list="ol" title="번호"><i class="fas fa-list-ol"></i></button>
                                     <span class="h-6 w-px bg-slate-200 mx-1"></span>
 
                                     <div class="flex items-center gap-2">
-                                        <span class="text-[11px] font-bold text-slate-500">크기</span>
+                                        <span class="text-xs font-bold text-slate-500">크기</span>
                                         <select id="wg-font-size" class="border border-slate-200 rounded-md px-2 py-1 text-xs bg-white">
                                             <option value="13">작게</option>
                                             <option value="14" selected>기본</option>
@@ -173,17 +117,17 @@
                                         </select>
                                     </div>
 
-                                    <button type="button" id="wg-insert-image-btn" class="ml-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="이미지 삽입">
+                                    <button type="button" id="wg-insert-image-btn" class="ml-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="이미지 삽입">
     <i class="fas fa-image mr-1"></i>이미지
 </button>
 <input type="file" id="wg-image-input" accept="image/*" class="hidden" />
 
-<button type="button" id="wg-insert-url-btn" class="ml-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="이미지 주소로 삽입">
+<button type="button" id="wg-insert-url-btn" class="ml-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="이미지 주소로 삽입">
     <i class="fas fa-link mr-1"></i>링크삽입
 </button>
 
 
-                                    <button type="button" id="wg-clear-format-btn" class="ml-auto px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold" title="서식 제거">
+                                    <button type="button" id="wg-clear-format-btn" class="ml-auto rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold" title="서식 제거">
                                         <i class="fas fa-eraser mr-1"></i>서식 초기화
                                     </button>
                                 </div>
@@ -196,11 +140,9 @@
                         </div>
                     </div>
 
-                    <div class="px-4 py-4 bg-white border-t border-slate-100 flex justify-end gap-3 shrink-0 pb-safe">
-                        <button onclick="window.cancelEdit()" class="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-500 font-bold hover:bg-slate-50 text-sm">취소</button>
-                        <button onclick="window.saveGuide()" class="px-6 py-2.5 rounded-lg bg-brand-600 text-white font-bold hover:bg-brand-700 transition text-sm">
-                            저장
-                        </button>
+                    <div class="wg-admin-actions shrink-0">
+                        <button type="button" class="btn btn-secondary" onclick="window.cancelEdit()">취소</button>
+                        <button type="button" class="btn btn-primary" onclick="window.saveGuide()">저장</button>
                     </div>
                 </div>
 
@@ -210,43 +152,15 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        // iframe 안에서 열렸는지 확인
-        const isEmbedded = window.self !== window.top || new URLSearchParams(window.location.search).get('embed');
-        
-        // 요소 선택
-        const modalWrap = document.getElementById('workGuideModal');
-        const modalInner = modalWrap ? modalWrap.firstElementChild : null;
-        const closeMobile = document.getElementById('closeGuideMobile');
-        const closeDesktop = document.getElementById('closeGuideDesktop');
-
-        if (isEmbedded && modalWrap && modalInner) {
-            // [중요] 임베드 모드일 때: 이중 테두리/배경 제거
-            
-            // 1. 바깥 감싸는 div의 어두운 배경과 패딩 제거
-            modalWrap.className = 'w-full h-full bg-white flex flex-col'; // fixed inset-0 등 제거
-            
-            // 2. 내부 컨텐츠 박스의 둥근 모서리와 그림자, 높이 제한 제거
-            // (부모 iframe에 꽉 차게 변경)
-            modalInner.className = 'w-full h-full flex flex-col md:flex-row bg-white overflow-hidden';
-            
-            // 3. body 배경색을 흰색으로 변경 (회색 테두리 원인 제거)
-            document.body.classList.remove('bg-gray-100/60');
-            document.body.classList.add('bg-white');
-        }
-
-        // 닫기 버튼 동작 처리
+        const mode = document.documentElement.dataset.guideMode;
         const handleClose = (e) => {
             e.preventDefault();
-            if (isEmbedded) {
-                window.parent.postMessage({ type: 'CLOSE_WORK_GUIDE' }, location.origin);
-            } else {
-                location.href = 'index.html';
-            }
+            if (mode === 'framed') window.parent.postMessage({ type: 'CLOSE_WORK_GUIDE' }, location.origin);
+            else window.closeWorkGuideModal?.();
         };
-
-        if(closeMobile) closeMobile.addEventListener('click', handleClose);
-        if(closeDesktop) closeDesktop.addEventListener('click', handleClose);
-        document.addEventListener('keydown', event => { if (event.key === 'Escape') handleClose(event); });
+        document.getElementById('closeGuideMobile')?.addEventListener('click', handleClose);
+        document.getElementById('closeGuideDesktop')?.addEventListener('click', handleClose);
+        if (mode !== 'page') document.addEventListener('keydown', event => { if (event.key === 'Escape') handleClose(event); });
     });
 </script>
 

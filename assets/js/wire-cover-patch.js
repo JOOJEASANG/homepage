@@ -141,7 +141,7 @@ function ensureWireCoverBox(itemEl) {
     <div class="flex flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
         <div class="text-xs font-extrabold text-blue-700">와이어 표지 출력</div>
-        <div class="text-[11px] text-blue-500">표지별 단면·양면 선택 / A4 기준</div>
+        <div class="text-xs text-blue-500">표지별 단면·양면 선택 / A4 기준</div>
       </div>
       <p class="wire-cover-paper-hint hidden rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800" role="status">
         <i class="fas fa-circle-info mr-1" aria-hidden="true"></i>표지용지를 먼저 선택하면 앞면출력·뒷면출력을 선택할 수 있습니다.
@@ -168,7 +168,7 @@ function ensureWireCoverBox(itemEl) {
           </select>
         </div>
       </div>
-      <p class="text-[11px] text-slate-500 leading-relaxed">앞면·뒷면 표지를 각각 출력할 수 있으며, 선택한 표지의 단면은 1면, 양면은 2면 비용으로 계산됩니다.</p>
+      <p class="text-xs text-slate-500 leading-relaxed">앞면·뒷면 표지를 각각 출력할 수 있으며, 선택한 표지의 단면은 1면, 양면은 2면 비용으로 계산됩니다.</p>
     </div>
   `;
 

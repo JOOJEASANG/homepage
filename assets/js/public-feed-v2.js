@@ -35,7 +35,7 @@ function renderQuoteItems(items) {
     row.innerHTML = `
       <div class="col-span-3 md:col-span-2 text-slate-700 font-medium truncate">${escapeHtml(data.displayName || '고객')}</div>
       <div class="col-span-6 md:col-span-7 flex items-center gap-2 min-w-0">
-        <span class="inline-flex shrink-0 whitespace-nowrap min-w-8 items-center justify-center h-5 px-1.5 text-[10px] leading-none rounded font-bold border border-slate-300">${typeLabel}</span>
+        <span class="inline-flex shrink-0 whitespace-nowrap min-w-8 items-center justify-center h-5 px-1.5 text-xs leading-none rounded font-bold border border-slate-300">${typeLabel}</span>
         <span class="flex-1 min-w-0 text-slate-700 truncate">${data.productType === 'book' ? '책자·제본 접수' : '디지털 출력 접수'}</span>
       </div>
       <div class="col-span-3 text-right text-xs text-slate-500">${escapeHtml(data.status || '접수완료')}</div>`;
@@ -58,9 +58,9 @@ function renderQnaItems(items) {
     const row = document.createElement('div');
     row.className = 'grid grid-cols-12 gap-2 px-6 py-3 border-b border-slate-100 items-center cursor-pointer group text-sm';
     row.innerHTML = `
-      <div class="col-span-2 text-center"><span class="inline-block w-14 py-0.5 rounded text-[10px] font-bold border ${answered ? 'text-blue-600 border-blue-200' : 'text-slate-500 border-slate-200'}">${answered ? '답변완료' : '대기중'}</span></div>
+      <div class="col-span-2 text-center"><span class="inline-block w-14 py-0.5 rounded text-xs font-bold border ${answered ? 'text-blue-600 border-blue-200' : 'text-slate-500 border-slate-200'}">${answered ? '답변완료' : '대기중'}</span></div>
       <div class="col-span-7 md:col-span-8 min-w-0">
-        <div class="truncate text-slate-700">${isSecret ? '<i class="fas fa-lock text-[10px] text-slate-400 mr-1.5"></i>' : ''}${escapeHtml(data.title || '제목 없음')}</div>
+        <div class="truncate text-slate-700">${isSecret ? '<i class="fas fa-lock text-xs text-slate-400 mr-1.5"></i>' : ''}${escapeHtml(data.title || '제목 없음')}</div>
         ${answered && !isSecret && data.answerPreview ? `<div class="text-xs text-slate-400 truncate mt-0.5">↳ ${escapeHtml(data.answerPreview)}</div>` : ''}
       </div>
       <div class="col-span-3 md:col-span-2 text-right text-xs text-slate-400 font-mono">${dateText(data.createdMs)}</div>`;

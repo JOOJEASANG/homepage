@@ -161,7 +161,7 @@ async function initDirectAdminMaintenanceFallback() {
       const el = document.getElementById(id);
       if (!el) return;
       el.textContent = on ? 'ON' : 'OFF';
-      el.className = 'ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded ' +
+      el.className = 'ml-auto text-xs font-bold px-1.5 py-0.5 rounded ' +
         (on ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-500');
     });
   };

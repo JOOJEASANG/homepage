@@ -7,7 +7,7 @@
     <title>단가 설정 (책/제본) | 그린오피스</title>
   <link rel="icon" href="favicon.ico" />
 
-    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261006">
+    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
@@ -26,7 +26,7 @@
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
         /* 공통 스타일 매핑 */
-        .text-accent { color: #16a34a; } /* brand-600 */
+        .text-accent { color: #147d54; } /* brand-600 */
         .text-primary { color: #1e293b; } /* slate-800 */
         .text-secondary { color: #64748b; } /* slate-500 */
         .border-custom { border-color: #e2e8f0; } /* slate-200 */
@@ -43,7 +43,7 @@
         }
         .form-input:focus, .form-select:focus { 
             outline: none; 
-            border-color: #16a34a; 
+            border-color: #147d54; 
             box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1); 
         }
 
@@ -64,11 +64,11 @@
         .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
         
         .btn-success { 
-            background-color: #16a34a; 
+            background-color: #147d54; 
             color: white; 
             box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
         }
-        .btn-success:hover:not(:disabled) { background-color: #15803d; }
+        .btn-success:hover:not(:disabled) { background-color: #106646; }
         
         .btn-secondary { 
             background-color: #ffffff; 
@@ -89,12 +89,12 @@
             font-size: 0.95rem;
         }
         .tab-btn:hover { color: #64748b; }
-        .tab-btn.active { color: #16a34a; border-bottom-color: #16a34a; }
+        .tab-btn.active { color: #147d54; border-bottom-color: #147d54; }
         
         /* 드래그 & 테이블 스타일 */
         .drag-handle { cursor: grab; color: #cbd5e1; }
         .drag-handle:hover { color: #94a3b8; }
-        .tier-row.sortable-ghost { opacity: 0.4; background-color: #f0fdf4; border: 1px dashed #16a34a; }
+        .tier-row.sortable-ghost { opacity: 0.4; background-color: #f0fdf4; border: 1px dashed #147d54; }
         
         .icon-btn { background: none; border: none; cursor: pointer; color: #94a3b8; transition: color 0.2s; }
         .icon-btn:hover { color: #ef4444; }
@@ -112,17 +112,17 @@
             color: #64748b;
             font-size: 0.75rem;
         }
-        .operator-toggle-btn:hover { border-color: #16a34a; color: #16a34a; background-color: #f0fdf4; }
+        .operator-toggle-btn:hover { border-color: #147d54; color: #147d54; background-color: #f0fdf4; }
     </style>
     <script src="assets/js/naver-analytics.js" defer></script>
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261210-contrast">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
     <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
     <script>
       if (window.parent !== window && new URLSearchParams(location.search).get('embed') === 'admin') {
         document.documentElement.dataset.adminEmbedded = '1';
       }
     </script>
-    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261210-contrast">
+    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261224-renewal">
 </head>
 <body data-page="quote-book-price" class="antialiased selection:bg-brand-100 selection:text-brand-900">
 

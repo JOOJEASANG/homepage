@@ -93,7 +93,7 @@ function redirectToMaintenance() {
   if (IS_MAINTENANCE_PAGE) return;
   try { sessionStorage.setItem('maintenanceReturnUrl', location.pathname + location.search); } catch {}
   try {
-    document.documentElement.style.background = '#0f172a';
+    document.documentElement.style.background = '#f5f7f8';
     document.body.style.visibility = 'hidden';
   } catch {}
   location.replace('maintenance.html');
@@ -211,7 +211,7 @@ function patchBookUnitPriceLabel() {
   const qtyText = quantities.length > 1 ? `총 ${totalQty.toLocaleString('ko-KR')}부` : `${totalQty.toLocaleString('ko-KR')}부`;
   const target = Array.from(box.querySelectorAll('span')).find(el => /권당 단가|평균 권당 단가/.test(el.textContent || ''))?.closest('div');
   if (!target) return;
-  const nextHtml = `<span class="text-xs text-slate-400">${label} <span class="font-bold text-slate-200">${formatWon(unitPrice)}</span> × <span class="font-bold text-slate-200">${qtyText}</span><span class="ml-1 text-[10px] text-slate-500">(VAT 포함)</span></span>`;
+  const nextHtml = `<span class="text-xs text-slate-400">${label} <span class="font-bold text-slate-200">${formatWon(unitPrice)}</span> × <span class="font-bold text-slate-200">${qtyText}</span><span class="ml-1 text-xs text-slate-500">(VAT 포함)</span></span>`;
   if (target.innerHTML !== nextHtml) target.innerHTML = nextHtml;
 }
 function initBookUnitPricePatch() {

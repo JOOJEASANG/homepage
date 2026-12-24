@@ -95,7 +95,7 @@ function renderCalculatorShell() {
         <i class="fas fa-percent text-amber-700"></i>
         <h3 class="font-extrabold text-amber-900">관리자 전용 · 하청업체 견적</h3>
       </div>
-      <span class="text-[10px] font-extrabold rounded-full bg-amber-700 text-white px-2 py-1">ADMIN</span>
+      <span class="text-xs font-extrabold rounded-full bg-amber-700 text-white px-2 py-1">ADMIN</span>
     </div>
     <div class="p-5 space-y-4">
       <label class="flex items-start gap-3 cursor-pointer select-none rounded-lg border border-amber-200 bg-white p-3">
@@ -103,7 +103,7 @@ function renderCalculatorShell() {
           class="mt-0.5 w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500">
         <span class="flex-1">
           <span class="block text-sm font-extrabold text-amber-950">하청업체 할인 적용</span>
-          <span class="block mt-1 text-[11px] leading-4 text-amber-700">20% 또는 25% 할인율을 선택해 관리자 확인용 금액을 계산합니다.</span>
+          <span class="block mt-1 text-xs leading-4 text-amber-700">20% 또는 25% 할인율을 선택해 관리자 확인용 금액을 계산합니다.</span>
         </span>
       </label>
 
@@ -132,7 +132,7 @@ function renderCalculatorShell() {
         </div>
       </div>
 
-      <p class="text-[11px] leading-5 text-amber-800">
+      <p class="text-xs leading-5 text-amber-800">
         관리자 확인용 계산값입니다. 고객 화면의 견적금액과 접수·저장되는 최종금액은 변경하지 않습니다.
       </p>
     </div>

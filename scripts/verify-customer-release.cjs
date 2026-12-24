@@ -64,6 +64,7 @@ async function callQna(page, payload) {
 }
 
 async function lookupInUi(page, lookupName = name) {
+  await page.locator('[data-qna-section="answers"]').click();
   await page.locator('#searchName').fill(lookupName);
   await page.locator('#searchPw').fill(password);
   await page.locator('#searchBtn').click();

@@ -181,6 +181,7 @@ async function prepareInquiry(page, { failReceipt = false, secure = false } = {}
   }, { inquiry: inquiryFixture(), failReceipt, secure });
   await page.goto('/qna.html', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#qna-conversation-thread-style')).toHaveCount(1);
+  await page.locator('[data-qna-section="answers"]').click();
   await page.locator('#searchName').fill('테스트 고객');
   await page.locator('#searchPw').fill('1234');
 }
@@ -322,7 +323,7 @@ test('real digital-output quote reset restores controls and recalculates the def
   await expect(page.locator('#fullBackgroundEnabled')).not.toBeChecked();
   await expect(page.locator('#customSizeWrap')).toBeHidden();
   await expect(page.locator('#paperWeight')).toHaveValue('200');
-  await expect(page.locator('#breakdown')).toContainText('최종결제금액');
+  await expect(page.locator('#breakdown')).toContainText('예상 금액');
   await expect(page.locator('#breakdown')).toContainText('30,000원');
   await expect(page.locator('#totalPrice')).toHaveText('30,000원');
   expect(await page.evaluate(() => [
@@ -422,6 +423,7 @@ test('secure submission uses one authenticated API request and preserves answer-
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, id: 'secure-created' }) });
   });
   await prepareInquiry(page, { secure: true });
+  await page.locator('[data-qna-section="compose"]').click();
   await page.locator('#qnaName').fill('테스트 고객');
   await page.locator('#qnaPw').fill('1234');
   await page.locator('#qnaTitle').fill('비공개 문의');

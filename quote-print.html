@@ -5,10 +5,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="그린오피스 디지털 인쇄 견적 — 전단지, 리플렛, 포스터 등 단면·양면 즉시 견적 확인.">
-    <title>디지털 인쇄 견적 | 그린오피스</title>
+    <title>디지털출력 견적 | 그린오피스</title>
   <link rel="icon" href="favicon.ico" />
 
-    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261007-support">
+    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
     <script>
@@ -84,7 +84,7 @@ function __displayNameForHeader(currentUser) {
         .form-select:focus,
         .form-textarea:focus {
             outline: none;
-            border-color: #16a34a;
+            border-color: #147d54;
             box-shadow: 0 0 0 3px rgba(22, 163, 74, .12)
         }
 
@@ -106,12 +106,12 @@ function __displayNameForHeader(currentUser) {
         }
 
         .btn-primary {
-            background: #16a34a;
+            background: #147d54;
             color: #fff
         }
 
         .btn-primary:hover {
-            background: #15803d
+            background: #106646
         }
 
         .btn-secondary {
@@ -148,12 +148,12 @@ function __displayNameForHeader(currentUser) {
 
         .nav-item:hover {
             background: #f1f5f9;
-            color: #15803d
+            color: #106646
         }
 
         .nav-item.active {
             background: #f2fcf5;
-            color: #16a34a;
+            color: #147d54;
             font-weight: 800
         }
 
@@ -194,7 +194,7 @@ function __displayNameForHeader(currentUser) {
     
     /* 뷰어 스타일 (가이드안내 에디터와 동일) */
     .ql-view-content h1 { font-size: 1.6em; font-weight: 800; color: #1e293b; margin: 0.8em 0 0.5em; line-height: 1.3; }
-    .ql-view-content h2 { font-size: 1.3em; font-weight: 700; color: #334155; margin: 1em 0 0.5em; border-left: 4px solid #16a34a; padding-left: 10px; }
+    .ql-view-content h2 { font-size: 1.3em; font-weight: 700; color: #334155; margin: 1em 0 0.5em; border-left: 4px solid #147d54; padding-left: 10px; }
     .ql-view-content p { margin-bottom: 0.8em; line-height: 1.7; color: #475569; word-break: keep-all; }
     .ql-view-content ul, .ql-view-content ol { padding-left: 1.4em; margin-bottom: 1em; color: #475569; }
     .ql-view-content ul { list-style-type: disc; }
@@ -211,7 +211,7 @@ function __displayNameForHeader(currentUser) {
 
 </style>
     <script src="assets/js/naver-analytics.js" defer></script>
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261210-contrast">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
     <script src="assets/js/responsive-ui.js?v=20261126-attachment-design" defer></script>
 </head>
 <body data-page="quote-print" class="antialiased">
@@ -237,7 +237,7 @@ function __displayNameForHeader(currentUser) {
                         <i class="fas fa-book text-slate-400"></i> 책자/제본
                     </a>
                     <a href="quote-print.html" class="w-full py-3 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50 flex items-center gap-3">
-                        <i class="fas fa-copy text-slate-400"></i> 디지털 인쇄
+                        <i class="fas fa-copy text-slate-400"></i> 디지털출력
                     </a>
                     <a href="qna.html" class="w-full py-3 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50 flex items-center gap-3">
                         <i class="fas fa-headset text-slate-400"></i> 고객센터
@@ -251,7 +251,7 @@ function __displayNameForHeader(currentUser) {
                     로그인
                   </button>
                 </div>
-                <p class="text-[11px] text-slate-400 mt-4 px-1">아래 버튼으로 마이페이지 이동/로그인·로그아웃을 바로 할 수 있어요.</p>
+                <p class="text-xs text-slate-400 mt-4 px-1">아래 버튼으로 마이페이지 이동/로그인·로그아웃을 바로 할 수 있어요.</p>
             </div>
         </div>
     </div>
@@ -263,55 +263,31 @@ function __displayNameForHeader(currentUser) {
     
 
     <!-- 메인 컨텐츠 -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
-        <div class="mb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
-            <div class="lg:col-span-8">
-                <div class="flex items-center gap-2">
-  <h1 class="text-3xl font-bold text-slate-800 tracking-tight">디지털 칼라인쇄 견적</h1>
-  <button id="helpBtnPrint" type="button" class="w-8 h-8 inline-flex items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 shadow-sm" aria-label="도움말">
-    <i class="fa-solid fa-circle-question"></i>
-  </button>
-</div>
-                <p class="text-slate-500 mt-2 text-sm">
-                    초대장, 안내장, 포스터, 전단지 등(양면 1장 이하만 견적됩니다.) 양면 2장 이상시 출력/제본페이지로 이동해 주세요~
-                    <br> 종이는 <b>스노우지</b> / <b>아르떼</b>만 사용합니다. 단면/양면 선택 및 사이즈 자동 견적(면적 비례) 지원.
-                </p>
-                <div class="mt-3 flex flex-wrap gap-2">
-                    <span class="pill bg-brand-50 text-brand-700 border border-brand-100"><i class="fas fa-ruler-combined"></i>A4 기준 면적비례</span>
-                    <span class="pill bg-slate-50 text-slate-700 border border-slate-200"><i class="fas fa-layer-group"></i>출력단가(1면) 기반</span>
-                    <span class="pill bg-slate-50 text-slate-700 border border-slate-200"><i class="fas fa-pen-ruler"></i>오시(1줄/2줄) 옵션</span>
-                </div>
+    <main class="mx-auto px-4 sm:px-8 pt-24">
+        <header class="order-page-head">
+            <h1>디지털출력 견적</h1>
+            <p>포스터, 전단, 안내장, 초대장처럼 한 장으로 된 인쇄물을 만들어 드립니다. 여러 장을 묶으려면 <a href="quote-book.html" class="font-bold text-brand-600 underline underline-offset-4">책자/제본 견적</a>을 이용해 주세요.</p>
+            <div class="order-page-links">
+                <button id="helpBtnPrint" type="button" aria-label="도움말"><i class="fas fa-circle-question" aria-hidden="true"></i>입력 방법 보기</button>
             </div>
-            <div class="lg:col-span-4 w-full">
-                <div class="bg-brand-50 border border-brand-100 text-brand-700 px-4 py-3 rounded-xl flex items-start gap-3 text-xs w-full shadow-sm">
-                    <i class="fas fa-circle-info mt-0.5 text-brand-500"></i>
-                    <div>
-                        <span class="font-extrabold block mb-1">접수 안내</span>
-                        접수 후 관리자 확인 → 상담/확정 금액 안내로 진행됩니다. 회원은 마이페이지에서 진행상태를 확인할 수 있어요.
-                    </div>
-                </div>
-            </div>
-        </div>
+        </header>
         <form class="grid grid-cols-1 lg:grid-cols-12 gap-6" id="quoteForm" novalidate>
-            <section class="lg:col-span-8 space-y-6">
+            <section class="lg:col-span-8 order-main">
                 <div class="card p-6 order-stage" data-order-stage="basics">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-lg font-extrabold text-slate-800"><i class="fas fa-sliders-h mr-2 text-brand-600"></i><span class="step-number">01</span> 인쇄물·수량</h2>
-                        <span class="pill bg-slate-50 text-slate-600 border border-slate-200" id="loginBadge">로그인 확인 중</span>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <h2 class="stage-title"><span class="step-number">01</span> 품명·수량</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-[3fr_1fr] gap-4">
                         <div>
                             <label class="block text-xs font-extrabold text-slate-500 mb-1">품명</label>
-                            <input class="form-input w-full font-semibold" id="orderName" maxlength="100" placeholder="예: A4 홍보물 1,000매" required="" type="text" />
+                            <input class="form-input w-full font-semibold" id="orderName" maxlength="100" placeholder="예: 행사 안내 포스터" required="" type="text" />
                         </div>
                         <div>
-                            <label class="block text-xs font-extrabold text-slate-500 mb-1">수량(매)</label>
+                            <label class="block text-xs font-extrabold text-slate-500 mb-1">수량 (매)</label>
                             <input class="form-input w-full font-semibold" id="quantity" min="1" required="" step="1" type="number" value="100" />
                         </div>
                     </div>
                 </div>
                 <div class="card p-6 order-stage" data-order-stage="paper">
-                    <h2 class="stage-title"><span class="step-number">02</span> 규격·용지·인쇄</h2>
+                    <h2 class="stage-title"><span class="step-number">02</span> 규격·용지</h2>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-extrabold text-slate-500 mb-1">인쇄면</label>
@@ -321,7 +297,7 @@ function __displayNameForHeader(currentUser) {
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-extrabold text-slate-500 mb-1">사이즈 단위(mm)</label>
+                            <label class="block text-xs font-extrabold text-slate-500 mb-1">크기 (mm)</label>
                             <select class="form-select w-full font-semibold" id="paperSize">
                                 <option selected="" value="A4">A4 (210×297)</option>
                                 <option value="A3">A3 (297×420)</option>
@@ -346,163 +322,111 @@ function __displayNameForHeader(currentUser) {
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-extrabold text-slate-500 mb-1">두께(g)</label>
+                            <label class="block text-xs font-extrabold text-slate-500 mb-1">두께</label>
                             <select class="form-select w-full font-semibold" id="paperWeight"></select>
-                            <p class="text-[11px] text-slate-400 mt-1">용지 종류에 따라 선택 가능한 두께가 달라집니다.</p>
                         </div>
                     </div>
-                    <div class="mt-5 border-t border-slate-200 pt-5 order-stage" data-order-stage="finishing"><h2 class="stage-title"><span class="step-number">03</span> 후가공</h2>
+                    <div class="mt-7 border-t border-slate-200 pt-7 order-stage" data-order-stage="finishing"><h2 class="stage-title"><span class="step-number">03</span> 후가공</h2>
                         <div class="flex items-center justify-between">
                             <label class="flex items-center gap-2 cursor-pointer select-none">
-                                <input class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" id="oshiEnabled" type="checkbox" />
+                                <input class="w-5 h-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" id="oshiEnabled" type="checkbox" />
                                 <span class="font-extrabold text-slate-700">오시(접는 선) 추가</span>
                             </label>
-                            <span class="text-xs text-slate-400">리플렛/접지용 옵션</span>
+                            <span class="text-sm text-slate-500">접는 인쇄물에 필요해요</span>
                         </div>
                         <div class="mt-3 flex items-center justify-between">
                             <label class="flex items-center gap-2 cursor-pointer select-none">
-                                <input class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" id="fullBackgroundEnabled" type="checkbox" />
+                                <input class="w-5 h-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" id="fullBackgroundEnabled" type="checkbox" />
                                 <span class="font-extrabold text-slate-700">전체바탕색 추가</span>
                             </label>
-                            <span class="text-xs text-slate-400">100원/매 · 사이즈별 적용</span>
+                            <span class="text-sm text-slate-500">A4 한 장 100원</span>
                         </div>
                         <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 hidden" id="oshiOptions">
                             <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer">
                                 <input checked="" class="text-brand-600" name="oshiLines" type="radio" value="1" />
                                 <div class="flex-1">
                                     <div class="font-bold text-slate-700">1줄 오시</div>
-                                    <div class="text-[11px] text-slate-400">한 번 접는 인쇄물에 적합합니다.</div>
+                                    <div class="text-sm text-slate-500">한 번 접는 인쇄물에 적합합니다.</div>
                                 </div>
                             </label>
                             <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer">
                                 <input class="text-brand-600" name="oshiLines" type="radio" value="2" />
                                 <div class="flex-1">
                                     <div class="font-bold text-slate-700">2줄 오시</div>
-                                    <div class="text-[11px] text-slate-400">두 번 접는 인쇄물에 적합합니다.</div>
+                                    <div class="text-sm text-slate-500">두 번 접는 인쇄물에 적합합니다.</div>
                                 </div>
                             </label>
                             <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 cursor-pointer">
                                 <input class="text-brand-600" name="oshiLines" type="radio" value="3" />
                                 <div class="flex-1">
                                     <div class="font-bold text-slate-700">3줄 오시</div>
-                                    <div class="text-[11px] text-slate-400">단가관리에서 3줄 오시 단가 입력</div>
+                                    <div class="text-sm text-slate-500">세 번 접는 인쇄물에 적합합니다.</div>
                                 </div>
                             </label>
                         </div>
                     </div>
                 </div>
-                <div class="card p-6">
-                    <button type="button"
-                        class="w-full flex items-center justify-between text-left"
-                        onclick="(function(){var c=document.getElementById('guide-content');var ic=document.getElementById('guide-chevron');c.classList.toggle('hidden');ic.style.transform=c.classList.contains('hidden')?'':'rotate(180deg)'})()">
-                        <h2 class="text-lg font-extrabold text-slate-800">
-                            <i class="fas fa-circle-info mr-2 text-brand-600"></i>디지털 인쇄 안내
-                        </h2>
-                        <i id="guide-chevron" class="fas fa-chevron-down text-slate-400 md:hidden transition-transform duration-200"></i>
-                    </button>
-                    <div id="guide-content" class="hidden md:block mt-3">
-                        <div id="guideText" class="text-sm text-slate-700 leading-relaxed whitespace-pre-line ql-view-content">
-                            안내문을 불러오는 중입니다...
-                        </div>
-                        <p class="text-[11px] text-slate-400 mt-3">
-                            제작 전 파일과 작업 안내를 확인해주세요.
-                        </p>
+                <div data-quote-file-card class="quote-file-card">
+                        <h3 class="stage-title"><span class="step-number">04</span> 인쇄 파일 첨부</h3>
+                        <label class="quote-file-picker block w-full">
+                            <div><strong><i class="fas fa-arrow-up-from-bracket mr-1.5" aria-hidden="true"></i>파일 선택하기</strong><span>PDF 파일을 권장합니다. 여러 개를 한 번에 고를 수 있어요.</span></div>
+                            <input id="attachments" type="file" multiple class="sr-only" aria-label="인쇄 파일 선택" />
+                        </label>
+                        <ul id="print-attachments-list"></ul>
+                        <div id="studio-handoff" class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm" hidden><p class="font-bold text-emerald-900">인쇄 스튜디오에서 가져온 PDF</p><p data-studio-status role="status" class="mt-1 text-xs break-all"></p><div class="flex flex-wrap gap-2 mt-2"><button type="button" data-studio-add class="px-3 py-2 rounded-lg bg-emerald-700 text-white font-bold" disabled>PDF 첨부</button><button type="button" data-studio-discard class="px-3 py-2 rounded-lg border border-slate-300 bg-white">임시 파일 취소</button></div></div>
                     </div>
-                </div>
+                <details class="card print-guide-card" id="print-guide-card" open>
+                    <summary><h2>제작 안내</h2></summary>
+                    <div id="guideText" class="text-slate-700 leading-relaxed whitespace-pre-line ql-view-content">안내문을 불러오는 중입니다...</div>
+                </details>
             </section>
             <aside class="lg:col-span-4">
-                <div class="sticky top-24 space-y-6">
-                    <div class="quote-inline-summary card p-6">
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="font-extrabold text-slate-800"><i class="fas fa-calculator mr-2 text-brand-600"></i>금액 산출</h3>
-                            <div class="flex items-center gap-2">
-                                <div class="text-xs text-red-500 font-extrabold hidden" id="minQtyHint">최소 수량 미달</div>
-                                <button class="btn btn-secondary text-xs py-2 px-3" id="refreshBtn" type="button"><i class="fas fa-rotate mr-1"></i>재계산</button>
-                            </div>
-                        </div>
-                        <div class="text-sm text-slate-700 space-y-2" id="breakdown">
-                            <div class="text-slate-400 text-sm">사양을 선택하면 자동으로 계산됩니다.</div>
-                        </div>
-                    <div class="mt-3 text-[11px] text-slate-400 leading-relaxed">
-                            * 사이즈는 A4 기준 면적비례로 계산합니다(커스텀 포함). 실제 작업/후가공/수량에 따라 변동될 수 있습니다.
-                        </div>
-                    </div>
-                    <!-- 예상금액 영역 제거: supplyPrice, vatPrice, totalPrice, minQtyHint는 금액산출 카드로 이동 -->
+                <div class="sticky top-[136px] order-side">
+                    <section class="quote-inline-summary order-price-card" aria-label="예상 금액">
+                        <div id="breakdown"><p class="order-note">사양을 고르면 예상 금액이 나옵니다.</p></div>
+                        <p class="text-sm text-red-700 font-bold hidden" id="minQtyHint">최소 수량 미달</p>
+                        <button class="mt-3 font-bold text-brand-600 underline underline-offset-4 hidden" id="refreshBtn" type="button">다시 계산하기</button>
+                    </section>
                     <span id="supplyPrice" class="hidden">0원</span>
                     <span id="vatPrice" class="hidden">0원</span>
                     <span id="totalPrice" class="hidden">0원</span>
-
-                    <div data-quote-file-card class="quote-file-card bg-white rounded-xl shadow-paper border border-slate-200 p-5">
-                            <h3 class="font-bold text-slate-800 mb-3 text-sm flex items-center gap-2">
-                                <i class="fas fa-paperclip text-slate-400"></i> 인쇄 파일 첨부
-                            </h3>
-                            <label class="quote-file-picker block w-full cursor-pointer">
-                                <div class="flex items-center justify-center w-full px-4 py-3 border border-slate-300 rounded-lg hover:bg-slate-50 hover:border-slate-400 transition-colors bg-white">
-                                    <span class="text-sm text-slate-600"><i class="fas fa-upload mr-2"></i>파일 선택</span>
-                                </div>
-                                <input id="attachments" type="file" multiple class="sr-only" aria-label="인쇄 파일 선택" />
-                            </label>
-                            <p class="mt-2 text-xs text-slate-400 flex items-center gap-1.5">
-                                <i class="fas fa-circle-info text-slate-300"></i>
-                                여러 파일일 경우 압축해서 하나로 업로드 해주세요.
-                            </p>
-                            <ul id="print-attachments-list" class="mt-2 text-xs text-slate-500 space-y-1 pl-1"></ul>
-                            <div id="studio-handoff" class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm" hidden><p class="font-bold text-emerald-900">인쇄 스튜디오에서 가져온 PDF</p><p data-studio-status role="status" class="mt-1 text-xs break-all"></p><div class="flex flex-wrap gap-2 mt-2"><button type="button" data-studio-add class="px-3 py-2 rounded-lg bg-emerald-700 text-white font-bold" disabled>PDF 첨부</button><button type="button" data-studio-discard class="px-3 py-2 rounded-lg border border-slate-300 bg-white">임시 파일 취소</button></div></div>
-                            
+                    <div class="order-actions">
+                        <button class="btn btn-primary" id="submitBtn" type="submit">주문 접수 및 작업 요청</button>
+                        <button class="btn btn-secondary" id="quoteOnlyBtn" type="button">견적만 확인</button>
+                        <button class="btn order-reset" id="resetFormBtn" type="button">처음부터 다시 입력</button>
                     </div>
-
-                    <div class="card p-6">
-                        <div class="grid grid-cols-2 gap-3">
-                        <button class="btn btn-secondary w-full text-base" id="resetFormBtn" type="button">
-                            <i class="fas fa-rotate-left mr-2"></i>초기화
-                        </button>
-                        <button class="btn btn-secondary w-full text-base border-violet-200 text-violet-700 hover:bg-violet-50" id="quoteOnlyBtn" type="button">
-                            <i class="fas fa-file-invoice-dollar mr-2"></i>견적만 확인
-                        </button>
-                        <button class="btn btn-primary w-full text-base col-span-2" id="submitBtn" type="submit">
-                            <i class="fas fa-paper-plane mr-2"></i>주문 접수 및 작업 요청
-                        </button>
-                        </div>
-                        <span id="estimate-request-guide" class="sr-only">견적만 확인은 제작 주문이 아닙니다. 버튼을 누르면 자세한 안내를 확인할 수 있습니다.</span>
-                    </div>
+                    <p class="order-note">접수하면 담당자가 파일과 금액을 확인한 뒤 연락드립니다. 진행 상황은 주문조회에서 볼 수 있어요.</p>
+                    <span id="estimate-request-guide" class="sr-only">견적만 확인은 제작 주문이 아닙니다. 버튼을 누르면 자세한 안내를 확인할 수 있습니다.</span>
                 </div>
             </aside>
         </form>
     </main>
     <div class="fixed bottom-6 left-1/2 -translate-x-1/2 hidden z-50" id="toast"></div>
     <!-- 접수 정보 입력 모달 (책자/제본과 동일 UI) -->
-    <div class="fixed inset-0 modal-bg flex items-center justify-center p-4 hidden z-[60]" id="signupModal">
-        <div class="bg-white shadow-2xl w-full max-w-md flex flex-col rounded-2xl overflow-hidden animate-slide-up">
-            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                <h2 class="text-lg font-bold text-slate-800"><i class="fas fa-user-circle text-base mr-2"></i>주문자 정보 입력</h2>
-                <button class="text-slate-400 hover:text-slate-600 transition-colors" id="closeSignupModalBtn" type="button"><i class="fas fa-times text-xl"></i></button>
+    <div id="signupModal" class="fixed inset-0 modal-bg flex items-center justify-center p-4 hidden z-[60]">
+        <div class="bg-white w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl shadow-2xl animate-slide-up">
+            <div class="flex items-center justify-between gap-3 pt-5 pl-6 pr-3">
+                <h2 class="text-xl font-extrabold text-slate-900">주문자 정보</h2>
+                <button id="closeSignupModalBtn" type="button" class="h-11 w-11 text-xl text-slate-500 hover:text-slate-900" aria-label="닫기"><i class="fas fa-times" aria-hidden="true"></i></button>
             </div>
-            <div class="p-6 overflow-y-auto max-h-[80vh]">
-                <div class="bg-blue-50 border border-blue-100 rounded-lg p-4 mb-5 text-sm text-blue-800">회원가입 없이 이름과 연락처만 입력하면 됩니다. 비회원 주문조회 비밀번호는 연락처 끝 4자리입니다.</div>
-                <form class="space-y-4" id="signup-form">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 mb-1">이름 <span class="text-red-400">*</span></label>
-                        <input class="form-input w-full" id="signup-name" maxlength="50" autocomplete="name" placeholder="주문자명" required="" type="text" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-500 mb-1">연락처 <span class="text-red-400">*</span></label>
-                        <input class="form-input w-full" id="signup-contact" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="010-1234-5678" required="" type="tel" />
-                    </div>
-                    <input type="hidden" id="signup-password">
-                    
-                    <p class="text-xs text-slate-500 leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-3">
-                        견적·제작 접수를 위해 <strong>이름과 연락처</strong>를 필수로 사용합니다.
-                        첨부파일과 주문 정보는 제작 상담·접수에 이용합니다.
-                        자세한 내용은 <a href="personal-info.html" target="_blank" rel="noopener noreferrer" class="text-emerald-700 font-bold underline">개인정보처리방침</a>에서 확인하세요.
-                    </p>
-                    <div class="pt-2">
-                        <button class="btn btn-primary w-full" type="submit">
-                            <span class="btn-text">내용 확인 후 접수하기</span>
-                            <i class="fas fa-spinner fa-spin ml-2 hidden" style="display:none" aria-hidden="true"></i>
-                        </button>
-                    </div>
-                </form>
-            </div>
+            <form id="signup-form" class="space-y-4 px-6 pb-6 pt-1">
+                <p class="text-slate-600">회원가입 없이 접수됩니다.</p>
+                <div>
+                    <label for="signup-name" class="mb-1.5 block font-bold text-slate-800">이름</label>
+                    <input type="text" id="signup-name" maxlength="50" autocomplete="name" class="form-input w-full" required placeholder="홍길동">
+                </div>
+                <div>
+                    <label for="signup-contact" class="mb-1.5 block font-bold text-slate-800">연락처</label>
+                    <input type="tel" id="signup-contact" maxlength="20" autocomplete="tel" inputmode="tel" class="form-input w-full" placeholder="010-1234-5678" required>
+                    <p class="mt-1.5 text-sm text-slate-600">주문조회 비밀번호는 연락처 끝 4자리입니다.</p>
+                </div>
+                <input type="hidden" id="signup-password">
+                <button type="submit" class="btn btn-primary w-full">
+                    <span class="btn-text">내용 확인 후 접수하기</span>
+                    <i class="fas fa-spinner fa-spin ml-2 hidden" style="display:none" aria-hidden="true"></i>
+                </button>
+                <p class="text-sm leading-relaxed text-slate-600">이름과 연락처, 첨부파일은 제작 상담과 접수에만 씁니다. <a href="personal-info.html" target="_blank" rel="noopener noreferrer" class="font-bold text-brand-600 underline">개인정보처리방침</a></p>
+            </form>
         </div>
     </div>
 
@@ -857,35 +781,20 @@ try { window.hardLogout = hardLogout; } catch (e) {}
 <script defer src="assets/js/quote-print-reset.js?v=20261028-default-price"></script>
 <script type="module" src="assets/js/pages/quote-print.js?v=20261224-order-safety"></script>
 <!-- 도움말 모달 -->
-<div id="helpModalPrint" class="fixed inset-0 z-[9999] hidden" aria-hidden="true">
-  <div class="absolute inset-0 bg-black/40" data-help-backdrop="1"></div>
-  <div class="relative mx-auto mt-20 w-[92%] max-w-2xl">
-    <div class="rounded-2xl bg-white shadow-float border border-slate-200 overflow-hidden">
-      <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-100">
-        <div>
-          <h2 class="text-lg font-bold text-slate-800">디지털 인쇄 견적 안내</h2>
-          <p class="text-xs text-slate-500 mt-1">물음표 버튼을 눌러 언제든 다시 확인할 수 있어요.</p>
-        </div>
-        <button type="button" class="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-500" data-help-close="1" aria-label="닫기">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      <div class="px-5 py-5">
-<ul class="list-disc pl-5 space-y-2 text-sm text-slate-600">
-  <li><b>접수 절차</b>: 사양 선택 → 견적 확인 → 주문 접수 → 파일 업로드 → 검토 후 제작 진행</li>
-  <li><b>사이즈</b>: 규격 또는 완성 재단 사이즈(mm) 기준으로 입력해 주세요.</li>
-  <li><b>인쇄면</b>: 단면/양면 선택 시 데이터가 정확히 구분되어야 합니다.</li>
-  <li><b>용지 선택</b>: 평량이 높을수록 두꺼워집니다. 200g 이상은 오시 권장.</li>
-  <li><b>파일 기준</b>: 300dpi, CMYK, 재단선 기준 작업 권장.</li>
-</ul>
-<div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-  사용 목적과 희망 납기를 함께 기재해 주시면 보다 정확한 안내가 가능합니다.
-</div>
-</div>
-      <div class="px-5 py-4 border-t border-slate-100 flex justify-end">
-        <button type="button" class="px-4 py-2 rounded-xl bg-brand-500 text-white text-sm font-semibold hover:bg-brand-600" data-help-close="1">확인</button>
-      </div>
+<div id="helpModalPrint" class="fixed inset-0 z-[9999] hidden overflow-y-auto" aria-hidden="true">
+  <div class="fixed inset-0 bg-black/50" data-help-backdrop="1"></div>
+  <div class="relative mx-auto my-16 w-[92%] max-w-xl rounded-2xl bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="디지털출력 입력 방법">
+    <div class="flex items-center justify-between gap-3 pt-5 pl-6 pr-3">
+      <h2 class="text-xl font-extrabold text-slate-900">디지털출력 입력 방법</h2>
+      <button type="button" class="h-11 w-11 text-xl text-slate-500 hover:text-slate-900" data-help-close="1" aria-label="닫기"><i class="fas fa-times" aria-hidden="true"></i></button>
     </div>
+    <dl class="help-list px-6 pb-6 pt-2">
+      <div><dt>접수 순서</dt><dd>사양을 고르고 금액을 확인한 뒤 파일을 첨부해 접수합니다. 담당자가 확인하고 연락드립니다.</dd></div>
+      <div><dt>크기</dt><dd>재단이 끝난 완성 크기를 고르세요. 목록에 없으면 직접입력을 고르면 됩니다.</dd></div>
+      <div><dt>인쇄면</dt><dd>양면은 앞면과 뒷면이 구분된 파일이 필요합니다.</dd></div>
+      <div><dt>두께</dt><dd>숫자가 클수록 두껍습니다. 200g 이상을 접을 때는 오시를 권합니다.</dd></div>
+      <div><dt>파일</dt><dd>300dpi, CMYK, 재단선이 있는 PDF를 권합니다.</dd></div>
+    </dl>
   </div>
 </div>
 

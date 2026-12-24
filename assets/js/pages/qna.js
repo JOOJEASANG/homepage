@@ -361,61 +361,7 @@ document.addEventListener('DOMContentLoaded', () => { try { syncQnaVisibilityUI(
 
         // --- Logic ---
 
-        // 1. FAQ 로드
-        async function loadFAQ() {
-            const faqContainer = document.getElementById('faq-list');
-            try {
-                let q = query(collection(db, "faq"), orderBy("order", "asc"));
-                try { await getDocs(query(collection(db, "faq"), limit(1))); } 
-                catch(e) { q = query(collection(db, "faq"), orderBy("createdAt", "desc")); }
-
-                const querySnapshot = await getDocs(q);
-                faqContainer.innerHTML = '';
-
-                if (querySnapshot.empty) {
-                    faqContainer.innerHTML = '<div class="p-12 text-center text-slate-400 bg-slate-50">등록된 자주 묻는 질문이 없습니다.</div>';
-                    return;
-                }
-
-                querySnapshot.forEach((doc) => {
-                    const data = doc.data();
-                    const el = document.createElement('div');
-                    el.className = "bg-white";
-                    el.innerHTML = `
-                        <button class="w-full px-8 py-5 text-left flex justify-between items-center focus:outline-none hover:bg-slate-50 transition-colors group">
-                            <span class="font-bold text-slate-700 group-hover:text-brand-600 text-base flex items-center">
-                                <span class="bg-brand-100 text-brand-600 text-xs font-extrabold px-2 py-1 rounded mr-3">Q</span>
-                                ${sanitizeHTML(data.question)}
-                            </span>
-                            <i class="fas fa-chevron-down text-slate-300 group-hover:text-brand-600 transition-transform duration-200"></i>
-                        </button>
-                        <div class="faq-answer bg-slate-50 border-t border-slate-100">
-                            <div class="px-8 py-6 text-slate-600 leading-relaxed whitespace-pre-wrap pl-16 text-sm">
-                                <span class="font-bold text-slate-800 mr-2 text-base">A.</span> ${sanitizeHTML(data.answer)}
-                            </div>
-                        </div>
-                    `;
-                    el.querySelector('button').addEventListener('click', function() {
-                        const answerDiv = this.nextElementSibling;
-                        const icon = this.querySelector('.fa-chevron-down');
-                        if (!answerDiv.style.maxHeight) {
-                            answerDiv.style.maxHeight = answerDiv.scrollHeight + "px";
-                            icon.classList.add('rotate-180');
-                        } else {
-                            answerDiv.style.maxHeight = null;
-                            icon.classList.remove('rotate-180');
-                        }
-                    });
-                    faqContainer.appendChild(el);
-                });
-            } catch (error) {
-                console.error("FAQ Error:", error);
-                faqContainer.innerHTML = '<div class="p-4 text-center text-red-500 text-sm">FAQ를 불러오지 못했습니다.</div>';
-            }
-        }
-
-        
-        // 1-b. 공개 문의 로드
+        // 1. 공개 문의 로드
         function loadPublicQna() {
             const container = document.getElementById('public-qna-list');
             if (!container) return;
@@ -436,7 +382,7 @@ document.addEventListener('DOMContentLoaded', () => { try { syncQnaVisibilityUI(
                     });
                     container.innerHTML = '';
                     if (items.length === 0) {
-                        container.innerHTML = '<div class="text-center py-10 text-slate-400 text-sm">등록된 공개 문의가 없습니다.</div>';
+                        container.innerHTML = '<p class="order-empty">등록된 공개 문의가 없습니다.</p>';
                         return;
                     }
                     items.forEach((it) => {
@@ -454,49 +400,33 @@ document.addEventListener('DOMContentLoaded', () => { try { syncQnaVisibilityUI(
                         const ans = sanitizeHTML(it.answer || '');
 
                         const row = document.createElement('div');
-                        row.className = 'border border-slate-200 rounded-xl overflow-hidden bg-white';
+                        row.className = 'support-item';
                         row.innerHTML = `
-                            <button type="button" class="w-full px-4 py-3 flex items-start justify-between gap-3 hover:bg-slate-50 transition-colors">
-                                <div class="min-w-0 flex-1 text-left">
-                                    <div class="flex items-center gap-2">
-                                        <span class="inline-flex px-2 py-0.5 rounded text-[10px] font-bold border ${answered ? 'bg-white text-blue-600 border-blue-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">${answered ? '답변완료' : '대기중'}</span>
-                                        <p class="font-semibold text-slate-800 truncate">${title}</p>
-                                    </div>
-                                    ${answered ? `<p class="text-xs text-slate-400 truncate mt-1">↳ ${ans}</p>` : ``}
-                                </div>
-                                <div class="shrink-0 text-xs text-slate-400 font-mono">${dateStr}</div>
-                                <i class="fas fa-chevron-down text-slate-300 mt-1"></i>
+                            <button type="button" aria-expanded="false">
+                                <span>${title}<small>${dateStr} · ${answered ? '답변 완료' : '답변 준비 중'}</small></span>
+                                <i class="fas fa-chevron-down" aria-hidden="true"></i>
                             </button>
-                            <div class="px-4 pb-4 hidden">
-                                <div class="mt-2 text-sm text-slate-700 whitespace-pre-wrap">${body}</div>
-                                <div class="mt-3 p-3 rounded-lg bg-slate-50 border border-slate-100">
-                                    <p class="text-xs font-bold text-slate-600 mb-1">관리자 답변</p>
-                                    <div class="text-sm text-slate-700 whitespace-pre-wrap">${answered ? ans : '아직 답변이 등록되지 않았습니다.'}</div>
-                                </div>
+                            <div class="support-item__body hidden">
+                                <p>${body}</p>
+                                ${answered ? `<p class="support-answer"><strong>답변</strong>${ans}</p>` : ''}
                             </div>
                         `;
                         const btn = row.querySelector('button');
-                        const panel = row.querySelector('div.px-4');
-                        const icon = row.querySelector('.fa-chevron-down');
+                        const panel = row.querySelector('.support-item__body');
                         btn.addEventListener('click', () => {
-                            const open = !panel.classList.contains('hidden');
-                            if (open) {
-                                panel.classList.add('hidden');
-                                icon.classList.remove('rotate-180');
-                            } else {
-                                panel.classList.remove('hidden');
-                                icon.classList.add('rotate-180');
-                            }
+                            const open = panel.classList.toggle('hidden') === false;
+                            btn.setAttribute('aria-expanded', String(open));
+                            btn.querySelector('i').classList.toggle('rotate-180', open);
                         });
                         container.appendChild(row);
                     });
                 }, (err) => {
                     console.error("Public QnA Load Error:", err);
-                    container.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">공개 문의를 불러오지 못했습니다.</div>';
+                    container.innerHTML = '<p class="order-empty">공개 문의를 불러오지 못했습니다.</p>';
                 });
             } catch (e) {
                 console.error(e);
-                container.innerHTML = '<div class="text-center py-10 text-red-500 text-sm">공개 문의를 불러오지 못했습니다.</div>';
+                container.innerHTML = '<p class="order-empty">공개 문의를 불러오지 못했습니다.</p>';
             }
         }
 
@@ -615,7 +545,6 @@ document.addEventListener('DOMContentLoaded', () => { try { syncQnaVisibilityUI(
         // 초기 실행
         function initializeCustomerCenter() {
             syncQnaVisibilityUI();
-            loadFAQ();
             loadPublicQna();
         }
         if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', initializeCustomerCenter, { once: true });

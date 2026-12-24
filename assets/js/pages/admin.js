@@ -262,7 +262,7 @@ await setPersistence(auth, browserLocalPersistence);
                 button.title = text.action;
             }
             if(icon) icon.textContent = on ? '🔔' : '🔕';
-            if(track) track.style.background = on ? '#22c55e' : '#374151';
+            if(track) track.style.background = on ? '#147d54' : '#374151';
             if(thumb) thumb.style.left = on ? '18px' : '2px';
         }
         // admin.html 인라인 스크립트에서 접근할 수 있도록 전역 등록
@@ -1248,10 +1248,10 @@ async function listenToQuotes() {
                 const isEstimate = isEstimateRequest(q);
                 
                 let typeBadge = q.productType === 'book' 
-                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-100 mr-2 flex-shrink-0">책자</span>`
-                    : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100 mr-2 flex-shrink-0">인쇄</span>`;
+                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-600 border border-indigo-100 mr-2 flex-shrink-0">책자</span>`
+                    : `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-100 mr-2 flex-shrink-0">인쇄</span>`;
                 if (isEstimate) {
-                    typeBadge += `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold bg-violet-50 text-violet-700 border border-violet-200 mr-2 flex-shrink-0">견적만</span>`;
+                    typeBadge += `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-extrabold bg-violet-50 text-violet-700 border border-violet-200 mr-2 flex-shrink-0">견적만</span>`;
                 }
                 
                 const userBadge = ``;
@@ -1267,7 +1267,7 @@ async function listenToQuotes() {
                             <span class="font-bold text-slate-700 truncate max-w-[180px] mr-2" title="${sanitizeHTML(q.orderName)} ${(() => { const editedBadge = ''; return editedBadge; })()}">${sanitizeHTML(q.orderName || '제목 없음')}</span>
                             <span class="text-xs text-slate-400 truncate max-w-[150px]">${sanitizeHTML(q.productSubType || '')}</span>
                             ${q.hasUnreadAdminMessage ? '<span class="ml-2 w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0"></span>' : ''}
-                            ${newQuoteIds.has(q.id) ? '<span class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-green-50 text-green-700 border border-green-100 flex-shrink-0">NEW</span>' : ''}
+                            ${newQuoteIds.has(q.id) ? '<span class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-extrabold bg-green-50 text-green-700 border border-green-100 flex-shrink-0">NEW</span>' : ''}
                         </div>
                     </td>
                     <td class="reception-memo-cell" data-label="메모"><button type="button" class="quote-list-memo-btn ${hasMemo ? 'has-memo' : ''}" data-id="${sanitizeHTML(q.id)}" aria-label="${hasMemo ? '등록된 메모 ' + memos.length + '개 확인' : '관리자 메모 작성'}" title="${hasMemo ? '메모 ' + memos.length + '개 확인' : '메모 작성'}"><i class="fas fa-sticky-note" aria-hidden="true"></i></button></td>
@@ -1298,7 +1298,7 @@ async function listenToQuotes() {
                         ${isCancelRequest ? `
                             <div class="flex flex-col items-center gap-1">
                                 <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-800">취소요청</span>
-                                <span class="text-[10px] text-slate-400">(이전: ${sanitizeHTML(q.cancelPrevStatus || '-')} )</span>
+                                <span class="text-xs text-slate-400">(이전: ${sanitizeHTML(q.cancelPrevStatus || '-')} )</span>
                             </div>
                         ` : isCanceled ? `
                             <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold bg-red-100 text-red-700">주문취소</span>
@@ -1307,7 +1307,7 @@ async function listenToQuotes() {
                                 <option value="보류" selected>보류</option>
                                 <option value="보류해제">보류 해제</option>
                             </select>
-                            <div class="text-[10px] text-amber-700 mt-1">${q.holdBy === 'customer' ? '고객 보류' : '관리자 보류'}</div>
+                            <div class="text-xs text-amber-700 mt-1">${q.holdBy === 'customer' ? '고객 보류' : '관리자 보류'}</div>
                         ` : isCancelRejected ? `
                             <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold bg-slate-200 text-slate-600">취소거절</span>
                         ` : isEstimate ? `
@@ -1773,7 +1773,7 @@ try {
                 <div><span class="text-slate-500 font-bold">업태:</span> ${s(t.bizCategory || '-')}</div>
                 <div><span class="text-slate-500 font-bold">종목:</span> ${s(t.bizType || '-')}</div>
                 <div class="md:col-span-2"><span class="text-slate-500 font-bold">주소:</span> ${s(t.address || '-')}</div>
-                <div class="md:col-span-2 text-[11px] text-slate-400">신청일시: ${s(reqAt)}</div>
+                <div class="md:col-span-2 text-xs text-slate-400">신청일시: ${s(reqAt)}</div>
             </div>
         </div>`;
     } else {
@@ -1805,7 +1805,7 @@ try {
                                   <div class="quote-attachment-item flex items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
                                     <div class="quote-attachment-info min-w-0">
                                       <p class="text-sm font-medium text-slate-700 truncate">${name}</p>
-                                      <p class="text-[11px] text-slate-400">${size}</p>
+                                      <p class="text-xs text-slate-400">${size}</p>
                                     </div>
                                     <div class="quote-attachment-actions shrink-0 flex gap-2">
                                       <a href="${url}" data-force-download="1" data-attachment-size="${Number(a?.size) || 0}" download="${name}" target="_blank" rel="noopener" class="quote-attachment-download px-3 py-1.5 rounded-md text-xs font-bold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"><i class="fas fa-download" aria-hidden="true"></i><span>다운로드</span></a>
@@ -1815,7 +1815,7 @@ try {
                             }).join('')}
                         </div>
                         <p data-attachment-zip-status role="status" class="mt-2 text-xs text-slate-600"></p>
-                        <p class="mt-3 text-[11px] text-slate-400">※ 전체 다운로드는 첨부파일을 하나의 ZIP으로 저장합니다. 개별 다운로드도 가능합니다.</p>
+                        <p class="mt-3 text-xs text-slate-400">※ 전체 다운로드는 첨부파일을 하나의 ZIP으로 저장합니다. 개별 다운로드도 가능합니다.</p>
                     </div>`;
                 }
             } catch(e) { logger.warn('attachments render failed', e); }
@@ -1972,7 +1972,7 @@ try {
                                 <div class="mt-6 pt-5 border-t border-dashed border-slate-300">
                                     <div class="flex items-center justify-between mb-3">
                                         <h5 class="font-extrabold text-slate-800 text-base">💰 금액 산출 내역</h5>
-                                        <span class="text-[11px] font-bold text-slate-500">단가/배율/후가공/합계</span>
+                                        <span class="text-xs font-bold text-slate-500">단가/배율/후가공/합계</span>
                                     </div>
 
                                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -2145,7 +2145,7 @@ try {
                     }
                     
                     div.innerHTML = `<div class="chat-bubble ${isAdmin ? 'chat-bubble-admin' : 'chat-bubble-customer'} ${msg.type === 'file' ? 'chat-bubble-file' : ''}">${content}</div>
-                                     <span class="text-[10px] text-slate-400 mt-1 px-1">${quoteDate(msg.timestamp)?.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) || ''}</span>`;
+                                     <span class="text-xs text-slate-400 mt-1 px-1">${quoteDate(msg.timestamp)?.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) || ''}</span>`;
                     container.appendChild(div);
                 });
                 container.scrollTop = container.scrollHeight;
@@ -2369,7 +2369,7 @@ function loadFiles(quoteId) {
                                 <a href="${sanitizeHTML(safeChatFileUrl(file.fileURL)) || '#'}" data-force-download="1" download="${sanitizeHTML(file.fileName)}" class="text-sm font-bold text-slate-700 hover:text-brand-600 truncate transition-colors">
                                     ${sanitizeHTML(file.fileName)}
                                 </a>
-                                <span class="text-[10px] text-slate-400">
+                                <span class="text-xs text-slate-400">
                                     ${file.sender === 'admin' ? '관리자' : '고객'} • ${quoteDate(file.timestamp)?.toLocaleString() || ''}
                                 </span>
                             </div>
@@ -2457,7 +2457,7 @@ function loadFiles(quoteId) {
                     <td class="px-6 py-4 text-xs text-slate-500">${dateStr}</td>
                     <td class="px-6 py-4 font-bold text-slate-700">${sanitizeHTML(qna.name)}</td>
                     <td class="px-6 py-4 text-slate-600 truncate max-w-xs">${sanitizeHTML(qna.title)}</td>
-                    <td class="px-6 py-4 text-center"><span class="px-2 py-1 rounded text-[10px] ${statusClass}">${statusText}</span></td>
+                    <td class="px-6 py-4 text-center"><span class="px-2 py-1 rounded text-xs ${statusClass}">${statusText}</span></td>
                     <td class="px-6 py-4 text-center flex justify-center gap-2">
                         <button class="view-inquiry-btn btn btn-sm bg-white border border-slate-200 hover:bg-brand-50 hover:text-brand-600 text-slate-500" data-id="${sanitizeHTML(qna.id)}">${isAnswered ? '수정' : '답변'}</button>
                         <button class="delete-inquiry-btn btn btn-sm bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-slate-500" data-id="${sanitizeHTML(qna.id)}">삭제</button>
@@ -2497,11 +2497,11 @@ function loadFiles(quoteId) {
 div.innerHTML = `
     <div>
         <div class="font-bold text-sm text-slate-800 mb-1 leading-snug line-clamp-2">
-            ${n.isImportant ? '<span class="text-red-500 text-[10px] border border-red-200 bg-red-50 px-1 py-0.5 rounded mr-1">중요</span>' : ''}
-            ${n.isPopup ? '<span class="text-brand-600 text-[10px] border border-brand-200 bg-brand-50 px-1 py-0.5 rounded mr-1">팝업</span>' : ''}
+            ${n.isImportant ? '<span class="text-red-500 text-xs border border-red-200 bg-red-50 px-1 py-0.5 rounded mr-1">중요</span>' : ''}
+            ${n.isPopup ? '<span class="text-brand-600 text-xs border border-brand-200 bg-brand-50 px-1 py-0.5 rounded mr-1">팝업</span>' : ''}
             ${sanitizeHTML(n.title)}
         </div>
-        <div class="text-[11px] text-slate-400">
+        <div class="text-xs text-slate-400">
             ${n.createdAt ? n.createdAt.toDate().toLocaleDateString('ko-KR') : '-'}
         </div>
     </div> 
@@ -2841,7 +2841,7 @@ async function handleNoticeSave(e) {
                                 <span>${hi.title}</span>
                             </div>
                             <div class="text-xs text-slate-500 mt-1">${hi.hint}</div>
-                            <div class="text-[11px] text-slate-400 mt-1">※ 등록된 것만 견적페이지 미리보기에서 보입니다.</div>
+                            <div class="text-xs text-slate-400 mt-1">※ 등록된 것만 견적페이지 미리보기에서 보입니다.</div>
                         </div>
                         <div class="flex items-center gap-2">
                         ${type === 'innerPaper' ? `
@@ -2878,7 +2878,7 @@ async function handleNoticeSave(e) {
                 html += `
                     <div class="image-preview-card group relative bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer">
                         <div class="aspect-[4/3] bg-slate-100 relative overflow-hidden">
-                            <div class="absolute top-2 left-2 z-10 px-2 py-1 rounded-full text-[10px] font-extrabold text-white ${badge.cls} shadow">${badge.txt}</div>
+                            <div class="absolute top-2 left-2 z-10 px-2 py-1 rounded-full text-xs font-extrabold text-white ${badge.cls} shadow">${badge.txt}</div>
                             <div class="absolute top-2 right-2 z-20 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <button type="button" class="delete-image-btn w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center" title="이미지 삭제" data-type="${type}" data-key="${key}">
                                     <i class="fas fa-eraser text-xs"></i>
@@ -2900,7 +2900,7 @@ async function handleNoticeSave(e) {
                         
                         <div class="p-4 text-center bg-white relative z-10">
                             <p class="text-sm font-bold text-slate-700 group-hover:text-brand-600 transition-colors">${label}</p>
-                            <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider font-medium">${key}</p>
+                            <p class="text-xs text-slate-400 mt-1 uppercase tracking-wider font-medium">${key}</p>
                         </div>
 
                         <input type="file" class="hidden image-upload-input" data-type="${type}" data-key="${key}" accept="image/png,image/jpeg,image/jpg,image/webp" onclick="event.stopPropagation()">

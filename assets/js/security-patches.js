@@ -153,14 +153,14 @@ function addSharedPatchStyle() {
       align-items:center;
       align-self:flex-end;
       margin:0 3px 2px;
-      font-size:10px;
+      font-size:13px;
       line-height:1;
       white-space:nowrap;
-      color:#94a3b8;
+      color:#55616e;
       font-weight:700;
     }
-    .chat-read-receipt-badge.is-read { color:#2563eb; }
-    .chat-read-receipt-badge.is-unread { color:#94a3b8; }
+    .chat-read-receipt-badge.is-read { color:#147d54; }
+    .chat-read-receipt-badge.is-unread { color:#55616e; }
   `;
   document.head.appendChild(style);
 }

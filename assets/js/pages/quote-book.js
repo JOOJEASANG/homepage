@@ -1187,7 +1187,7 @@ function applyImagePreviewsToUI(root=document) {
                     ? `중철 출력 (4p/장, 양면 2인쇄면/장) · 권당 ${innerSheetsPerCopy.toLocaleString()}장 × ${quantity.toLocaleString()}부${saddleHasRoundedSection ? ' · 구간별 4p 미만 올림' : ''}`
                     : `단면 ${simplexSheetsPerCopy.toLocaleString()}장/부 × ${quantity.toLocaleString()}부 = ${(simplexSheetsPerCopy * quantity).toLocaleString()}장<br>양면 ${duplexSheetsPerCopy.toLocaleString()}장/부 × ${quantity.toLocaleString()}부 = ${(duplexSheetsPerCopy * quantity).toLocaleString()}장`;
                 const interleafNote = interleafSheets > 0 ? '<br>간지 장수 별도' : '';
-                itemBreakdownHtml += `<li class="mt-2 pt-2 border-t border-slate-100"><div class="flex justify-between items-center"><span class="text-slate-600 font-medium">내지 인쇄 총 장수</span><span class="font-bold text-brand-600">${totalInnerSheets.toLocaleString()}장</span></div><div class="text-right text-[11px] text-slate-500 mt-0.5 leading-relaxed">${sheetDetails}${interleafNote}</div></li>`;
+                itemBreakdownHtml += `<li class="mt-2 pt-2 border-t border-slate-100"><div class="flex justify-between items-center"><span class="text-slate-600 font-medium">내지 인쇄 총 장수</span><span class="font-bold text-brand-600">${totalInnerSheets.toLocaleString()}장</span></div><div class="text-right text-xs text-slate-500 mt-0.5 leading-relaxed">${sheetDetails}${interleafNote}</div></li>`;
             }
 
             if (bindingType === 'none' && itemEl.querySelector('.stapleEnabled')?.checked) {
@@ -1226,17 +1226,15 @@ function applyImagePreviewsToUI(root=document) {
 
             grandTotalPrice += itemTotalPrice;
 
+            const severalItems = document.querySelectorAll('.quote-item').length > 1;
             finalBreakdownHtml += `
-                <div class="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
-                    <div class="flex justify-between items-center mb-2 pb-2 border-b border-slate-100">
-                        <span class="font-bold text-slate-800 truncate pr-2" style="max-width: 150px;">${sanitizeHTML(orderName) || '품명 없음'}</span>
-                        <span class="text-xs font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded">${quantity.toLocaleString()}부</span>
+                <div class="${severalItems ? 'pb-3 border-b border-slate-200' : ''}">
+                    <div class="flex justify-between gap-3 mb-1 font-bold text-slate-800">
+                        <span class="truncate">${sanitizeHTML(orderName) || (severalItems ? `${index + 1}번째 책` : '책')}</span>
+                        <span class="shrink-0">${quantity.toLocaleString()}부</span>
                     </div>
                     ${itemBreakdownHtml ? `<ul class="space-y-1">${itemBreakdownHtml}</ul>` : ''}
-                    <div class="mt-2 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-xs text-slate-500">항목 합계</span>
-                        <span class="font-bold text-slate-900">${Math.round(itemTotalPrice).toLocaleString()}원</span>
-                    </div>
+                    ${severalItems ? `<div class="mt-2 flex justify-between font-bold text-slate-900"><span>소계</span><span>${Math.round(itemTotalPrice).toLocaleString()}원</span></div>` : ''}
                 </div>
             `;
 
@@ -1256,27 +1254,24 @@ function applyImagePreviewsToUI(root=document) {
         const needsManualPrice = manualPriceReasons.length > 0;
         DOMElements.priceBreakdownEl.dataset.quoteTotal = needsManualPrice ? '' : String(grandTotalPriceCut);
 
-        if (finalBreakdownHtml && manualPriceReasons.length) {
+        // 합계를 먼저 크게 보여 주고, 자세한 계산은 필요할 때 펼쳐 봅니다.
+        const summaryEl = DOMElements.priceBreakdownEl;
+        const detailsOpen = Boolean(summaryEl.querySelector('.price-details')?.open);
+        const detailsHtml = `<details class="price-details"${detailsOpen ? ' open' : ''}><summary>계산 내역 보기</summary><div class="price-details__body">${finalBreakdownHtml}</div></details>`;
+        if (!finalBreakdownHtml) {
+            summaryEl.innerHTML = '<p class="order-note">사양을 고르면 예상 금액이 나옵니다.</p>';
+        } else if (needsManualPrice) {
             // 일부 금액만 더한 합계를 최종 금액처럼 보여 주지 않습니다.
-            DOMElements.priceBreakdownEl.innerHTML = `${finalBreakdownHtml}
-                <div class="bg-amber-50 border border-amber-200 p-4 rounded-lg text-amber-900 mt-4">
-                    <div class="flex justify-between items-center"><span class="font-bold">최종 금액</span><span class="text-lg font-bold">별도 문의</span></div>
-                    <p class="mt-2 text-sm leading-relaxed">이 사양은 자동으로 금액을 계산할 수 없습니다. "견적만 확인"으로 보내 주시면 담당자가 금액을 알려 드립니다.</p>
-                </div>`;
-        } else if (finalBreakdownHtml) {
-            finalBreakdownHtml += `
-                <div class="bg-slate-800 p-4 rounded-lg text-white mt-4 shadow-lg">
-                    <div class="flex justify-between text-xs text-slate-300 mb-1"><span>공급가액</span><span>${grandTotalSupplyPrice.toLocaleString()}원</span></div>
-                    <div class="flex justify-between text-xs text-slate-300 mb-3 border-b border-slate-600 pb-2"><span>부가세 (10%)</span><span>${grandTotalVat.toLocaleString()}원</span></div>
-                    <div class="flex justify-between items-center">
-                        <span class="font-bold">최종 결제 금액</span>
-                        <span class="text-xl font-bold text-brand-300">${grandTotalPriceCut.toLocaleString()}원</span>
-                    </div>
-                    ${totalQuantityAll > 0 ? `<div class="mt-2 pt-2 border-t border-slate-600 flex justify-end"><span class="text-xs text-slate-400">권당 단가 <span class="font-bold text-slate-200">${(Math.round(grandTotalPriceCut / totalQuantityAll / 10) * 10).toLocaleString()}원</span> × <span class="font-bold text-slate-200">${totalQuantityAll.toLocaleString()}부</span></span></div>` : ''}
-                </div>`;
-            DOMElements.priceBreakdownEl.innerHTML = finalBreakdownHtml;
+            summaryEl.innerHTML = `<div class="price-total is-manual"><span>예상 금액</span><strong>별도 문의</strong>
+                <small>자동으로 계산할 수 없는 사양입니다. "견적만 확인"으로 보내 주시면 담당자가 금액을 알려 드립니다.</small></div>${detailsHtml}`;
         } else {
-            DOMElements.priceBreakdownEl.innerHTML = `<li class="flex flex-col items-center justify-center py-8 text-slate-400 gap-2"><i class="fas fa-mouse-pointer text-2xl opacity-50"></i><span>옵션을 선택하면 견적이 계산됩니다.</span></li>`;
+            const unitPrice = totalQuantityAll > 0 ? Math.round(grandTotalPriceCut / totalQuantityAll / 10) * 10 : 0;
+            summaryEl.innerHTML = `<div class="price-total"><span>예상 금액</span><strong>${grandTotalPriceCut.toLocaleString()}원</strong>
+                <small>부가세 포함${totalQuantityAll > 1 ? ` · 한 부에 약 ${unitPrice.toLocaleString()}원` : ''}</small></div>
+                ${detailsHtml.replace('</div></details>', `<div class="pt-2 border-t border-slate-200">
+                    <div class="flex justify-between"><span>공급가액</span><span>${grandTotalSupplyPrice.toLocaleString()}원</span></div>
+                    <div class="flex justify-between"><span>부가세</span><span>${grandTotalVat.toLocaleString()}원</span></div>
+                </div></div></details>`)}`;
         }
 
         const firstItemName = document.querySelector('.quote-item .orderName')?.value || '복수 견적';
@@ -1759,7 +1754,7 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
             DOMElements.submitQuoteBtn.disabled = orderSaved;
             DOMElements.submitQuoteBtn.innerHTML = editState.enabled
                 ? (editState.adminEdit ? '<i class="fas fa-pen-to-square mr-2"></i>관리자 수정 저장' : '<i class="fas fa-pen-to-square mr-2"></i>견적 수정')
-                : '<i class="fas fa-paper-plane mr-2"></i>주문 접수 및 작업 요청';
+                : '주문 접수 및 작업 요청';
         }
     }
 

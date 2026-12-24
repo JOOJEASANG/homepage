@@ -504,7 +504,6 @@ const el = {
       submitBtn: document.getElementById('submitBtn'),
       quoteOnlyBtn: document.getElementById('quoteOnlyBtn'),
       logoutBtn: document.getElementById('logoutBtn'),
-      loginBadge: document.getElementById('loginBadge'),
       attachments: document.getElementById('attachments'),
 
       // modal
@@ -633,6 +632,7 @@ loadEditPayloadIfAny();
       const fullBackgroundEnabled = !!el.fullBackgroundEnabled?.checked;
 
       el.minQtyHint.classList.add('hidden');
+      el.refreshBtn.classList.add('hidden');
 
       // Firestore 단가를 읽기 전에 계산이 먼저 실행되면 "단가 없음"으로 오인됩니다.
       // 로딩과 실제 미등록 상태를 분리해 안내하고, 로딩 완료 후 boot에서 다시 계산합니다.
@@ -645,7 +645,8 @@ loadEditPayloadIfAny();
       }
 
       if (unitPriceConfigError){
-        el.breakdown.innerHTML = `<div class="text-red-600 font-bold">단가 정보를 불러오지 못했습니다. 잠시 후 '재계산' 버튼을 눌러주세요.</div>`;
+        el.breakdown.innerHTML = `<div class="text-red-600 font-bold">금액을 불러오지 못했습니다. 잠시 후 아래 버튼을 눌러 주세요.</div>`;
+        el.refreshBtn.classList.remove('hidden');
         el.supplyPrice.textContent = '확인 필요';
         el.vatPrice.textContent = '-';
         el.totalPrice.textContent = '확인 필요';
@@ -661,7 +662,7 @@ loadEditPayloadIfAny();
           el.breakdown.innerHTML = `<div class="text-red-600 font-bold">최소 ${unit.min.toLocaleString()}매 이상부터 견적 가능합니다.</div>`;
           el.minQtyHint.classList.remove('hidden');
         } else {
-          el.breakdown.innerHTML = `<div class="text-red-600 font-bold">단가 정보가 없습니다. (단가관리에서 '${paperType === 'snow' ? '스노우지' : '아르떼'} 200g 기준(A4·1면) 출력단가'를 입력하세요)</div>`;
+          el.breakdown.innerHTML = `<div class="text-red-600 font-bold">이 용지는 아직 금액이 등록되지 않았습니다. 전화나 고객센터로 문의해 주세요.</div>`;
         }
         el.supplyPrice.textContent = '주문 불가';
         el.vatPrice.textContent = '-';
@@ -700,10 +701,10 @@ loadEditPayloadIfAny();
 
       let html = '';
       html += `<div class="flex justify-between"><span class="text-slate-500">기준 출력단가(A4·1면·200g)</span><span class="font-bold">${Math.round(unit.price).toLocaleString()}원</span></div>`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">사이즈 계수</span><span class="font-bold">${mul.toFixed(3)} <span class="text-[11px] text-slate-400">(${sizeLabel}${size === 'CUSTOM' ? ' → ' + nearestFormat : ''}, ${sizeRateLabel}, ${mulPct}%)</span></span></div>`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">사이즈 계수</span><span class="font-bold">${mul.toFixed(3)} <span class="text-xs text-slate-400">(${sizeLabel}${size === 'CUSTOM' ? ' → ' + nearestFormat : ''}, ${sizeRateLabel}, ${mulPct}%)</span></span></div>`;
       html += `<div class="flex justify-between"><span class="text-slate-500">인쇄면</span><span class="font-bold">${sides === 1 ? '단면(1면)' : '양면(2면)'}</span></div>`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">용지</span><span class="font-bold">${paperType === 'snow' ? '스노우지' : '아르떼'} ${weight}g</span></div><div class="flex justify-between"><span class="text-slate-500">두께 계수</span><span class="font-bold">${wFactor.toFixed(2)} <span class="text-[11px] text-slate-400">(200g 기준)</span></span></div>`;
-      html += `<div class="flex justify-between text-[11px] text-slate-400 pt-1"><span>= ${Math.round(unit.price).toLocaleString()} × ${qty.toLocaleString()}매 × ${sides}면 × ${mul.toFixed(3)} × ${wFactor.toFixed(2)}</span></div>`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">용지</span><span class="font-bold">${paperType === 'snow' ? '스노우지' : '아르떼'} ${weight}g</span></div><div class="flex justify-between"><span class="text-slate-500">두께 계수</span><span class="font-bold">${wFactor.toFixed(2)} <span class="text-xs text-slate-400">(200g 기준)</span></span></div>`;
+      html += `<div class="flex justify-between text-xs text-slate-400 pt-1"><span>= ${Math.round(unit.price).toLocaleString()} × ${qty.toLocaleString()}매 × ${sides}면 × ${mul.toFixed(3)} × ${wFactor.toFixed(2)}</span></div>`;
       html += `<div class="flex justify-between"><span class="text-slate-500">기본 인쇄비</span><span class="font-extrabold text-slate-800">${Math.round(basePrint).toLocaleString()}원</span></div>`;
       if (oshiLines > 0){
         const oshiUnit = getOshiPrice(oshiLines);
@@ -714,14 +715,15 @@ loadEditPayloadIfAny();
         html += `<div class="flex justify-between"><span class="text-slate-500">전체바탕색</span><span class="font-bold">${fullBackgroundUnit.toLocaleString()}원/매 × ${qty.toLocaleString()}매 × ${mul.toFixed(3)}</span></div>`;
         html += `<div class="flex justify-between"><span class="text-slate-500">전체바탕색비</span><span class="font-extrabold text-slate-800">${Math.round(fullBackgroundCost).toLocaleString()}원</span></div>`;
       }
-      html += `<div class="border-t border-dashed border-slate-200 mt-2 pt-2 space-y-1">`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">공급가액</span><span class="font-extrabold">${supply.toLocaleString()}원</span></div>`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">부가세 (10%)</span><span class="font-bold">${vat.toLocaleString()}원</span></div>`;
+      html += `<div class="border-t border-slate-200 mt-1 pt-2">`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">공급가액</span><span class="font-bold">${supply.toLocaleString()}원</span></div>`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">부가세</span><span class="font-bold">${vat.toLocaleString()}원</span></div>`;
       html += `</div>`;
       const pricePerSheet = (totalRounded / qty).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
-      html += `<div class="flex justify-between"><span class="text-slate-500">장당 평균 단가</span><span class="font-extrabold text-brand-700">${pricePerSheet}원/장</span></div>`;
-      html += `<div class="text-[11px] text-slate-400">부가세·후가공 포함 · 최종결제금액 ÷ ${qty.toLocaleString()}장</div>`;
-      html += `<div class="bg-slate-800 rounded-lg p-3 mt-2 flex justify-between items-center"><span class="font-bold text-white text-sm">최종결제금액</span><span class="text-lg font-extrabold text-brand-300">${totalRounded.toLocaleString()}원</span></div>`;
+      // 합계를 먼저 크게 보여 주고, 자세한 계산은 필요할 때 펼쳐 봅니다.
+      const detailsOpen = Boolean(el.breakdown.querySelector('.price-details')?.open);
+      html = `<div class="price-total"><span>예상 금액</span><strong>${totalRounded.toLocaleString()}원</strong><small>부가세 포함${qty > 1 ? ` · 한 장에 약 ${pricePerSheet}원` : ''}</small></div>
+        <details class="price-details"${detailsOpen ? ' open' : ''}><summary>계산 내역 보기</summary><div class="price-details__body">${html}</div></details>`;
       el.breakdown.innerHTML = html;
 
       el.supplyPrice.textContent = `${supply.toLocaleString()}원`;
@@ -1575,7 +1577,7 @@ closeSignupModal();
         // 견적 완료 레이어가 열린 뒤에도 기존 제출 버튼이 로딩으로 남지 않게 합니다.
         // 저장이 끝난 주문은 화면이 넘어갈 때까지 다시 누를 수 없습니다.
         el.submitBtn.disabled = orderSaved;
-        el.submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>주문 접수 및 작업 요청';
+        el.submitBtn.innerHTML = '주문 접수 및 작업 요청';
       }
     }
 
@@ -1958,12 +1960,8 @@ openSignupModal();
     await ensureAuth();
 // login UI
     if (currentUser && !currentUser.isAnonymous){
-      el.loginBadge && (el.loginBadge.className = 'pill bg-blue-50 text-blue-700 border border-blue-100');
-      el.loginBadge && (el.loginBadge.textContent = '회원');
       el.logoutBtn?.classList.remove('hidden');
     } else {
-      el.loginBadge && (el.loginBadge.className = 'pill bg-yellow-50 text-yellow-800 border border-yellow-100');
-      el.loginBadge && (el.loginBadge.textContent = '비회원');
       el.logoutBtn?.classList.add('hidden');
     }
 

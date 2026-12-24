@@ -1,92 +1,128 @@
+/* 작업 가이드: 일반 페이지, 레이어(창), 관리자 화면에서 함께 씁니다. */
+#workGuideModal { font-family: Pretendard, system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2733; }
+#workGuideModal .wg-shell { display: flex; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: #fff; }
+#workGuideModal :is(button, a, input, select, [role="button"]):focus-visible { outline: 3px solid #147d54; outline-offset: 2px; }
+#workGuideModal :is(#sidebarArea, #guideViewer, #guideEditor, .wg-filter-list, .wg-add).hidden { display: none; }
+@media (max-width: 767px) { #workGuideModal :is(#contentArea, #closeGuideDesktop).hidden { display: none; } }
+@media (min-width: 768px) { #workGuideModal :is(.wg-window-bar, .wg-back-bar) { display: none !important; } }
 
-/* Work guide v3: responsive reading workspace; shared by public page and admin workspace. */
-#workGuideModal { font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #183047; }
-#workGuideModal > div { max-width: 1320px; border: 1px solid #dce8e5; border-radius: 24px; box-shadow: 0 24px 80px rgba(13, 39, 48, .18); }
-#workGuideModal #sidebarArea { width: 324px; min-width: 324px; background: #f6f9f8; border-right: 1px solid #dce8e5; }
-#workGuideModal #contentArea { background: #fff; min-width: 0; min-height: 0; }
-#workGuideModal #sidebarArea { min-height: 0; }
+/* 왼쪽 목록 */
+#workGuideModal #sidebarArea { flex: none; width: 300px; min-height: 0; border-right: 1px solid #e2e7eb; background: #f5f7f8; }
+#workGuideModal .wg-sidebar-heading { padding: 26px 20px 14px; }
+#workGuideModal .wg-sidebar-title { font-size: 24px; font-weight: 800; letter-spacing: -.035em; }
+#workGuideModal .wg-search-wrap { position: relative; margin-top: 14px; }
+#workGuideModal .wg-search-icon { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); font-size: 15px; color: #55616e; }
+#workGuideModal #guideSearch { width: 100%; height: 48px; padding: 0 12px 0 40px; border: 1px solid #cdd5db; border-radius: 10px; background: #fff; font-size: 16px; color: #1c2733; }
+#workGuideModal .wg-filter-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 20px 14px; }
+#workGuideModal .wg-filter-btn { min-height: 38px; padding: 6px 13px; border: 1px solid #cdd5db; border-radius: 999px; background: #fff; font-size: 15px; font-weight: 600; color: #46525e; }
+#workGuideModal .wg-filter-btn[aria-pressed="true"] { border-color: #147d54; background: #147d54; color: #fff; }
+#workGuideModal .wg-list-heading { padding: 0 20px; font-size: 15px; color: #55616e; }
+#workGuideModal .wg-list-heading:has(:not(:empty)) { padding-bottom: 8px; }
+#workGuideModal #guideList { min-height: 0; padding: 0 12px 16px; background: transparent; }
+#workGuideModal .wg-guide-item { display: flex; align-items: center; gap: 10px; min-height: 50px; margin-bottom: 2px; padding: 9px 12px; border-radius: 10px; cursor: pointer; }
+#workGuideModal .wg-guide-item:hover { background: #e9edf0; }
+#workGuideModal .wg-guide-item.is-active { background: #dff0e7; }
+#workGuideModal .wg-guide-item.is-dragging { opacity: .5; }
+#workGuideModal .wg-guide-item .handle { padding: 8px 4px; cursor: grab; color: #7b8894; }
+#workGuideModal .wg-item-copy { flex: 1; min-width: 0; }
+#workGuideModal .wg-item-title { display: block; font-size: 16px; font-weight: 700; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+#workGuideModal .is-active .wg-item-title { color: #0f5139; }
+#workGuideModal .wg-item-category { display: block; font-size: 14px; color: #55616e; }
+#workGuideModal .wg-no-results { padding: 36px 12px; font-size: 16px; line-height: 1.7; text-align: center; color: #55616e; }
+#workGuideModal .wg-add { padding: 12px 20px 16px; border-top: 1px solid #e2e7eb; }
+#workGuideModal .wg-add .btn { width: 100%; }
+
+/* 오른쪽 본문 */
+#workGuideModal #contentArea { position: relative; flex: 1; min-width: 0; min-height: 0; background: #fff; }
 #workGuideModal #guideViewer { min-height: 0; }
-#workGuideModal #guideList { min-height: 0; }
-#workGuideModal .wg-shell { min-height: 0; }
-#workGuideModal .wg-sidebar-heading { padding: 26px 23px 15px; border-bottom: 0; background: transparent; }
-#workGuideModal .wg-eyebrow { color: #087e69; font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
-#workGuideModal .wg-sidebar-title { color: #152e36; font-size: 23px; font-weight: 800; letter-spacing: -.05em; margin-top: 5px; }
-#workGuideModal .wg-sidebar-description { margin-top: 7px; font-size: 12px; color: #45635f; line-height: 1.65; }
-#workGuideModal .wg-search-wrap { margin-top: 18px; position: relative; }
-#workGuideModal .wg-search-icon { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: #45635f; font-size: 13px; }
-#workGuideModal #guideSearch { width: 100%; border: 1px solid #d6e3e0; background: #fff; color: #173036; height: 43px; padding: 0 12px 0 37px; border-radius: 11px; outline: none; font-size: 12px; transition: border-color .15s, box-shadow .15s; }
-#workGuideModal #guideSearch:focus { border-color: #07987b; box-shadow: 0 0 0 3px #d8f5ed; }
-#workGuideModal .wg-filter-list { padding: 0 19px 17px; display: flex; flex-wrap: wrap; gap: 7px; }
-#workGuideModal .wg-filter-btn { border: 1px solid #d9e5e2; border-radius: 18px; background: #fff; padding: 7px 10px; color: #45635f; font-size: 11px; font-weight: 700; line-height: 1.1; transition: .15s; }
-#workGuideModal .wg-filter-btn:hover { border-color: #0d9b83; color: #087b69; }
-#workGuideModal .wg-filter-btn[aria-pressed="true"] { background: #146d5d; border-color: #146d5d; color: #fff; }
-#workGuideModal .wg-list-heading { display: flex; align-items: center; justify-content: space-between; padding: 7px 22px 12px; color: #45635f; font-size: 11px; font-weight: 700; }
-#workGuideModal #guideList { padding: 0 10px 15px; background: transparent; }
-#workGuideModal #guideList .wg-guide-item { border: 1px solid transparent; border-radius: 13px; margin-bottom: 5px; padding: 13px 12px; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background .15s, border-color .15s, box-shadow .15s; }
-#workGuideModal #guideList .wg-guide-item:hover { background: #fff; border-color: #deebe8; }
-#workGuideModal #guideList .wg-guide-item.is-active { background: #fff; border-color: #bae4d8; box-shadow: 0 3px 12px rgba(19, 116, 96, .08); }
-#workGuideModal .wg-item-number { flex: 0 0 auto; width: 31px; height: 31px; border-radius: 9px; display: grid; place-items: center; background: #e6eeeb; color: #45635f; font-size: 11px; font-weight: 800; }
-#workGuideModal .is-active .wg-item-number { background: #def4ec; color: #0e7a62; }
-#workGuideModal .wg-item-copy { min-width: 0; flex: 1; }
-#workGuideModal .wg-item-title { display: block; color: #263c44; font-size: 12.5px; font-weight: 750; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#workGuideModal .wg-item-category { display: block; color: #45635f; font-size: 10px; margin-top: 3px; }
-#workGuideModal .wg-no-results { padding: 38px 16px; color: #45635f; text-align: center; font-size: 12px; line-height: 1.8; }
-#workGuideModal .wg-topbar { min-height: 68px; display: flex; align-items: center; justify-content: space-between; padding: 0 62px 0 40px; border-bottom: 1px solid #edf2f1; gap: 12px; }
-#workGuideModal .wg-topbar-left { display: flex; gap: 9px; align-items: center; font-size: 12px; color: #45635f; font-weight: 700; }
-#workGuideModal .wg-topbar-left i { color: #0e8b73; }
-#workGuideModal .wg-topbar-link { display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; color: #0b7f67; background: #eaf8f3; padding: 9px 12px; font-size: 11px; font-weight: 800; white-space: nowrap; }
-#workGuideModal .wg-topbar-link:hover { background: #d9f2e9; }
-#workGuideModal .wg-view-heading { padding: 30px 42px 24px; background: linear-gradient(145deg,#fff 48%,#f6faf8); border-bottom: 1px solid #eaf0ee; }
-#workGuideModal .wg-view-meta { display: inline-flex; gap: 9px; align-items: center; font-size: 11px; font-weight: 750; color: #0c8068; }
-#workGuideModal .wg-view-pill { padding: 6px 11px; border-radius: 30px; border: 1px solid #cbeadd; background: #e9f7f1; }
-#workGuideModal #viewTitle { margin: 12px 0 0; letter-spacing: -.05em; color: #102b35; line-height: 1.32; font-size: clamp(23px, 2.4vw, 32px); }
-#workGuideModal #viewSummary { margin: 10px 0 0; max-width: 700px; font-size: 13px; line-height: 1.85; color: #587072; word-break: keep-all; }
-#workGuideModal #viewContent { padding: 24px 42px 50px; max-width: 950px; margin: 0 auto; width: 100%; white-space: normal; overflow-x: hidden; }
-#workGuideModal .ql-view-content { color: #425864; line-height: 1.85; font-size: 14px; }
-#workGuideModal .ql-view-content h2 { font-size: 17px; border: 0; border-bottom: 1px solid #e4eee9; padding: 0 0 11px; margin: 35px 0 15px; color: #143e42; font-weight: 800; }
-#workGuideModal .ql-view-content h2:first-child { margin-top: 8px; }
-#workGuideModal .ql-view-content h3 { font-size: 14px; color: #1b5553; font-weight: 750; margin: 23px 0 11px; }
-#workGuideModal .ql-view-content p { color: #4a6268; line-height: 1.9; margin: 0 0 16px; }
-#workGuideModal .ql-view-content ul, #workGuideModal .ql-view-content ol { padding-left: 1.6em; margin: 11px 0 23px; }
-#workGuideModal .ql-view-content li { margin: 0 0 8px; line-height: 1.75; padding-left: 4px; }
-#workGuideModal .ql-view-content li::marker { color: #12836f; font-weight: 800; }
-#workGuideModal .ql-view-content img { width: 100%; max-width: 780px; height: auto; border-radius: 16px; background: #f6f9f8; border: 1px solid #e6eeea; box-shadow: none; margin: 10px auto 22px; display: block; }
-#workGuideModal .ql-view-content blockquote { margin: 23px 0 9px; border: 1px solid #cae6dc; border-left: 4px solid #188771; background: #f1faf6; border-radius: 11px; padding: 16px 18px; color: #275c51; }
-#workGuideModal .ql-view-content blockquote p { color: #39675f; margin: 7px 0 0; }
-#workGuideModal .ql-view-content a { color: #087f6d; text-decoration: underline; text-underline-offset: 3px; }
-#workGuideModal .wg-navigation { display: flex; gap: 12px; justify-content: space-between; padding: 13px 36px 15px; border-top: 1px solid #e8f0ed; background: #fff; }
-#workGuideModal .wg-nav-btn { background: #f7faf8; border: 1px solid #dceae5; padding: 10px 14px; border-radius: 10px; color: #2f6860; font-weight: 700; font-size: 11px; max-width: 48%; min-height: 43px; }
+#workGuideModal .wg-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 40px 48px 48px; }
+#workGuideModal .wg-scroll > * { max-width: 760px; margin-inline: auto; }
+#workGuideModal .wg-view-heading { padding-bottom: 22px; border-bottom: 1px solid #e2e7eb; }
+#workGuideModal .wg-view-meta { display: flex; gap: 10px; font-size: 15px; font-weight: 700; color: #147d54; }
+#workGuideModal #viewIndex { font-weight: 500; color: #55616e; }
+#workGuideModal #viewTitle { margin: 6px 0 0; font-size: 30px; font-weight: 800; line-height: 1.35; letter-spacing: -.035em; word-break: keep-all; }
+#workGuideModal #viewSummary { margin: 8px 0 0; font-size: 17px; line-height: 1.7; color: #55616e; word-break: keep-all; }
+#workGuideModal #viewSummary:empty { display: none; }
+#workGuideModal .ql-view-content { padding: 26px 0 8px; font-size: 17px; line-height: 1.8; color: #35414d; overflow-wrap: anywhere; }
+#workGuideModal .ql-view-content h1 { margin: 32px 0 12px; font-size: 24px; font-weight: 800; line-height: 1.4; color: #1c2733; }
+#workGuideModal .ql-view-content h2 { margin: 34px 0 10px; font-size: 21px; font-weight: 800; line-height: 1.45; letter-spacing: -.025em; color: #1c2733; }
+#workGuideModal .ql-view-content h3 { margin: 24px 0 8px; font-size: 18px; font-weight: 700; color: #1c2733; }
+#workGuideModal .ql-view-content > :first-child { margin-top: 0; }
+#workGuideModal .ql-view-content p { margin: 0 0 14px; }
+#workGuideModal :is(.ql-view-content, #wg-content-editor) :is(ul, ol) { margin: 10px 0 20px; padding-left: 1.4em; }
+#workGuideModal :is(.ql-view-content, #wg-content-editor) ul { list-style: disc; }
+#workGuideModal :is(.ql-view-content, #wg-content-editor) ol { list-style: decimal; }
+#workGuideModal .ql-view-content li { margin: 0 0 8px; padding-left: 3px; }
+#workGuideModal .ql-view-content li::marker { font-weight: 700; color: #147d54; }
+#workGuideModal :is(.ql-view-content, #wg-content-editor) img { display: block; max-width: 100%; height: auto; margin: 14px 0 20px; border-radius: 10px; }
+#workGuideModal .ql-view-content blockquote { margin: 24px 0 8px; padding: 18px 20px; border-radius: 12px; background: #eef7f2; }
+#workGuideModal .ql-view-content blockquote p { margin: 4px 0 0; }
+#workGuideModal .ql-view-content strong { font-weight: 700; color: #1c2733; }
+#workGuideModal .ql-view-content a { font-weight: 600; color: #147d54; text-decoration: underline; text-underline-offset: 3px; }
+#workGuideModal .wg-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 32px; }
+#workGuideModal .wg-nav-btn { min-height: 66px; padding: 11px 16px; border: 1px solid #cdd5db; border-radius: 12px; background: #fff; font-size: 16px; font-weight: 700; line-height: 1.4; text-align: left; word-break: keep-all; }
+#workGuideModal .wg-nav-btn small { display: block; font-size: 14px; font-weight: 500; color: #55616e; }
+#workGuideModal #guideNext { text-align: right; }
+#workGuideModal .wg-nav-btn:hover:not(:disabled) { border-color: #147d54; color: #106646; }
 #workGuideModal .wg-nav-btn:disabled { visibility: hidden; }
-#workGuideModal .wg-nav-btn:hover:not(:disabled) { background: #e7f7ef; border-color: #aadfce; }
+
+/* 창으로 열었을 때의 닫기, 모바일 목록/본문 전환 */
+#workGuideModal #closeGuideDesktop { position: absolute; top: 14px; right: 14px; z-index: 2; place-items: center; width: 44px; height: 44px; border-radius: 10px; font-size: 20px; color: #55616e; }
+#workGuideModal #closeGuideDesktop:hover { background: #f0f3f5; }
+#workGuideModal .wg-window-bar { display: flex; align-items: center; justify-content: space-between; flex: none; min-height: 56px; padding: 0 8px 0 18px; border-bottom: 1px solid #e2e7eb; font-size: 17px; font-weight: 700; }
+#workGuideModal .wg-window-bar button { width: 44px; height: 44px; font-size: 20px; color: #55616e; }
+#workGuideModal .wg-back-bar { border-bottom: 1px solid #e2e7eb; }
+#workGuideModal .wg-back-bar button { display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 0 18px; font-size: 16px; font-weight: 700; }
+
+/* 관리자 작성 화면 */
+#workGuideModal .wg-admin-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #e2e7eb; background: #fff; }
+#workGuideModal .wg-admin-actions.hidden { display: none; }
 #workGuideModal #guideEditor { min-height: 0; }
-#workGuideModal #wg-content-editor { white-space: normal !important; line-height: 1.85; }
-#workGuideModal :is(button,a,input,select,[role="button"]):focus-visible { outline: 3px solid #20b18e; outline-offset: 2px; }
+#workGuideModal #guideEditor .wg-editor-btn, #workGuideModal #guideEditor [id^="wg-"]:is(button, select) { min-width: 38px; min-height: 38px; padding: 5px 10px; font-size: 15px; }
+#workGuideModal #wg-content-editor { font-size: 16px; line-height: 1.8; white-space: normal !important; }
+#workGuideModal #wg-content-editor:empty::before { content: attr(data-placeholder); color: #6b7783; }
+.sidebar-scroll { scrollbar-width: thin; }
+
+/* 주소로 바로 연 일반 페이지: 본문이 페이지와 함께 스크롤됩니다. */
+html[data-guide-mode="page"] #workGuideModal { max-width: 1240px; margin: 0 auto; padding: 88px 32px 64px; }
+html[data-guide-mode="page"] #workGuideModal .wg-shell { height: auto; overflow: visible; background: transparent; align-items: flex-start; gap: 20px; }
+html[data-guide-mode="page"] #workGuideModal #sidebarArea { position: sticky; top: 84px; max-height: calc(100dvh - 104px); border: 0; background: transparent; }
+html[data-guide-mode="page"] #workGuideModal .wg-sidebar-heading { padding: 8px 8px 14px; }
+html[data-guide-mode="page"] #workGuideModal .wg-filter-list { padding-inline: 8px; }
+html[data-guide-mode="page"] #workGuideModal #guideList { padding-inline: 0; }
+html[data-guide-mode="page"] #workGuideModal #contentArea { border: 1px solid #e2e7eb; border-radius: 14px; }
+html[data-guide-mode="page"] #workGuideModal .wg-window-bar,
+html[data-guide-mode="page"] #workGuideModal #closeGuideDesktop,
+html[data-guide-mode="framed"] #workGuideModal #closeGuideDesktop,
+html[data-guide-mode="framed"] #workGuideModal #closeGuideMobile { display: none; }
+html:is([data-guide-mode="framed"], [data-guide-mode="window"]) #site-header { display: none !important; }
+html:is([data-guide-mode="framed"], [data-guide-mode="window"]) #workGuideModal { position: fixed; inset: 0; background: #fff; }
+
 @media (min-width: 768px) {
-  body[data-page="work-guide"] #workGuideModal { padding: 18px; }
-  /* The entire inner workspace follows the visible viewport, including tall screens. */
-  body[data-page="work-guide"] #workGuideModal > div {
-    height: calc(100dvh - 36px);
-    max-height: none;
-    min-height: 0;
-  }
+  html[data-guide-mode="window"] body[data-page="work-guide"] #workGuideModal { padding: 18px; background: #5b6670; }
+  html[data-guide-mode="window"] body[data-page="work-guide"] #workGuideModal > .wg-shell { height: calc(100dvh - 36px); max-width: 1240px; margin: 0 auto; border-radius: 16px; }
+}
+@media (max-width: 1023px) {
+  #workGuideModal #sidebarArea { width: 260px; }
+  #workGuideModal .wg-scroll { padding: 32px 28px 40px; }
 }
 @media (max-width: 767px) {
-  body[data-page="work-guide"] #workGuideModal { padding: 0; }
-  #workGuideModal > div { max-width: none; width: 100%; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
-  #workGuideModal #sidebarArea { width: 100%; min-width: 0; border-right: 0; }
+  #workGuideModal .wg-shell { flex-direction: column; }
+  #workGuideModal #sidebarArea { flex: 1; width: 100%; border-right: 0; }
+  #workGuideModal .wg-sidebar-heading { padding: 20px 16px 12px; }
+  #workGuideModal .wg-filter-list { padding: 0 16px 12px; }
+  #workGuideModal #guideList { padding: 0 8px 18px; }
   #workGuideModal #contentArea { width: 100%; }
-  #workGuideModal .wg-sidebar-heading { padding: 20px 20px 13px; }
-  #workGuideModal .wg-filter-list { padding: 0 14px 15px; }
-  #workGuideModal #guideList { padding: 0 9px 18px; }
-  #workGuideModal .wg-topbar { display: none; }
-  #workGuideModal .wg-view-heading { padding: 25px 22px 20px; }
-  #workGuideModal #viewContent { padding: 20px 22px 42px; font-size: 13px; }
-  #workGuideModal .ql-view-content h2 { font-size: 16px; }
-  #workGuideModal .wg-navigation { padding: 10px 16px max(12px,env(safe-area-inset-bottom)); }
-  #workGuideModal .wg-nav-btn { font-size: 10px; padding: 8px 9px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #workGuideModal .wg-guide-item, #workGuideModal #guideSearch, #workGuideModal .wg-filter-btn { transition: none; }
+  #workGuideModal .wg-scroll { padding: 22px 18px 32px; }
+  #workGuideModal #viewTitle { font-size: 24px; }
+  #workGuideModal #viewSummary, #workGuideModal .ql-view-content { font-size: 16px; }
+  #workGuideModal .ql-view-content h2 { font-size: 19px; }
+  #workGuideModal .wg-nav-btn { font-size: 15px; padding: 10px 12px; }
+  html[data-guide-mode="page"] #workGuideModal { padding: 72px 16px 40px; }
+  html[data-guide-mode="page"] #workGuideModal .wg-shell { align-items: stretch; }
+  html[data-guide-mode="page"] #workGuideModal #sidebarArea { position: static; max-height: none; }
+  html[data-guide-mode="page"] #workGuideModal .wg-sidebar-heading { padding-inline: 0; }
+  html[data-guide-mode="page"] #workGuideModal .wg-filter-list { padding-inline: 0; }
 }
 
 /* Mobile admin guide must keep the add button inside the viewport.
@@ -124,7 +160,7 @@
     order: 1;
     border-top: 0;
     background: transparent;
-    padding: 0 20px 14px;
+    padding: 0 16px 14px;
   }
   .admin-guide-panel #guideFilters { order: 2; }
   .admin-guide-panel .wg-list-heading { order: 3; }
