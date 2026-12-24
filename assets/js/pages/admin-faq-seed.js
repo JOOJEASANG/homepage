@@ -74,15 +74,15 @@ function addSeedButton() {
   const btn = document.createElement('button');
   btn.id = 'seedDefaultFaqBtn';
   btn.type = 'button';
-  btn.className = 'btn btn-primary';
-  btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> 기본 FAQ 넣기';
+  btn.className = 'set-btn small';
+  btn.textContent = '기본 질문 한꺼번에 넣기';
   resetBtn.insertAdjacentElement('afterend', btn);
   btn.addEventListener('click', seedDefaultFaqs);
 }
 
 async function seedDefaultFaqs() {
   const btn = document.getElementById('seedDefaultFaqBtn');
-  if (!confirm('출력/제본/파일접수/스캔/결제/방문수령 FAQ 기본 데이터 ' + DEFAULT_FAQS.length + '개를 등록할까요? 기존 기본 FAQ는 같은 ID 기준으로 업데이트됩니다.')) return;
+  if (!confirm('출력·제본·파일접수·스캔·결제·방문수령 기본 질문 ' + DEFAULT_FAQS.length + '개를 넣을까요? 예전에 넣은 기본 질문은 처음 내용으로 되돌아갑니다.')) return;
   try {
     if (btn) { btn.disabled = true; btn.textContent = '등록 중...'; }
     for (const item of DEFAULT_FAQS) {
@@ -101,7 +101,7 @@ async function seedDefaultFaqs() {
   } catch (e) {
     alert('기본 FAQ 등록 실패: ' + (e.message || e));
   } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> 기본 FAQ 넣기'; }
+    if (btn) { btn.disabled = false; btn.textContent = '기본 질문 한꺼번에 넣기'; }
   }
 }
 

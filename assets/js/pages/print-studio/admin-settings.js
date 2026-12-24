@@ -84,6 +84,6 @@ window.addEventListener('beforeunload',event=>{if(busy||stagedPaths.length){even
 button.onclick=save;form.onsubmit=e=>{e.preventDefault();void save();};
 onAuthStateChanged(auth,async user=>{const epoch=++authEpoch;adminUid='';button.disabled=true;form.hidden=true;
   try{if(!user||user.isAnonymous)throw Error('관리자 로그인이 필요합니다.');const role=await getDoc(doc(db,'users',user.uid));if(!role.exists()||role.data().role!=='admin')throw Error('관리자 권한이 필요합니다.');
-    const snap=await getDoc(privateRef);if(epoch!==authEpoch)return;fill(snap.exists()?snap.data():{});adminUid=user.uid;form.hidden=false;button.disabled=false;status('관리자 확인 완료');
+    const snap=await getDoc(privateRef);if(epoch!==authEpoch)return;fill(snap.exists()?snap.data():{});adminUid=user.uid;form.hidden=false;button.disabled=false;status('');
   }catch(e){if(epoch===authEpoch)status(e.message);}
 });

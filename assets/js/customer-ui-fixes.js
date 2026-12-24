@@ -235,7 +235,6 @@ if (CURRENT_FILE === 'admin.html' || CURRENT_FILE === 'qna.html') {
 }
 
 if (CURRENT_FILE === 'admin.html') {
-  import('./admin-mobile-header-fix.js').catch(() => null);
   import('./notice-publish-period-admin.js').catch(() => null);
 }
 

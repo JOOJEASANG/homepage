@@ -508,7 +508,6 @@ test('customer-center shortcuts and submission confirmation lead straight to the
 
 test('all former menu dialogs use the workspace and supplier information is last', async ({ page }) => {
   await openAdmin(page);
-  await page.addScriptTag({ type: 'module', url: '/assets/js/customer-center-admin-menu.js' });
   await expect(page.locator('#cc-pay-btn')).toHaveCount(1);
   await page.addScriptTag({ type: 'module', url: '/assets/js/admin-quote-navigation.js' });
   expect(await page.locator('#top-nav-bar button').last().getAttribute('id')).toBe('company-info-btn');
@@ -688,7 +687,6 @@ test('guide retry and editing survive a sorting CDN failure without leaving admi
 
 test('customer center editors stay in the workspace and preserve and save all three forms', async ({ page }) => {
   await openAdmin(page);
-  await page.addScriptTag({ type: 'module', url: '/assets/js/customer-center-admin-menu.js' });
   await expect(page.locator('#cc-pay-btn')).toHaveCount(1);
   await choose(page, 'cc-faq-btn');
   const faq = page.frameLocator('#faq-management-frame');
@@ -1500,8 +1498,8 @@ test('admin memo icon opens a layer, reopens saved text, edits and deletes', asy
   const button=row.locator('.quote-list-memo-btn');
   await expect(button).toBeVisible();
   await expect(button).not.toHaveClass(/has-memo/);
-  await expect(row.locator('td').nth(3)).toHaveClass(/reception-memo-cell/);
-  await expect(row.locator('td').nth(4)).toHaveClass(/reception-customer-cell/);
+  await expect(row.locator('td').nth(2)).toHaveClass(/reception-memo-cell/);
+  await expect(row.locator('td').nth(3)).toHaveClass(/reception-customer-cell/);
   await button.click();
   await expect(page.locator('#list-memo-dialog')).toBeVisible();
   await page.locator('#list-memo-input').fill('표지 코팅 확인');

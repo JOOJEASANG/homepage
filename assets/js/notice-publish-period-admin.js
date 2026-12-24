@@ -69,24 +69,12 @@ function injectPeriodFields() {
   const footer = document.getElementById('notice-form-actions');
   const wrap = document.createElement('div');
   wrap.id = 'notice-publish-period-wrap';
-  wrap.className = 'rounded-xl border border-slate-200 bg-slate-50/70 p-3';
+  wrap.className = 'admin-field';
   wrap.innerHTML = `
-    <div class="flex items-center gap-2 mb-2">
-      <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs"><i class="fas fa-calendar-days"></i></span>
-      <div>
-        <div class="text-xs font-extrabold text-slate-700">게시 기간</div>
-        <div class="text-xs text-slate-400">비워두면 기간 제한 없이 계속 노출됩니다.</div>
-      </div>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      <label class="block">
-        <span class="block text-xs font-bold text-slate-500 mb-1">시작일</span>
-        <input type="date" id="notice-publish-start" class="form-input w-full">
-      </label>
-      <label class="block">
-        <span class="block text-xs font-bold text-slate-500 mb-1">종료일</span>
-        <input type="date" id="notice-publish-end" class="form-input w-full">
-      </label>
+    <span>게시 기간 <small>비워 두면 계속 보입니다</small></span>
+    <div class="admin-field-row">
+      <label><small>시작일</small><input type="date" id="notice-publish-start" class="form-input"></label>
+      <label><small>종료일</small><input type="date" id="notice-publish-end" class="form-input"></label>
     </div>
   `;
 

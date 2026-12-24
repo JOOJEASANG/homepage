@@ -27,7 +27,7 @@ import { hasAutomaticEstimatePrice, convertSavedEstimateToOrder, showEstimateCom
 import { getSaddleSectionMetrics } from "./quote-book/saddle-calculator.js";
 import { getPerfectInnerPricingMultiplier, getPerfectBindingMetrics } from "./quote-book/perfect-calculator.js";
 import { getWireCoverCost, getWireCoverPrintedSides, getWireCoverPrintImpressions, getWireInnerPricingMultiplier, getWireBindingMetrics, isWireBindingAllowed } from "./quote-book/wire-calculator.js?v=20261021-wire-duplex-cover-v2";
-import { findPriceTier, matchBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics } from "./quote-book/calculator-utils.js?v=20261030-a5-impressions";
+import { findPriceTier, findBindingPriceTier, matchBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics } from "./quote-book/calculator-utils.js?v=20261030-a5-impressions";
 import { countStapleSheetsPerCopy, canStapleSheets, normalizeStapleSelection, STAPLE_MAX_SHEETS_PER_COPY, STAPLE_POSITIONS } from "./quote-book/staple-utils.js?v=20261030-staple-limit";
 import { generateBookReceiptNo } from "./quote-book/quote-id.js";
 import { normalizeContactDigits, formatPhoneHyphen, formatContact, pickContactFromUserData, sha256Hex } from "./quote-book/contact-utils.js";
@@ -1143,11 +1143,10 @@ function applyImagePreviewsToUI(root=document) {
                     : largeSizeMultiplier;
 
                 const bindingTiers = priceConfig.binding[bindingType] || [];
-                const bindingTier = matchBindingPriceTier(bindingTiers, quantity, actualTotalPages);
-                bindingUnitPrice = (Number(bindingTier?.price) || 0) * bindingSizeMultiplier;
+                bindingUnitPrice = findBindingPriceTier(bindingTiers, quantity, actualTotalPages) * bindingSizeMultiplier;
                 bindingCost = floorToHundred(bindingUnitPrice * quantity); // 100원 단위 절삭
 
-                if (!bindingTier && totalInnerPagesSpecified > 0) {
+                if (!matchBindingPriceTier(bindingTiers, quantity, actualTotalPages) && totalInnerPagesSpecified > 0) {
                     const bindingLabel = getSpecText('bindingType', bindingType);
                     manualPriceReasons.push(`${bindingLabel} ${actualTotalPages.toLocaleString()}페이지 · ${quantity.toLocaleString()}부`);
                     itemBreakdownHtml += `<li><div class="flex justify-between"><span class="text-slate-700">- 제본 (${bindingLabel})</span><span class="font-bold text-amber-700">별도 문의</span></div></li>`;

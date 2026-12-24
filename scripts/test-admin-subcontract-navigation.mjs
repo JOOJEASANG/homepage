@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nav = fs.readFileSync(path.join(root, 'assets/js/admin-quote-navigation.js'), 'utf8');
+const adminPage = fs.readFileSync(path.join(root, 'admin.html'), 'utf8');
 const calc = fs.readFileSync(path.join(root, 'assets/js/book-admin-subcontract-calculator.js'), 'utf8');
 const session = fs.readFileSync(path.join(root, 'assets/js/session.js'), 'utf8');
 
@@ -25,10 +26,10 @@ assert.match(nav, /quote-print\.html/);
 assert.match(nav, /adminPricing/);
 assert.match(nav, /관리자 계산 모드/);
 assert.match(nav, /book-admin-subcontract-calculator\.js/);
-assert.match(nav, /admin-book-quote-shortcut/);
-assert.match(nav, /admin-print-quote-shortcut/);
-assert.match(nav, /admin-mobile-quote-shortcuts/);
-assert.match(nav, /책자\/제본/);
+assert.match(adminPage, /id="admin-book-quote-shortcut"[^>]*href="quote-book\.html\?adminEdit=1&amp;adminPricing=1"/);
+assert.match(adminPage, /id="admin-print-quote-shortcut"[^>]*href="quote-print\.html\?adminEdit=1&amp;adminPricing=1"/);
+assert.match(adminPage, /id="admin-mobile-quote-shortcuts"/);
+assert.match(adminPage, /책자\/제본 견적/);
 assert.match(nav, /디지털출력/);
 assert.match(nav, /normalizeDigitalOutputLabels/);
 assert.match(nav, /디지털인쇄/);

@@ -102,98 +102,63 @@ function deepMerge(base, patch){
     return use.map(th => ({ threshold: th, price: map.get(th) ?? 0 }));
   }
 
-  function row(label, input){
-    const wrap = document.createElement('div');
-    wrap.className = 'grid grid-cols-3 gap-2 items-center';
-    const l = document.createElement('div');
-    l.className = 'text-sm font-bold text-slate-600';
-    l.textContent = label;
-    const r = document.createElement('div');
-    r.className = 'col-span-2';
-    r.appendChild(input);
-    wrap.appendChild(l); wrap.appendChild(r);
-    return wrap;
+  function numberInput(value, step, label){
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = step;
+    input.min = '0';
+    input.className = 'set-input set-num';
+    input.value = value;
+    input.setAttribute('aria-label', label);
+    return input;
   }
 
   function createSnowTierRow(tier, idx, onPatch, onDelete){
     const line = document.createElement('div');
-    line.className = 'grid grid-cols-12 gap-2 items-center';
+    line.className = 'tier-row';
 
-    const drag = document.createElement('div');
-    drag.className = 'col-span-1 drag-handle cursor-move text-slate-400 flex items-center justify-center';
-    drag.title = '드래그로 순서 변경';
-    drag.innerHTML = '<i class="fa-solid fa-bars"></i>';
+    const drag = document.createElement('span');
+    drag.className = 'drag-handle';
+    drag.title = '끌어서 순서 바꾸기';
+    drag.innerHTML = '<i class="fas fa-grip-vertical"></i>';
 
-    const thInp = document.createElement('input');
-    thInp.type = 'number';
-    thInp.step = '1';
+    const thInp = numberInput(tier.threshold, '1', '매수');
     thInp.min = '1';
-    thInp.className = 'col-span-3 px-3 py-2 border border-slate-200 rounded-lg font-extrabold text-slate-700';
-    thInp.value = tier.threshold;
-
-    const thLabel = document.createElement('div');
-    thLabel.className = 'col-span-1 text-xs text-slate-400 font-bold';
-    thLabel.textContent = '매';
-
-    const priceInp = document.createElement('input');
-    priceInp.type = 'number';
-    priceInp.step = '1';
-    priceInp.className = 'col-span-6 px-3 py-2 border border-slate-200 rounded-lg';
-    priceInp.value = tier.snow ?? 0;
+    const priceInp = numberInput(tier.snow ?? 0, '1', '스노우지 단가(원)');
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
-    delBtn.className = 'col-span-1 px-2 py-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50';
-    delBtn.innerHTML = '<i class="fa-solid fa-trash"></i>';
+    delBtn.className = 'tier-remove';
+    delBtn.setAttribute('aria-label', '이 구간 삭제');
+    delBtn.innerHTML = '<i class="fas fa-times"></i>';
 
     thInp.addEventListener('input', ()=> onPatch(idx, { threshold: Number(thInp.value||0) }));
     priceInp.addEventListener('input', ()=> onPatch(idx, { snow: Number(priceInp.value||0) }));
     delBtn.addEventListener('click', ()=> onDelete(idx));
 
-    line.appendChild(drag);
-
-
-    line.appendChild(thInp);
-    line.appendChild(thLabel);
-    line.appendChild(priceInp);
-    line.appendChild(delBtn);
+    line.append(drag, thInp, priceInp, delBtn);
     return line;
   }
 
   function createArteTierRow(tier, idx, onPatch){
     const line = document.createElement('div');
-    line.className = 'grid grid-cols-12 gap-2 items-center';
-
-    const th = document.createElement('div');
-    th.className = 'col-span-5 text-sm font-extrabold text-slate-700';
+    line.className = 'tier-row tier-row-2';
+    const th = document.createElement('span');
     th.textContent = `${Number(tier.threshold||0).toLocaleString()}매`;
-
-    const inp = document.createElement('input');
-    inp.type = 'number';
-    inp.step = '1';
-    inp.className = 'col-span-7 px-3 py-2 border border-slate-200 rounded-lg';
-    inp.value = tier.arte ?? 0;
+    const inp = numberInput(tier.arte ?? 0, '1', `아르떼 ${tier.threshold}매 단가(원)`);
     inp.addEventListener('input', ()=> onPatch(idx, { arte: Number(inp.value||0) }));
-
-    line.appendChild(th);
-    line.appendChild(inp);
+    line.append(th, inp);
     return line;
   }
 
   function createFactorEditor(paperType, weight, value, onChange){
-    const line = document.createElement('div');
-    line.className = 'grid grid-cols-3 gap-2 items-center';
-    const th = document.createElement('div');
-    th.className = 'text-sm font-extrabold text-slate-700';
+    const line = document.createElement('label');
+    line.className = 'set-pair';
+    const th = document.createElement('span');
     th.textContent = `${weight}g`;
-    const inp = document.createElement('input');
-    inp.type = 'number';
-    inp.step = '0.01';
-    inp.className = 'col-span-2 px-3 py-2 border border-slate-200 rounded-lg';
-    inp.value = value ?? 1;
+    const inp = numberInput(value ?? 1, '0.01', `${paperType === 'snow' ? '스노우지' : '아르떼'} ${weight}g 배율`);
     inp.addEventListener('input', ()=> onChange(`${paperType}_${weight}`, Number(inp.value||1)));
-    line.appendChild(th);
-    line.appendChild(inp);
+    line.append(th, inp);
     return line;
   }
 
@@ -202,6 +167,8 @@ function deepMerge(base, patch){
   let priceUnlocked = false;
   let priceSaving = false;
   let priceReady = false;
+  let priceLoadFailed = false;
+  let priceNotice = '';
   function syncPriceLock(){
     const locked = !priceUnlocked || priceSaving || !priceReady || !isAdminEditMode();
     document.querySelectorAll('#snowBaseWrap input, #snowBaseWrap button, #arteBaseWrap input, #arteBaseWrap button, #snowFactorWrap input, #arteFactorWrap input, #mulA3, #mulA4, #mulA5, #mulB5, #minMul, #oshiOne, #oshiTwo, #oshiThree').forEach(node => { node.disabled = locked; });
@@ -211,8 +178,18 @@ function deepMerge(base, patch){
     snowSortable?.option('disabled', locked);
     const toggle = document.getElementById('priceLockBtn');
     toggle.disabled = !priceReady || priceSaving || !isAdminEditMode();
-    toggle.textContent = priceUnlocked ? '수정 취소 및 잠금' : '🔒 잠금 해제 (단가 수정)';
-    document.getElementById('priceLockStatus').textContent = priceUnlocked ? '수정 모드 · 저장하면 자동 잠금' : '잠금 상태 · 단가 변경 불가';
+    toggle.textContent = priceUnlocked ? '수정 취소' : '단가 수정';
+    toggle.classList.toggle('primary', !priceUnlocked);
+    toggle.classList.toggle('hidden', priceLoadFailed);
+    el.saveBtn.classList.toggle('hidden', !priceUnlocked);
+    el.saveBtn.textContent = priceSaving ? '저장 중…' : '저장';
+    el.reloadBtn.classList.toggle('hidden', !priceLoadFailed);
+    document.body.classList.toggle('price-locked', !priceUnlocked);
+    const status = document.getElementById('priceLockStatus');
+    status.dataset.tone = priceLoadFailed ? 'error' : priceNotice ? 'success' : 'info';
+    status.textContent = priceLoadFailed ? '단가를 불러오지 못해 수정할 수 없습니다.'
+      : !priceReady ? '단가를 불러오는 중입니다.'
+      : priceNotice || (priceUnlocked ? '수정한 뒤 저장을 눌러야 견적에 반영됩니다.' : '실수로 바뀌지 않도록 잠겨 있습니다.');
   }
 
   function render(config){
@@ -403,7 +380,7 @@ function deepMerge(base, patch){
       localStorage.removeItem(GUIDE_DRAFT_AT_KEY);
     }catch(e){}
     await loadGuide();
-    alert("안내문 저장 완료!");
+    alert('안내문을 저장했습니다.');
   }
 
   function tempSaveGuide(){
@@ -415,7 +392,7 @@ function deepMerge(base, patch){
     try{
       localStorage.setItem(GUIDE_DRAFT_KEY, html);
       localStorage.setItem(GUIDE_DRAFT_AT_KEY, String(Date.now()));
-      alert('임시저장 완료! (이 브라우저에 저장됩니다)');
+      alert('임시저장했습니다. 이 컴퓨터에서만 다시 불러올 수 있습니다.');
     }catch(e){
       alert('임시저장에 실패했습니다. (브라우저 저장공간/정책 확인)');
     }
@@ -443,7 +420,7 @@ function deepMerge(base, patch){
 
   function rewriteGuide(){
     if (!el.guideEditor) return;
-    const ok = confirm('새로 작성할까요? (현재 편집 중인 내용은 사라집니다)');
+    const ok = confirm('적은 내용을 모두 지울까요? 저장하기 전에는 고객 화면이 바뀌지 않습니다.');
     if (!ok) return;
     el.guideEditor.innerHTML = '';
     el.guideEditor.focus();
@@ -487,9 +464,9 @@ function deepMerge(base, patch){
         if (fsBtn){
           fsBtn.dataset.on = on ? '1' : '0';
           fsBtn.innerHTML = on
-            ? '<i class="fas fa-down-left-and-up-right-to-center mr-1"></i>닫기'
-            : '<i class="fas fa-up-right-and-down-left-from-center mr-1"></i>전체화면';
-          fsBtn.title = on ? '전체화면 종료 (Esc)' : '전체화면 편집';
+            ? '<i class="fas fa-down-left-and-up-right-to-center"></i> 원래 크기'
+            : '<i class="fas fa-up-right-and-down-left-from-center"></i> 크게 보기';
+          fsBtn.title = on ? '원래 크기 (Esc)' : '크게 보기';
         }
       }catch(e){}
     }
@@ -755,10 +732,22 @@ try{
       // 같은 문서에 있는 책자 단가는 이 화면을 연 시점의 값이므로 함께 저장하지 않습니다.
       await setDoc(doc(db, 'settings', 'unitPriceConfig'), { digital_print: payload.digital_print }, { merge: true });
       priceUnlocked = false;
+      priceNotice = '저장했습니다. 새 견적부터 적용됩니다.';
       render(payload);
-      alert('저장 완료!');
     } catch (error) { console.error(error); alert('저장 실패. 다시 시도해 주세요.'); }
     finally { priceSaving = false; syncPriceLock(); }
+  }
+
+  function setupTabs(){
+    const tabs = [...document.querySelectorAll('[data-price-tab]')];
+    tabs.forEach(tab => tab.addEventListener('click', ()=>{
+      tabs.forEach(item => {
+        const active = item === tab;
+        item.classList.toggle('active', active);
+        document.getElementById(`print-panel-${item.dataset.priceTab}`).classList.toggle('hidden', !active);
+      });
+      document.getElementById('print-price-savebar').classList.toggle('hidden', tab.dataset.priceTab === 'guide');
+    }));
   }
 
   async function boot(){
@@ -768,24 +757,33 @@ try{
       el.adminWarn.classList.toggle('hidden', !!user);
     });
 
-    const cfg = await loadConfig();
-    priceReady = true;
-    render(cfg);
+    // 실패해도 '다시 불러오기'가 동작하도록 버튼을 먼저 연결하고, 기본값(0원)은 보여 주지 않는다
+    async function reloadLocked(){
+      priceUnlocked = false;
+      priceReady = false;
+      priceLoadFailed = false;
+      priceNotice = '';
+      syncPriceLock();
+      try { const cfg = await loadConfig(); priceReady = true; render(cfg); }
+      catch(error) { console.error(error); priceReady = false; priceLoadFailed = true; }
+      finally { syncPriceLock(); }
+    }
+    document.getElementById('priceLockBtn').addEventListener('click', async ()=>{
+      if (!priceReady || priceSaving || !isAdminEditMode()) return;
+      if (priceUnlocked) { if (confirm('저장하지 않은 변경사항을 취소하고 잠글까요?')) await reloadLocked(); }
+      else { priceUnlocked = true; priceNotice = ''; syncPriceLock(); }
+    });
+    el.reloadBtn.addEventListener('click', reloadLocked);
+    el.saveBtn.addEventListener('click', save);
+    setupTabs();
+    await reloadLocked();
 
     const adminEdit = isAdminEditMode();
     // 단가/안내문 편집은 adminEdit=1 일 때만 활성화
     if (!adminEdit){
-      try{
-        el.saveBtn.disabled = true;
-        el.saveBtn.classList.add('opacity-50','cursor-not-allowed');
-      }catch(e){}
       el.guideEditorWrap?.classList.add('hidden');
       el.guideEditHint?.classList.remove('hidden');
     }else{
-      try{
-        el.saveBtn.disabled = true;
-        el.saveBtn.classList.remove('opacity-50','cursor-not-allowed');
-      }catch(e){}
       el.guideEditorWrap?.classList.remove('hidden');
       el.guideEditHint?.classList.add('hidden');
       setupGuideEditor();
@@ -796,24 +794,6 @@ try{
     }
 
     await loadGuide();
-
-
-    syncPriceLock();
-    async function reloadLocked(){
-      priceUnlocked = false;
-      priceReady = false;
-      syncPriceLock();
-      try { render(await loadConfig()); priceReady = true; }
-      catch(error) { console.error(error); alert('단가 불러오기 실패'); }
-      finally { syncPriceLock(); }
-    }
-    document.getElementById('priceLockBtn').addEventListener('click', async ()=>{
-      if (!priceReady || priceSaving || !isAdminEditMode()) return;
-      if (priceUnlocked) { if (confirm('저장하지 않은 변경사항을 취소하고 잠글까요?')) await reloadLocked(); }
-      else { priceUnlocked = true; syncPriceLock(); }
-    });
-    el.reloadBtn.addEventListener('click', async ()=> { if (!priceUnlocked || confirm('저장하지 않은 변경사항을 취소할까요?')) await reloadLocked(); });
-    el.saveBtn.addEventListener('click', save);
   }
 
   boot();

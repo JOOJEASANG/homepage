@@ -4,115 +4,100 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI 상담 설정 | 그린오피스</title>
-  <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal">
+  <link rel="icon" href="favicon.ico" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
-    <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
-    <script>
-      if (window.parent !== window && new URLSearchParams(location.search).get('embed') === 'admin') {
-        document.documentElement.dataset.adminEmbedded = '1';
-      }
-    </script>
-    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261224-renewal">
+  <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal" />
+  <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal" />
+  <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
+  <script>
+    if (window.parent !== window && new URLSearchParams(location.search).get('embed') === 'admin') {
+      document.documentElement.dataset.adminEmbedded = '1';
+    }
+  </script>
+  <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261224-renewal" />
 </head>
-<body data-page="admin-ai-chat" class="bg-slate-100 text-slate-800 min-h-screen">
-  <header class="bg-slate-900 text-white border-b border-slate-800">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
-      <div>
-        <h1 class="text-lg font-black tracking-tight"><i class="fas fa-robot mr-2 text-emerald-400"></i>AI 상담 설정</h1>
-        <p class="text-xs text-slate-400 mt-1">AI 상담 노출, 사용량, 답변 기준을 관리합니다.</p>
-      </div>
-      <div class="flex gap-2">
-        <a href="admin.html" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-sm font-bold">관리자</a>
-        <a href="index.html" target="_blank" rel="noopener" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-sm font-bold">홈으로</a>
-      </div>
-    </div>
+<body data-page="admin-ai-chat" class="set-page">
+  <header class="set-head">
+    <div><h1>AI 상담</h1><p>고객 화면의 AI 상담 문구와 답변 기준을 정합니다.</p></div>
+    <div class="set-links"><a href="admin.html" class="set-btn">관리자 화면으로</a><a href="index.html" target="_blank" rel="noopener" class="set-btn">고객 화면 보기</a></div>
   </header>
-
-  <main class="max-w-6xl mx-auto px-4 py-6">
-    <div id="status" class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">관리자 권한 확인 중...</div>
-
-    <form id="aiForm" class="hidden space-y-5">
-      <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <h2 class="font-black text-slate-800">AI 상담 사용유무</h2>
-            <p class="text-xs text-slate-500 mt-1">OFF로 저장하면 고객 페이지에서 AI 상담 버튼과 창이 보이지 않습니다.</p>
-          </div>
-          <button id="enabledToggle" type="button" class="relative inline-flex h-9 w-20 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 bg-emerald-500" role="switch" aria-checked="true">
-            <span id="toggleKnob" class="pointer-events-none inline-block h-8 w-8 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-11"></span>
-            <span id="toggleText" class="absolute inset-0 flex items-center justify-start pl-3 text-xs font-black text-white">ON</span>
-          </button>
+  <main class="set-main">
+    <div id="status" class="set-status" role="status">관리자 권한 확인 중…</div>
+    <form id="aiForm" class="hidden">
+      <section class="set-card">
+        <div class="set-card-head">
+          <div><h2>AI 상담 켜기</h2><p id="disabledPreview" class="set-desc hidden">끄고 저장하면 고객 화면에서 AI 상담 버튼이 사라집니다.</p></div>
+          <button id="enabledToggle" type="button" class="set-switch" role="switch" aria-checked="true" aria-label="AI 상담 사용"><i></i><span id="toggleText">켜짐</span></button>
           <input id="enabled" type="hidden" value="true" />
         </div>
-        <div class="p-5 grid md:grid-cols-4 gap-4">
-          <label class="block"><span class="text-xs font-bold text-slate-500">기본 모델</span><select id="defaultMode" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"><option value="lite">2.0 호환 / 무료우선</option><option value="flash">2.5 Flash / 품질우선</option></select></label>
-          <label class="block"><span class="text-xs font-bold text-slate-500">전체 하루 제한</span><input id="dailyGlobalLimit" type="number" min="1" max="5000" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></label>
-          <label class="block"><span class="text-xs font-bold text-slate-500">방문자별 하루 제한</span><input id="dailyClientLimit" type="number" min="1" max="100" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></label>
-          <label class="flex items-center gap-2 mt-5 text-sm font-bold text-slate-600"><input id="showModeSelector" type="checkbox" class="w-4 h-4 accent-emerald-600" /> 고객에게 모델 선택 표시</label>
+        <div class="set-card-body set-grid set-grid-3">
+          <label class="set-field"><span>기본 답변 방식</span><select id="defaultMode" class="set-input"><option value="lite">무료 우선 (2.0 호환)</option><option value="flash">품질 우선 (2.5 Flash)</option></select></label>
+          <label class="set-field"><span>하루 전체 횟수</span><input id="dailyGlobalLimit" type="number" min="1" max="5000" class="set-input" /></label>
+          <label class="set-field"><span>한 사람당 하루 횟수</span><input id="dailyClientLimit" type="number" min="1" max="100" class="set-input" /></label>
+          <label class="set-check"><input id="showModeSelector" type="checkbox" /> 고객이 답변 방식을 고를 수 있게 하기</label>
         </div>
       </section>
 
-      <section class="grid md:grid-cols-3 gap-4">
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><p class="text-xs font-bold text-slate-500">오늘 전체 사용량</p><p id="usageToday" class="mt-2 text-3xl font-black text-slate-900">-</p><p id="usageLimitText" class="mt-1 text-xs text-slate-400">-</p></div>
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><p class="text-xs font-bold text-slate-500">방문자별 제한</p><p id="usageClientLimit" class="mt-2 text-3xl font-black text-emerald-600">-</p><p class="mt-1 text-xs text-slate-400">한 방문자 기준 하루 사용 가능 횟수</p></div>
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm"><p class="text-xs font-bold text-slate-500">최근 사용자별 사용</p><div id="usageClients" class="mt-3 text-xs text-slate-600 space-y-1 max-h-24 overflow-auto">불러오는 중...</div></div>
+      <section class="set-card">
+        <div class="set-card-head"><h2>오늘 사용량</h2></div>
+        <div class="set-card-body set-grid set-grid-3">
+          <div><p class="set-label">전체</p><p class="set-figure"><b id="usageToday">-</b> <span id="usageLimitText">-</span></p></div>
+          <div><p class="set-label">한 사람당 제한</p><p class="set-figure"><b id="usageClientLimit">-</b> <span>회</span></p></div>
+          <div><p class="set-label">최근 사용자</p><div id="usageClients" class="set-usage">불러오는 중…</div></div>
+        </div>
       </section>
 
-      <section class="grid lg:grid-cols-2 gap-5">
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-100 bg-slate-50"><h2 class="font-black text-slate-800">고객 화면 문구</h2></div>
-          <div class="p-5 space-y-4">
-            <input id="buttonLabel" class="w-full rounded-xl border px-3 py-2 text-sm" placeholder="버튼명" />
-            <input id="widgetTitle" class="w-full rounded-xl border px-3 py-2 text-sm" placeholder="상담창 제목" />
-            <input id="widgetSubtitle" class="w-full rounded-xl border px-3 py-2 text-sm" placeholder="상담창 부제목" />
-            <textarea id="welcomeMessage" rows="3" class="w-full rounded-xl border px-3 py-3 text-sm" placeholder="첫 인사말"></textarea>
-            <textarea id="usageNote" rows="3" class="w-full rounded-xl border px-3 py-3 text-sm" placeholder="주의 안내 문구"></textarea>
-            <input id="inputPlaceholder" class="w-full rounded-xl border px-3 py-2 text-sm" placeholder="입력창 예시 문구" />
-            <textarea id="quickPrompts" rows="5" class="w-full rounded-xl border px-3 py-3 text-sm" placeholder="빠른 질문 버튼: 한 줄에 하나씩"></textarea>
+      <div class="set-grid set-grid-2">
+        <section class="set-card">
+          <div class="set-card-head"><h2>고객 화면 문구</h2></div>
+          <div class="set-card-body set-grid">
+<label class="set-field"><span>버튼 이름</span><input id="buttonLabel" class="set-input" placeholder="" /></label>
+<label class="set-field"><span>상담창 제목</span><input id="widgetTitle" class="set-input" placeholder="" /></label>
+<label class="set-field"><span>상담창 부제목</span><input id="widgetSubtitle" class="set-input" placeholder="" /></label>
+<label class="set-field"><span>첫 인사말</span><textarea id="welcomeMessage" rows="3" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>주의 안내</span><textarea id="usageNote" rows="3" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>입력창 예시</span><input id="inputPlaceholder" class="set-input" placeholder="" /></label>
+<label class="set-field"><span>빠른 질문 (한 줄에 하나, 최대 6개)</span><textarea id="quickPrompts" rows="4" class="set-input" placeholder=""></textarea></label>
           </div>
-        </div>
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-100 bg-slate-50"><h2 class="font-black text-slate-800">상담 미리보기</h2></div>
-          <div class="p-5">
-            <div class="rounded-2xl border overflow-hidden bg-white shadow-sm">
-              <div class="bg-slate-900 text-white px-4 py-4"><b id="previewTitle" class="text-sm"></b><span id="previewSubtitle" class="block text-xs text-emerald-200 mt-1"></span></div>
-              <div class="bg-slate-50 p-4 space-y-3"><div id="previewNote" class="text-xs text-slate-500 bg-white border border-dashed rounded-xl p-3"></div><div id="previewWelcome" class="inline-block text-sm bg-white border rounded-xl px-3 py-2"></div><div id="previewQuick" class="flex gap-2 overflow-x-auto pt-1"></div></div>
-              <div id="previewPlaceholder" class="p-3 border-t text-xs text-slate-400"></div>
+        </section>
+        <section class="set-card">
+          <div class="set-card-head"><h2>미리보기</h2></div>
+          <div class="set-card-body">
+            <div class="set-chat">
+              <div class="set-chat-head"><b id="previewTitle"></b><span id="previewSubtitle"></span></div>
+              <div class="set-chat-body"><p id="previewNote" class="set-chat-note"></p><p id="previewWelcome" class="set-chat-msg"></p><div id="previewQuick" class="set-chat-quick"></div></div>
+              <div id="previewPlaceholder" class="set-chat-input"></div>
             </div>
-            <div id="disabledPreview" class="hidden mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 font-bold">OFF 저장 시 모든 고객 페이지에서 AI 상담이 숨김 처리됩니다.</div>
           </div>
-        </div>
-      </section>
-
-      <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b bg-slate-50"><h2 class="font-black">AI 상담 지식 / 답변 기준</h2><p class="text-xs text-slate-500 mt-1">내용이 자세할수록 AI가 더 실무적으로 답합니다.</p></div>
-        <div class="p-5 grid lg:grid-cols-2 gap-4">
-          <textarea id="systemPrompt" rows="6" class="rounded-xl border px-3 py-3 text-sm" placeholder="AI 역할 지침"></textarea>
-          <textarea id="answerRules" rows="6" class="rounded-xl border px-3 py-3 text-sm" placeholder="상담 기준 / 확정 금지"></textarea>
-          <textarea id="businessInfo" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="업체 기본 정보"></textarea>
-          <textarea id="serviceGuide" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="서비스 범위"></textarea>
-          <textarea id="productionGuide" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="파일 / 인쇄 데이터 기준"></textarea>
-          <textarea id="pricingGuide" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="가격 / 견적 안내 기준"></textarea>
-          <textarea id="deliveryGuide" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="납기 / 마감 안내 기준"></textarea>
-          <textarea id="handoffGuide" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="관리자 연결 기준"></textarea>
-          <textarea id="forbiddenGuide" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="금지 / 주의 답변"></textarea>
-          <textarea id="shopGuide" rows="7" class="rounded-xl border px-3 py-3 text-sm" placeholder="기타 통합 안내"></textarea>
-        </div>
-      </section>
-
-      <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div><h2 class="font-black">예상질문 / 답변 프롬프트</h2><p class="text-xs text-slate-500 mt-1">고객이 자주 묻는 질문과 답변 방향을 추가하면 AI가 비슷한 상담에 우선 반영합니다.</p></div>
-          <button id="addFaqBtn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-black"><i class="fas fa-plus mr-1"></i>예상질문 추가</button>
-        </div>
-        <div id="faqExamples" class="p-5 space-y-4"></div>
-      </section>
-
-      <div class="sticky bottom-0 bg-slate-100/95 backdrop-blur border-t border-slate-200 py-4 flex gap-3 justify-end">
-        <button id="resetBtn" type="button" class="px-5 py-3 rounded-xl border bg-white font-black">기본 예시 입력</button>
-        <button id="saveBtn" type="submit" class="px-6 py-3 rounded-xl bg-emerald-600 text-white font-black"><i class="fas fa-save mr-2"></i>저장</button>
+        </section>
       </div>
+
+      <section class="set-card">
+        <div class="set-card-head"><div><h2>답변 기준</h2><p class="set-desc">자세히 적을수록 실제 업무에 맞게 답합니다.</p></div></div>
+        <div class="set-card-body set-grid set-grid-2">
+<label class="set-field"><span>AI 역할</span><textarea id="systemPrompt" rows="6" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>답변 원칙</span><textarea id="answerRules" rows="6" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>업체 정보</span><textarea id="businessInfo" rows="5" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>취급 작업</span><textarea id="serviceGuide" rows="5" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>파일·인쇄 기준</span><textarea id="productionGuide" rows="5" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>가격 안내</span><textarea id="pricingGuide" rows="5" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>납기 안내</span><textarea id="deliveryGuide" rows="5" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>관리자에게 넘길 때</span><textarea id="handoffGuide" rows="5" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>하면 안 되는 답변</span><textarea id="forbiddenGuide" rows="5" class="set-input" placeholder=""></textarea></label>
+<label class="set-field"><span>그 밖의 안내</span><textarea id="shopGuide" rows="5" class="set-input" placeholder=""></textarea></label>
+        </div>
+      </section>
+
+      <section class="set-card">
+        <div class="set-card-head">
+          <div><h2>예상 질문과 답변</h2><p class="set-desc">비슷한 질문이 오면 여기 적은 방향으로 먼저 답합니다.</p></div>
+          <button id="addFaqBtn" type="button" class="set-btn small"><i class="fas fa-plus"></i>질문 추가</button>
+        </div>
+        <div id="faqExamples" class="set-card-body set-grid"></div>
+      </section>
+
+      <div class="set-savebar"><button id="resetBtn" type="button" class="set-btn">기본 예시 넣기</button><button id="saveBtn" type="submit" class="set-btn primary">저장</button></div>
     </form>
   </main>
 
@@ -145,20 +130,23 @@
     const qText = v => Array.isArray(v) ? v.join('\n') : String(v || '');
     const qList = v => String(v || '').split(/\n+/).map(s=>s.trim()).filter(Boolean).slice(0,6);
     function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
-    function setToggle(on){ $('enabled').value = on ? 'true':'false'; $('enabledToggle').setAttribute('aria-checked', on?'true':'false'); $('enabledToggle').className = `relative inline-flex h-9 w-20 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${on?'bg-emerald-500':'bg-slate-400'}`; $('toggleKnob').className = `pointer-events-none inline-block h-8 w-8 transform rounded-full bg-white shadow transition duration-200 ${on?'translate-x-11':'translate-x-0'}`; $('toggleText').textContent = on ? 'ON':'OFF'; $('toggleText').className = `absolute inset-0 flex items-center ${on?'justify-start pl-3':'justify-end pr-3'} text-xs font-black text-white`; renderPreview(); }
+    function setToggle(on){ $('enabled').value = on ? 'true':'false'; $('enabledToggle').setAttribute('aria-checked', on?'true':'false'); $('toggleText').textContent = on ? '켜짐':'꺼짐'; renderPreview(); }
+    function setStatus(msg,tone='info'){status.dataset.tone=tone;status.textContent=msg;}
+    // 저장 결과는 저장 버튼 옆에, 권한 안내는 화면 위에 표시
+    function placeStatus(open){if(open)document.querySelector('.set-savebar').prepend(status);else document.querySelector('.set-main').prepend(status);}
     function normalizeFaqExamples(v){return (Array.isArray(v)?v:[]).map(x=>({enabled:x?.enabled!==false,question:String(x?.question||'').trim(),answerPrompt:String(x?.answerPrompt||x?.answer||x?.prompt||'').trim(),tags:String(Array.isArray(x?.tags)?x.tags.join(', '):(x?.tags||'')).trim()})).filter(x=>x.question||x.answerPrompt||x.tags).slice(0,30);}
-    function renderFaqExamples(items){const box=$('faqExamples'); const list=normalizeFaqExamples(items); box.innerHTML=''; if(!list.length){box.innerHTML='<div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-500">등록된 예상질문이 없습니다. “예상질문 추가”를 눌러 자주 묻는 질문과 답변 방향을 입력하세요.</div>'; return;} list.forEach((item,idx)=>{const div=document.createElement('div'); div.className='faq-item rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3'; div.innerHTML=`<div class="flex items-center justify-between gap-2"><label class="flex items-center gap-2 text-sm font-black text-slate-700"><input data-faq-enabled type="checkbox" class="w-4 h-4 accent-emerald-600" ${item.enabled?'checked':''}> 사용</label><button type="button" data-faq-remove class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-black border border-red-100">삭제</button></div><input data-faq-question class="w-full rounded-xl border px-3 py-2 text-sm bg-white" placeholder="예상질문 예: A4 40페이지 30부 무선제본 얼마인가요?" value="${esc(item.question)}"><textarea data-faq-answer rows="4" class="w-full rounded-xl border px-3 py-3 text-sm bg-white" placeholder="답변 프롬프트: AI가 이 질문에 어떤 기준으로 답해야 하는지 입력">${esc(item.answerPrompt)}</textarea><input data-faq-tags class="w-full rounded-xl border px-3 py-2 text-sm bg-white" placeholder="키워드/분류 예: 무선제본,책자,견적" value="${esc(item.tags)}">`; div.querySelector('[data-faq-remove]').onclick=()=>{div.remove();}; box.appendChild(div);});}
+    function renderFaqExamples(items){const box=$('faqExamples'); const list=normalizeFaqExamples(items); box.innerHTML=''; if(!list.length){box.innerHTML='<p class="set-desc">등록된 예상 질문이 없습니다. ‘질문 추가’를 눌러 적어 주세요.</p>'; return;} list.forEach((item,idx)=>{const div=document.createElement('div'); div.className='faq-item set-item'; div.innerHTML=`<div class="set-item-head"><label class="set-check"><input data-faq-enabled type="checkbox" ${item.enabled?'checked':''}> 사용</label><button type="button" data-faq-remove class="set-btn small danger">삭제</button></div><label class="set-field"><span>질문</span><input data-faq-question class="set-input" placeholder="예: A4 40페이지 30부 무선제본 얼마인가요?" value="${esc(item.question)}"></label><label class="set-field"><span>답변 방향</span><textarea data-faq-answer rows="3" class="set-input" placeholder="어떤 기준으로 답해야 하는지 적어 주세요.">${esc(item.answerPrompt)}</textarea></label><label class="set-field"><span>검색어</span><input data-faq-tags class="set-input" placeholder="예: 무선제본, 책자, 견적" value="${esc(item.tags)}"></label>`; div.querySelector('[data-faq-remove]').onclick=()=>{div.remove();}; box.appendChild(div);});}
     function collectFaqExamples(){return Array.from(document.querySelectorAll('.faq-item')).map(el=>({enabled:el.querySelector('[data-faq-enabled]')?.checked!==false,question:el.querySelector('[data-faq-question]')?.value.trim()||'',answerPrompt:el.querySelector('[data-faq-answer]')?.value.trim()||'',tags:el.querySelector('[data-faq-tags]')?.value.trim()||''})).filter(x=>x.question||x.answerPrompt||x.tags).slice(0,30);}
     function addFaqExample(item={enabled:true,question:'',answerPrompt:'',tags:''}){const current=collectFaqExamples(); current.push(item); renderFaqExamples(current);}
     function fill(data){ const d={...defaults,...(data||{})}; setToggle(d.enabled!==false); $('defaultMode').value=d.defaultMode||'lite'; $('showModeSelector').checked=d.showModeSelector!==false; $('dailyGlobalLimit').value=d.dailyGlobalLimit||50; $('dailyClientLimit').value=d.dailyClientLimit||5; ids.forEach(id=>{$(id).value=d[id]||''}); $('quickPrompts').value=qText(d.quickPrompts); renderFaqExamples(d.faqExamples||[]); renderPreview(); loadUsage(); }
     function collect(){ const enabled=$('enabled').value==='true'; const quickPrompts=qList($('quickPrompts').value); const faqExamples=collectFaqExamples(); const base={enabled,defaultMode:$('defaultMode').value,showModeSelector:$('showModeSelector').checked,dailyGlobalLimit:Number($('dailyGlobalLimit').value||50),dailyClientLimit:Number($('dailyClientLimit').value||5),quickPrompts,faqExamples}; ids.forEach(id=>base[id]=($(id).value||'').trim()); const publicConfig={enabled,defaultMode:base.defaultMode,showModeSelector:base.showModeSelector,dailyClientLimit:base.dailyClientLimit,buttonLabel:base.buttonLabel,widgetTitle:base.widgetTitle,widgetSubtitle:base.widgetSubtitle,welcomeMessage:base.welcomeMessage,usageNote:base.usageNote,inputPlaceholder:base.inputPlaceholder,quickPrompts,updatedAt:serverTimestamp()}; return {privateConfig:{...base,updatedAt:serverTimestamp()},publicConfig}; }
-    function renderPreview(){ const quick=qList($('quickPrompts').value); $('previewTitle').textContent=$('widgetTitle').value||defaults.widgetTitle; $('previewSubtitle').textContent=$('widgetSubtitle').value||defaults.widgetSubtitle; $('previewNote').textContent=`${$('usageNote').value||defaults.usageNote} 하루 ${$('dailyClientLimit').value||5}회까지 사용할 수 있습니다.`; $('previewWelcome').textContent=$('welcomeMessage').value||defaults.welcomeMessage; $('previewPlaceholder').textContent=$('inputPlaceholder').value||defaults.inputPlaceholder; $('previewQuick').innerHTML=''; quick.forEach(p=>{const b=document.createElement('span'); b.className='whitespace-nowrap rounded-full border bg-white px-2.5 py-1.5 text-xs font-bold text-slate-600'; b.textContent=p; $('previewQuick').appendChild(b);}); $('disabledPreview').classList.toggle('hidden',$('enabled').value==='true'); }
+    function renderPreview(){ const quick=qList($('quickPrompts').value); $('previewTitle').textContent=$('widgetTitle').value||defaults.widgetTitle; $('previewSubtitle').textContent=$('widgetSubtitle').value||defaults.widgetSubtitle; $('previewNote').textContent=`${$('usageNote').value||defaults.usageNote} 하루 ${$('dailyClientLimit').value||5}회까지 사용할 수 있습니다.`; $('previewWelcome').textContent=$('welcomeMessage').value||defaults.welcomeMessage; $('previewPlaceholder').textContent=$('inputPlaceholder').value||defaults.inputPlaceholder; $('previewQuick').innerHTML=''; quick.forEach(p=>{const b=document.createElement('span'); b.textContent=p; $('previewQuick').appendChild(b);}); $('disabledPreview').classList.toggle('hidden',$('enabled').value==='true'); }
     function dayKey(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-    async function loadUsage(){ try{ const snap=await getDoc(doc(db,'ai_usage_daily',dayKey())); const cnt=snap.exists()?Number(snap.data().count||0):0; $('usageToday').textContent=cnt.toLocaleString(); $('usageLimitText').textContent=`전체 제한 ${Number($('dailyGlobalLimit').value||50).toLocaleString()}회`; $('usageClientLimit').textContent=String($('dailyClientLimit').value||5); const cs=await getDocs(collection(db,'ai_usage_daily',dayKey(),'clients')); const rows=[]; cs.forEach(d=>rows.push({id:d.id,count:Number(d.data().count||0)})); rows.sort((a,b)=>b.count-a.count); $('usageClients').innerHTML=rows.slice(0,8).map(r=>`<div class="flex justify-between gap-2"><span class="truncate">${r.id}</span><b>${r.count}회</b></div>`).join('')||'오늘 사용 기록 없음'; }catch(e){ $('usageToday').textContent='-'; $('usageClients').textContent='사용량을 불러오지 못했습니다.'; } }
+    async function loadUsage(){ try{ const snap=await getDoc(doc(db,'ai_usage_daily',dayKey())); const cnt=snap.exists()?Number(snap.data().count||0):0; $('usageToday').textContent=cnt.toLocaleString(); $('usageLimitText').textContent=`/ ${Number($('dailyGlobalLimit').value||50).toLocaleString()}회`; $('usageClientLimit').textContent=String($('dailyClientLimit').value||5); const cs=await getDocs(collection(db,'ai_usage_daily',dayKey(),'clients')); const rows=[]; cs.forEach(d=>rows.push({id:d.id,count:Number(d.data().count||0)})); rows.sort((a,b)=>b.count-a.count); $('usageClients').innerHTML=rows.slice(0,8).map(r=>`<div><span>${esc(r.id)}</span><b>${r.count}회</b></div>`).join('')||'오늘 사용 기록이 없습니다.'; }catch(e){ $('usageToday').textContent='-'; $('usageClients').textContent='사용량을 불러오지 못했습니다.'; } }
     async function requireAdmin(user){ if(!user||user.isAnonymous) return false; const s=await getDoc(doc(db,'users',user.uid)); return s.exists()&&s.data()?.role==='admin'; }
-    $('enabledToggle').onclick=()=>setToggle($('enabled').value!=='true'); $('resetBtn').onclick=()=>fill(defaults); $('addFaqBtn').onclick=()=>addFaqExample(); form.addEventListener('input',renderPreview); form.addEventListener('change',renderPreview);
-    onAuthStateChanged(auth,async user=>{ const revision=++authRevision; form.classList.add('hidden'); try{ const allowed=await requireAdmin(user); if(revision!==authRevision)return; if(!allowed){ status.className='mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700'; status.textContent='관리자 로그인이 필요합니다.'; return; } const [a,b]=await Promise.all([getDoc(privateRef),getDoc(publicRef).catch(()=>null)]); if(revision!==authRevision || auth.currentUser?.uid!==user?.uid)return; fill({...defaults,...(b&&b.exists()?b.data():{}),...(a.exists()?a.data():{})}); status.className='mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700'; status.textContent='관리자 확인 완료. AI 상담 설정을 수정할 수 있습니다.'; form.classList.remove('hidden'); }catch(e){ status.textContent='설정 로딩 실패: '+(e.message||e); } });
-    form.onsubmit=async e=>{ e.preventDefault(); $('saveBtn').disabled=true; status.textContent='저장 중...'; try{ const {privateConfig,publicConfig}=collect(); await Promise.all([setDoc(privateRef,privateConfig,{merge:true}),setDoc(publicRef,publicConfig,{merge:true})]); status.className='mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700'; status.textContent=publicConfig.enabled?'저장 완료. 예상질문/답변 프롬프트가 AI 상담에 반영됩니다.':'저장 완료. AI 상담이 모든 고객 페이지에서 숨김 처리됩니다.'; await loadUsage(); }catch(err){ status.className='mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700'; status.textContent='저장 실패: '+(err.message||err); }finally{$('saveBtn').disabled=false;} };
+    $('enabledToggle').onclick=()=>setToggle($('enabled').value!=='true'); $('resetBtn').onclick=()=>{if(confirm('모든 칸을 기본 예시로 바꿀까요? 저장하기 전에는 적용되지 않습니다.'))fill(defaults);}; $('addFaqBtn').onclick=()=>addFaqExample(); form.addEventListener('input',renderPreview); form.addEventListener('change',renderPreview);
+    onAuthStateChanged(auth,async user=>{ const revision=++authRevision; form.classList.add('hidden'); placeStatus(false); try{ const allowed=await requireAdmin(user); if(revision!==authRevision)return; if(!allowed){ setStatus('관리자 로그인이 필요합니다.','error'); return; } const [a,b]=await Promise.all([getDoc(privateRef),getDoc(publicRef).catch(()=>null)]); if(revision!==authRevision || auth.currentUser?.uid!==user?.uid)return; fill({...defaults,...(b&&b.exists()?b.data():{}),...(a.exists()?a.data():{})}); setStatus(''); placeStatus(true); form.classList.remove('hidden'); }catch(e){ setStatus('설정을 불러오지 못했습니다: '+(e.message||e),'error'); } });
+    form.onsubmit=async e=>{ e.preventDefault(); $('saveBtn').disabled=true; setStatus('저장 중…'); try{ const {privateConfig,publicConfig}=collect(); await Promise.all([setDoc(privateRef,privateConfig,{merge:true}),setDoc(publicRef,publicConfig,{merge:true})]); setStatus(publicConfig.enabled?'저장 완료. AI 상담에 바로 반영됩니다.':'저장 완료. 고객 화면에서 AI 상담이 숨겨집니다.','success'); await loadUsage(); }catch(err){ setStatus('저장 실패: '+(err.message||err),'error'); }finally{$('saveBtn').disabled=false;} };
   </script>
 </body>
 </html>

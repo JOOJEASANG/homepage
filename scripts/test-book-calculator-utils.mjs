@@ -125,7 +125,7 @@ const quoteBookSource = fs.readFileSync(quoteBookPath, 'utf8');
 
 assert.match(
   quoteBookSource,
-  /import \{ findPriceTier, matchBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics \} from "\.\/quote-book\/calculator-utils\.js\?v=20261030-a5-impressions";/,
+  /import \{ findPriceTier, findBindingPriceTier, matchBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics \} from "\.\/quote-book\/calculator-utils\.js\?v=20261030-a5-impressions";/,
   'quote-book.js가 공통 계산 유틸을 import해야 함'
 );
 assert.doesNotMatch(quoteBookSource, /function findPriceTier\(/, 'findPriceTier 로컬 구현은 제거되어야 함');
