@@ -201,6 +201,24 @@ body[data-page="admin"] #quote-page-size { width: 96px; padding-left: 14px; padd
 .inquiry-table th:nth-child(2) { width: 150px; }
 .inquiry-table th:nth-child(4) { width: 150px; }
 .inquiry-table th:nth-child(5) { width: 170px; text-align: right; }
+/* 넓은 화면: 남는 폭을 주문 열 하나에 몰지 않고 모든 열에 나눕니다 */
+@media (min-width: 1366px) {
+  .reception-col-date { width: clamp(176px, 8.8vw + 56px, 220px); }
+  .reception-col-memo { width: clamp(58px, 4.4vw - 2px, 80px); }
+  .reception-col-customer { width: clamp(160px, 24vw - 168px, 280px); }
+  .reception-col-price { width: clamp(124px, 7.2vw + 26px, 160px); }
+  .reception-col-status { width: clamp(132px, 7.6vw + 28px, 170px); }
+  .reception-col-actions { width: clamp(184px, 3.2vw + 140px, 200px); }
+  .row-receipt { white-space: nowrap; }
+  .inquiry-table th:nth-child(1) { width: clamp(170px, 14vw - 21px, 240px); }
+  .inquiry-table th:nth-child(2) { width: clamp(150px, 22vw - 150px, 260px); }
+  .inquiry-table th:nth-child(4) { width: clamp(150px, 10vw + 13px, 200px); }
+  .inquiry-table th:nth-child(5) { width: clamp(170px, 10vw + 33px, 220px); }
+}
+/* 아주 넓은 화면: 내용을 가운데에 모아 눈이 좌우로 멀리 오가지 않게 합니다 */
+@media (min-width: 1860px) {
+  #main-content > main { padding-inline: calc((100% - var(--admin-side) - 1560px) / 2); }
+}
 .inquiry-date { font-size: 14px; color: var(--ux-muted); }
 .inquiry-name { font-weight: 700; }
 .inquiry-title :is(span, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
