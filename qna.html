@@ -6,158 +6,94 @@
     <meta name="description" content="그린오피스 고객센터 — 1:1 문의, 자주 묻는 질문(FAQ), 공개 문의 게시판.">
     <title>고객센터 | 그린오피스</title>
     <link rel="icon" href="favicon.ico" />
-    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261007-support">
+    <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
-        body { font-family: 'Pretendard', sans-serif; background-color: #f8fafc; color: #334155; overflow-x: hidden; }
-        ::-webkit-scrollbar { width: 5px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
-        .modal-bg { background: rgba(10,15,30,0.75); backdrop-filter: blur(4px); }
-        .tab-btn { padding: 0.9rem 0; color: #64748b; border-bottom: 2px solid transparent; font-weight: 700; width: 50%; text-align: center; font-size: 0.95rem; transition: all 0.2s; background: transparent; cursor: pointer; }
-        .tab-btn:hover { color: #16a34a; }
-        .tab-btn.active { color: #15803d; border-bottom-color: #16a34a; }
-        .form-input, .form-select, .form-textarea { background: #ffffff; border: 1.5px solid #e2e8f0; color: #1e293b; border-radius: 0.6rem; padding: 0.75rem 1rem; width: 100%; font-family: 'Pretendard', sans-serif; font-size: 0.95rem; transition: all 0.2s; }
-        .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,0.1); }
-        .form-input::placeholder, .form-textarea::placeholder { color: #596779; }
-        .btn { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; padding: 0.75rem 1.5rem; border-radius: 0.6rem; transition: all 0.2s; cursor: pointer; border: 1.5px solid transparent; font-family: 'Pretendard', sans-serif; }
-        .btn:disabled { cursor: not-allowed; opacity: 0.5; }
-        .btn:hover:not(:disabled) { transform: translateY(-1px); }
-        .btn-primary { background: linear-gradient(135deg, #16a34a 0%, #059669 100%); color: #fff; box-shadow: 0 4px 14px rgba(22,163,74,0.25); }
-        .btn-primary:hover:not(:disabled) { box-shadow: 0 8px 24px rgba(22,163,74,0.35); }
-        .btn-secondary { background: #fff; color: #475569; border-color: #cbd5e1; }
-        .btn-secondary:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
-        .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
-        [id^="qna-"], #content-faq { scroll-margin-top: 142px; }
-        .qna-shortcut-dock { position: sticky; top: 64px; z-index: 40; border-bottom: 1px solid #e2e8f0; background: rgba(255,255,255,.96); backdrop-filter: blur(10px); box-shadow: 0 5px 16px rgba(15,23,42,.05); }
-        .qna-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; padding-bottom: 12px; }
-        .qna-shortcuts button { padding: 14px 10px; border: 1px solid #dce8e0; border-radius: 12px; background: #f7faf8; color: #166534; font-weight: 800; font-size: 14px; text-align: center; }
-        .qna-shortcuts button:hover { background: #ecfdf5; }
-        .qna-email-guide { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 19px; border: 1px solid #b7ddc6; border-radius: 15px; background: #f0fdf4; }
-        .qna-email-guide p { color: #64748b; font-size: 13px; margin-top: 4px; }
-        .qna-email-address { flex-shrink: 0; color: #166534; font-size: 16px; font-weight: 900; padding: 10px 14px; border: 1px solid #86c99f; border-radius: 11px; background: #fff; }
-        @media (max-width: 640px) { [id^="qna-"], #content-faq { scroll-margin-top: 130px; } .qna-shortcuts { gap: 6px; padding-top: 9px; padding-bottom: 9px; } .qna-shortcuts button { padding: 10px 4px; font-size: 12px; } .qna-email-guide { align-items: flex-start; flex-direction: column; } }
+        body { overflow-x: hidden; }
         #qna-submitted-lookup[hidden], #qna-submit-result[hidden], .btn.hidden { display: none !important; }
         .faq-answer { max-height: 0; overflow: hidden; transition: max-height 0.25s ease; }
-        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes slide-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-fade-in { animation: fade-in 0.35s ease forwards; }
-        .animate-slide-up { animation: slide-up 0.4s ease forwards; }
-        .animate-spin { animation: spin 1s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261210-contrast">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
     <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
 </head>
 <body data-page="qna" class="antialiased">
     <div id="toast-container" class="fixed top-20 right-5 z-[9999] flex flex-col gap-2.5"></div>
     <div id="site-header"></div>
 
-    <main class="pt-16 min-h-screen">
-        <section class="bg-white border-b border-slate-100 pt-14 pb-10">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center gap-4">
-                    <div class="w-12 h-12 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center justify-center flex-shrink-0">
-                        <i class="fas fa-headset text-emerald-600 text-xl"></i>
-                    </div>
-                    <div>
-                        <p class="text-xs font-black text-emerald-600 tracking-[0.2em] uppercase mb-1">Customer Center</p>
-                        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">고객센터</h1>
-                        <p class="text-sm text-slate-500 mt-1">문의 등록, 내 문의 답변 확인, 자주 묻는 질문을 한 번에 확인하세요.</p>
-                    </div>
+    <main class="support-page mx-auto px-4 sm:px-8 pt-24 pb-24 min-h-screen">
+        <header class="page-head">
+            <h1>고객센터</h1>
+            <p>궁금한 점을 남겨 주시면 답변해 드립니다. 급하시면 <a href="tel:041-571-4370">041-571-4370</a>으로 전화해 주세요. 파일은 <span class="qna-email-address">winwork@hanmail.net</span>으로 보내셔도 됩니다.</p>
+        </header>
+
+        <div class="support-tabs" role="tablist" aria-label="고객센터 메뉴">
+            <button id="tab-compose" type="button" role="tab" aria-selected="true" aria-controls="qna-compose" data-qna-section="compose">문의하기</button>
+            <button id="tab-answers" type="button" role="tab" aria-selected="false" aria-controls="qna-answers" data-qna-section="answers">답변 확인</button>
+            <button id="tab-faq" type="button" role="tab" aria-selected="false" aria-controls="content-faq" data-qna-section="faq">자주 묻는 질문</button>
+        </div>
+
+        <section id="qna-compose" class="support-panel" role="tabpanel" aria-labelledby="tab-compose">
+            <div class="support-form">
+                <div>
+                    <label for="qnaName">이름</label>
+                    <input id="qnaName" name="qna-customer-name" type="text" class="form-input" placeholder="주문자명 또는 성함" autocomplete="one-time-code">
                 </div>
-                <div class="qna-email-guide">
-                    <div><strong class="text-sm text-slate-800"><i class="fas fa-envelope text-emerald-600 mr-2" aria-hidden="true"></i>파일과 작업 내용을 이메일로 보내주세요.</strong><p>성함, 연락처, 수량, 희망 납기와 인쇄 파일을 함께 보내면 확인이 빠릅니다.</p></div>
-                    <span class="qna-email-address">winwork@hanmail.net</span>
+                <fieldset>
+                    <legend>공개 여부</legend>
+                    <div class="support-choice">
+                        <label><input id="qnaSecret" name="qnaVisibility" type="radio" value="secret" checked>나만 보기</label>
+                        <label><input id="qnaPublic" name="qnaVisibility" type="radio" value="public">모두에게 공개</label>
+                    </div>
+                </fieldset>
+                <div id="qnaPwWrap">
+                    <label for="qnaPw">비밀번호</label>
+                    <input id="qnaPw" name="qna-create-code" type="password" class="form-input" placeholder="답변을 확인할 때 씁니다" autocomplete="new-password">
                 </div>
+                <div>
+                    <label for="qnaTitle">제목</label>
+                    <input id="qnaTitle" type="text" class="form-input" placeholder="예: 졸업논문 제본 기간 문의">
+                </div>
+                <div>
+                    <label for="qnaBody">내용</label>
+                    <textarea id="qnaBody" rows="7" class="form-textarea" placeholder="만드실 인쇄물의 종류, 수량, 필요한 날짜를 적어 주시면 더 정확히 답변해 드립니다."></textarea>
+                    <p class="support-count"><span id="charCount">0</span>자</p>
+                </div>
+                <button id="submitBtn" type="button" class="btn btn-primary w-full">문의 등록하기</button>
+                <p id="qna-submit-result" hidden role="status"></p>
+                <button id="qna-submitted-lookup" hidden type="button" class="btn btn-secondary w-full">답변 확인하러 가기</button>
+                <p class="support-hint">이름과 문의 내용은 답변하는 데만 씁니다. <a href="personal-info.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a></p>
             </div>
         </section>
 
-        <div class="qna-shortcut-dock">
-            <nav class="qna-shortcuts max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="고객센터 바로가기">
-                <button type="button" data-qna-section="compose">문의 작성</button>
-                <button type="button" data-qna-section="answers">내 답변 확인</button>
-                <button type="button" data-qna-section="faq">자주 묻는 질문</button>
-            </nav>
-        </div>
-
-        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-            <div class="panel overflow-hidden">
-                <div class="flex border-b border-slate-100 bg-white" role="tablist" aria-label="고객센터 메뉴">
-                    <button id="tab-inquiry" type="button" role="tab" aria-selected="true" aria-controls="content-inquiry" class="tab-btn active" onclick="switchTab('inquiry')">1:1 문의</button>
-                    <button id="tab-faq" type="button" role="tab" aria-selected="false" aria-controls="content-faq" class="tab-btn" onclick="switchTab('faq')">FAQ</button>
+        <section id="qna-answers" class="support-panel hidden" role="tabpanel" aria-labelledby="tab-answers">
+            <form id="qna-lookup-form" class="support-form" autocomplete="off">
+                <p class="support-hint">문의할 때 적은 이름과 비밀번호를 입력해 주세요.</p>
+                <div>
+                    <label for="searchName">이름</label>
+                    <input id="searchName" name="qna-lookup-name" type="text" class="form-input" required autocomplete="one-time-code">
                 </div>
-
-                <div id="content-inquiry" class="p-5 sm:p-7 space-y-8">
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <section id="qna-compose" class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6">
-                            <div class="flex items-center justify-between gap-3 mb-5">
-                                <div>
-                                    <h2 class="text-lg font-black text-slate-900">문의 등록</h2>
-                                    <p class="text-xs text-slate-500 mt-1">비공개 문의는 이름과 비밀번호로 답변을 조회합니다.</p>
-                                </div>
-                                <i class="fas fa-pen-to-square text-emerald-600"></i>
-                            </div>
-
-                            <div class="space-y-4">
-                                <div>
-                                    <label for="qnaName" class="block text-xs font-bold text-slate-500 mb-1.5">이름</label>
-                                    <input id="qnaName" name="qna-customer-name" type="text" class="form-input" placeholder="주문자명 또는 성함" autocomplete="one-time-code">
-                                </div>
-                                <div>
-                                    <div class="block text-xs font-bold text-slate-500 mb-2">공개 여부</div>
-                                    <div class="grid grid-cols-2 gap-2">
-                                        <label class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 cursor-pointer hover:border-emerald-300"><input id="qnaSecret" name="qnaVisibility" type="radio" value="secret" checked class="accent-emerald-600">비공개</label>
-                                        <label class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 cursor-pointer hover:border-emerald-300"><input id="qnaPublic" name="qnaVisibility" type="radio" value="public" class="accent-emerald-600">공개</label>
-                                    </div>
-                                </div>
-                                <div id="qnaPwWrap"><label for="qnaPw" class="block text-xs font-bold text-slate-500 mb-1.5">비밀번호</label><input id="qnaPw" name="qna-create-code" type="password" class="form-input" placeholder="답변 조회용 비밀번호" autocomplete="new-password"></div>
-                                <div><label for="qnaTitle" class="block text-xs font-bold text-slate-500 mb-1.5">제목</label><input id="qnaTitle" type="text" class="form-input" placeholder="문의 제목"></div>
-                                <div>
-                                    <div class="flex items-center justify-between mb-1.5"><label for="qnaBody" class="block text-xs font-bold text-slate-500">내용</label><span class="text-[11px] text-slate-400"><span id="charCount">0</span>자</span></div>
-                                    <textarea id="qnaBody" rows="8" class="form-textarea resize-none" placeholder="문의 내용을 입력해주세요."></textarea>
-                                </div>
-                                <p class="text-xs leading-relaxed text-slate-500">문의 답변을 위해 성함과 문의 내용을 사용합니다. 비공개 문의 조회용 비밀번호는 안전하게 관리해 주세요. <a href="personal-info.html" target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline font-bold">개인정보처리방침</a></p>
-                                <button id="submitBtn" type="button" class="btn btn-primary w-full">문의 등록하기</button>
-                                <p id="qna-submit-result" hidden role="status" class="text-sm text-brand-700"></p>
-                                <button id="qna-submitted-lookup" hidden type="button" class="btn btn-secondary w-full">접수한 문의 답변 확인</button>
-                            </div>
-                        </section>
-
-                        <section id="qna-answers" class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-                            <div class="flex items-center justify-between gap-3 mb-5"><div><h2 class="text-lg font-black text-slate-900">내 문의 답변 확인</h2><p class="text-xs text-slate-500 mt-1">문의 등록 시 입력한 이름과 비밀번호를 입력하세요.</p></div><i class="fas fa-magnifying-glass text-emerald-600"></i></div>
-                            <form id="qna-lookup-form" class="space-y-3" autocomplete="off"><div><label for="searchName" class="block text-xs font-bold text-slate-500 mb-1.5">이름</label><input id="searchName" name="qna-lookup-name" type="text" class="form-input" required placeholder="문의 등록 시 입력한 이름" autocomplete="one-time-code"></div><div><label for="searchPw" class="block text-xs font-bold text-slate-500 mb-1.5">비밀번호</label><input id="searchPw" name="qna-lookup-code" type="password" class="form-input" required placeholder="문의 등록 시 입력한 비밀번호" autocomplete="new-password"></div><button id="searchBtn" type="submit" class="btn btn-secondary w-full">답변 확인하기</button></form>
-                            <p class="text-xs text-slate-500 mt-3">조회 후 화면을 열어두면 새 답변과 확인 상태가 자동으로 갱신됩니다.</p>
-                            <div id="search-result-area" class="hidden mt-6"><h3 class="text-sm font-black text-slate-800 mb-3">조회 결과</h3><div id="my-qna-list" class="space-y-3"></div></div>
-                        </section>
-                    </div>
-
-                    <section>
-                        <div class="flex items-center justify-between mb-4"><div><h2 class="text-lg font-black text-slate-900">공개 문의</h2><p class="text-xs text-slate-500 mt-1">공개로 등록된 문의와 답변입니다.</p></div></div>
-                        <div id="public-qna-list" class="space-y-3"><div class="text-center py-10 text-slate-400 text-sm">공개 문의를 불러오는 중입니다.</div></div>
-                    </section>
+                <div>
+                    <label for="searchPw">비밀번호</label>
+                    <input id="searchPw" name="qna-lookup-code" type="password" class="form-input" required autocomplete="new-password">
                 </div>
-
-                <div id="content-faq" class="hidden p-5 sm:p-7">
-                    <div class="mb-5 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-                        <div>
-                            <h2 class="text-lg font-black text-slate-900">자주 묻는 질문</h2>
-                            <p class="text-xs text-slate-500 mt-1">자주 문의하는 내용을 빠르게 검색하고 확인하세요.</p>
-                        </div>
-                        <div class="w-full lg:w-96">
-                            <label for="faqSearch" class="block text-xs font-bold text-slate-500 mb-1.5">FAQ 검색</label>
-                            <div class="relative">
-                                <i class="fas fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input id="faqSearch" type="search" class="form-input pl-10 pr-10" placeholder="예: 무선제본, PDF, 당일출력, 견적">
-                                <button id="faqSearchClear" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="검색어 지우기"><i class="fas fa-times"></i></button>
-                            </div>
-                            <p id="faqSearchCount" class="mt-1.5 text-[11px] text-slate-400">검색어를 입력하면 질문과 답변에서 바로 찾습니다.</p>
-                        </div>
-                    </div>
-                    <div id="faq-list" class="rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100 bg-white"><div class="p-12 text-center text-slate-400 bg-slate-50">FAQ를 불러오는 중입니다.</div></div>
-                </div>
+                <button id="searchBtn" type="submit" class="btn btn-primary w-full">답변 확인하기</button>
+            </form>
+            <div id="search-result-area" class="hidden mt-6"><div id="my-qna-list" class="space-y-3"></div></div>
+            <div class="support-public">
+                <h2>공개 문의</h2>
+                <div id="public-qna-list" class="support-list"><p class="order-empty">공개 문의를 불러오는 중입니다.</p></div>
             </div>
+        </section>
+
+        <section id="content-faq" class="support-panel hidden" role="tabpanel" aria-labelledby="tab-faq">
+            <div class="support-search">
+                <label for="faqSearch" class="sr-only">자주 묻는 질문 검색</label>
+                <input id="faqSearch" type="search" class="form-input" placeholder="궁금한 내용을 검색해 보세요. 예: 무선제본, PDF">
+                <button id="faqSearchClear" type="button" class="hidden" aria-label="검색어 지우기"><i class="fas fa-times" aria-hidden="true"></i></button>
+            </div>
+            <p id="faqSearchCount" class="support-hint" role="status"></p>
+            <div id="faq-list" class="support-list"><p class="order-empty">자주 묻는 질문을 불러오는 중입니다.</p></div>
         </section>
     </main>
 

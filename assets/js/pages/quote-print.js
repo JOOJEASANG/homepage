@@ -18,6 +18,7 @@ import { uniqueUploadName } from "./shared/chat-upload-session.js";
 import { validateUploadFiles } from "../file-upload-policy.js";
 import {hasStudioHandoff,studioAttachmentReady,clearStudioHandoff} from "./print-studio/handoff.js";
 import { resolveQuoteSaveDestination } from "./shared/quote-save-redirect.js";
+import { readWholeNumber, safeUploadName, confirmSavedGuest, sendOrderFiles } from "./shared/order-submission.js";
 import { requestGuestAccess } from "../guest-access-v2.js";
 import { hasAutomaticEstimatePrice, convertSavedEstimateToOrder, showEstimateCompletedLayer, confirmEstimateIntent } from "./shared/estimate-quick-order.js?v=20261125-estimate-guide";
 import "../overlays.js";
@@ -251,12 +252,14 @@ document.getElementById('member-go-login-btn')?.addEventListener('click', () => 
 
     // ---------- UI Helpers ----------
     const toast = document.getElementById('toast');
+    let toastTimer = 0;
     function showToast(msg, type='info') {
       const bg = type === 'error' ? 'bg-red-600' : (type === 'success' ? 'bg-brand-600' : 'bg-slate-800');
       toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 ${bg} text-white px-4 py-3 rounded-xl shadow-float text-sm font-bold`;
       toast.textContent = msg;
       toast.classList.remove('hidden');
-      setTimeout(() => toast.classList.add('hidden'), 2500);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
     }
 
     function sanitizePhoneDigits(v){ return (v||'').toString().replace(/[^0-9]/g,''); }
@@ -501,7 +504,6 @@ const el = {
       submitBtn: document.getElementById('submitBtn'),
       quoteOnlyBtn: document.getElementById('quoteOnlyBtn'),
       logoutBtn: document.getElementById('logoutBtn'),
-      loginBadge: document.getElementById('loginBadge'),
       attachments: document.getElementById('attachments'),
 
       // modal
@@ -590,22 +592,37 @@ loadEditPayloadIfAny();
       return Number(v || 1);
     }
 
+    // 계산할 수 없는 입력은 알림창 대신 견적란에 바로 안내합니다.
+    function showInputProblem(message){
+      el.breakdown.textContent = message;
+      el.breakdown.classList.add('text-red-600', 'font-bold');
+      el.supplyPrice.textContent = '0원';
+      el.vatPrice.textContent = '0원';
+      el.totalPrice.textContent = '0원';
+      return { ok:false, message };
+    }
+
+    function showSizeHint(message){
+      const hint = document.getElementById('sizeHint');
+      if (!hint) return;
+      hint.textContent = message;
+      hint.classList.toggle('hidden', !message);
+    }
+
     function compute(){
-      const qty = Number(el.quantity.value) || 0;
+      el.breakdown.classList.remove('text-red-600', 'font-bold');
+      const qty = readWholeNumber(el.quantity.value) || 0;
       const sides = Number(el.printSides.value) || 1;
       const size = el.paperSize.value;
       let mul = 0;
+      let sizeProblem = '';
       try {
         mul = sizeMultiplier(size, el.customW.value, el.customH.value);
       } catch (e) {
-        if (e?.message && /is not defined/i.test(String(e.message))) {
-          console.error(e);
-          alert('일시적인 오류가 발생했습니다. (코드 변수 참조)\n새로고침 후 다시 시도해주세요.');
-        } else {
-          alert(e?.message || '사이즈를 확인해주세요.');
-        }
-        mul = 0;
+        sizeProblem = e?.message || '사이즈를 확인해 주세요.';
       }
+      if (!sizeProblem && size === 'CUSTOM' && mul === 0) sizeProblem = '직접 입력한 가로·세로 크기를 확인해 주세요.';
+      showSizeHint(sizeProblem);
       const paperType = el.paperType.value;
       const weight = el.paperWeight.value;
       const baseSpecKey = `${paperType}_200`;
@@ -615,6 +632,7 @@ loadEditPayloadIfAny();
       const fullBackgroundEnabled = !!el.fullBackgroundEnabled?.checked;
 
       el.minQtyHint.classList.add('hidden');
+      el.refreshBtn.classList.add('hidden');
 
       // Firestore 단가를 읽기 전에 계산이 먼저 실행되면 "단가 없음"으로 오인됩니다.
       // 로딩과 실제 미등록 상태를 분리해 안내하고, 로딩 완료 후 boot에서 다시 계산합니다.
@@ -627,27 +645,16 @@ loadEditPayloadIfAny();
       }
 
       if (unitPriceConfigError){
-        el.breakdown.innerHTML = `<div class="text-red-600 font-bold">단가 정보를 불러오지 못했습니다. 잠시 후 '재계산' 버튼을 눌러주세요.</div>`;
+        el.breakdown.innerHTML = `<div class="text-red-600 font-bold">금액을 불러오지 못했습니다. 잠시 후 아래 버튼을 눌러 주세요.</div>`;
+        el.refreshBtn.classList.remove('hidden');
         el.supplyPrice.textContent = '확인 필요';
         el.vatPrice.textContent = '-';
         el.totalPrice.textContent = '확인 필요';
         return { ok:false, configError:true };
       }
 
-      if (qty <= 0){
-        el.breakdown.innerHTML = `<div class="text-slate-400">수량을 입력하세요.</div>`;
-        el.supplyPrice.textContent = '0원';
-        el.vatPrice.textContent = '0원';
-        el.totalPrice.textContent = '0원';
-        return { ok:false };
-      }
-      if (size === 'CUSTOM' && mul === 0){
-        el.breakdown.innerHTML = `<div class="text-red-600 font-bold">직접입력 사이즈(가로/세로)를 확인하세요.</div>`;
-        el.supplyPrice.textContent = '0원';
-        el.vatPrice.textContent = '0원';
-        el.totalPrice.textContent = '0원';
-        return { ok:false };
-      }
+      if (qty <= 0) return showInputProblem('수량은 1 이상의 정수로 입력해 주세요.');
+      if (sizeProblem) return showInputProblem(sizeProblem);
 
       const unit = findPrice('output_base', baseSpecKey, qty);
       if (unit.price === 0){
@@ -655,7 +662,7 @@ loadEditPayloadIfAny();
           el.breakdown.innerHTML = `<div class="text-red-600 font-bold">최소 ${unit.min.toLocaleString()}매 이상부터 견적 가능합니다.</div>`;
           el.minQtyHint.classList.remove('hidden');
         } else {
-          el.breakdown.innerHTML = `<div class="text-red-600 font-bold">단가 정보가 없습니다. (단가관리에서 '${paperType === 'snow' ? '스노우지' : '아르떼'} 200g 기준(A4·1면) 출력단가'를 입력하세요)</div>`;
+          el.breakdown.innerHTML = `<div class="text-red-600 font-bold">이 용지는 아직 금액이 등록되지 않았습니다. 전화나 고객센터로 문의해 주세요.</div>`;
         }
         el.supplyPrice.textContent = '주문 불가';
         el.vatPrice.textContent = '-';
@@ -694,10 +701,10 @@ loadEditPayloadIfAny();
 
       let html = '';
       html += `<div class="flex justify-between"><span class="text-slate-500">기준 출력단가(A4·1면·200g)</span><span class="font-bold">${Math.round(unit.price).toLocaleString()}원</span></div>`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">사이즈 계수</span><span class="font-bold">${mul.toFixed(3)} <span class="text-[11px] text-slate-400">(${sizeLabel}${size === 'CUSTOM' ? ' → ' + nearestFormat : ''}, ${sizeRateLabel}, ${mulPct}%)</span></span></div>`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">사이즈 계수</span><span class="font-bold">${mul.toFixed(3)} <span class="text-xs text-slate-400">(${sizeLabel}${size === 'CUSTOM' ? ' → ' + nearestFormat : ''}, ${sizeRateLabel}, ${mulPct}%)</span></span></div>`;
       html += `<div class="flex justify-between"><span class="text-slate-500">인쇄면</span><span class="font-bold">${sides === 1 ? '단면(1면)' : '양면(2면)'}</span></div>`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">용지</span><span class="font-bold">${paperType === 'snow' ? '스노우지' : '아르떼'} ${weight}g</span></div><div class="flex justify-between"><span class="text-slate-500">두께 계수</span><span class="font-bold">${wFactor.toFixed(2)} <span class="text-[11px] text-slate-400">(200g 기준)</span></span></div>`;
-      html += `<div class="flex justify-between text-[11px] text-slate-400 pt-1"><span>= ${Math.round(unit.price).toLocaleString()} × ${qty.toLocaleString()}매 × ${sides}면 × ${mul.toFixed(3)} × ${wFactor.toFixed(2)}</span></div>`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">용지</span><span class="font-bold">${paperType === 'snow' ? '스노우지' : '아르떼'} ${weight}g</span></div><div class="flex justify-between"><span class="text-slate-500">두께 계수</span><span class="font-bold">${wFactor.toFixed(2)} <span class="text-xs text-slate-400">(200g 기준)</span></span></div>`;
+      html += `<div class="flex justify-between text-xs text-slate-400 pt-1"><span>= ${Math.round(unit.price).toLocaleString()} × ${qty.toLocaleString()}매 × ${sides}면 × ${mul.toFixed(3)} × ${wFactor.toFixed(2)}</span></div>`;
       html += `<div class="flex justify-between"><span class="text-slate-500">기본 인쇄비</span><span class="font-extrabold text-slate-800">${Math.round(basePrint).toLocaleString()}원</span></div>`;
       if (oshiLines > 0){
         const oshiUnit = getOshiPrice(oshiLines);
@@ -708,14 +715,15 @@ loadEditPayloadIfAny();
         html += `<div class="flex justify-between"><span class="text-slate-500">전체바탕색</span><span class="font-bold">${fullBackgroundUnit.toLocaleString()}원/매 × ${qty.toLocaleString()}매 × ${mul.toFixed(3)}</span></div>`;
         html += `<div class="flex justify-between"><span class="text-slate-500">전체바탕색비</span><span class="font-extrabold text-slate-800">${Math.round(fullBackgroundCost).toLocaleString()}원</span></div>`;
       }
-      html += `<div class="border-t border-dashed border-slate-200 mt-2 pt-2 space-y-1">`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">공급가액</span><span class="font-extrabold">${supply.toLocaleString()}원</span></div>`;
-      html += `<div class="flex justify-between"><span class="text-slate-500">부가세 (10%)</span><span class="font-bold">${vat.toLocaleString()}원</span></div>`;
+      html += `<div class="border-t border-slate-200 mt-1 pt-2">`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">공급가액</span><span class="font-bold">${supply.toLocaleString()}원</span></div>`;
+      html += `<div class="flex justify-between"><span class="text-slate-500">부가세</span><span class="font-bold">${vat.toLocaleString()}원</span></div>`;
       html += `</div>`;
       const pricePerSheet = (totalRounded / qty).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
-      html += `<div class="flex justify-between"><span class="text-slate-500">장당 평균 단가</span><span class="font-extrabold text-brand-700">${pricePerSheet}원/장</span></div>`;
-      html += `<div class="text-[11px] text-slate-400">부가세·후가공 포함 · 최종결제금액 ÷ ${qty.toLocaleString()}장</div>`;
-      html += `<div class="bg-slate-800 rounded-lg p-3 mt-2 flex justify-between items-center"><span class="font-bold text-white text-sm">최종결제금액</span><span class="text-lg font-extrabold text-brand-300">${totalRounded.toLocaleString()}원</span></div>`;
+      // 합계를 먼저 크게 보여 주고, 자세한 계산은 필요할 때 펼쳐 봅니다.
+      const detailsOpen = Boolean(el.breakdown.querySelector('.price-details')?.open);
+      html = `<div class="price-total"><span>예상 금액</span><strong>${totalRounded.toLocaleString()}원</strong><small>부가세 포함${qty > 1 ? ` · 한 장에 약 ${pricePerSheet}원` : ''}</small></div>
+        <details class="price-details"${detailsOpen ? ' open' : ''}><summary>계산 내역 보기</summary><div class="price-details__body">${html}</div></details>`;
       el.breakdown.innerHTML = html;
 
       el.supplyPrice.textContent = `${supply.toLocaleString()}원`;
@@ -924,7 +932,8 @@ loadEditPayloadIfAny();
       try { switchSignupTab('guest'); } catch(e) {}
       try { refreshMemberTabUI(); } catch(e) {}
       // focus
-      setTimeout(()=>{ try { (el.signupName || el.signupContact)?.focus?.(); } catch(e) {} }, 50);
+      // 나중에 커서를 옮기면 입력 중인 연락처가 이름칸에 들어갈 수 있어 바로 옮깁니다.
+      el.signupName?.focus();
     }
     function closeSignupModal(){
       el.signupModal.classList.add('hidden');
@@ -1479,22 +1488,25 @@ payload.lastEditedBy = editState.adminEdit ? 'admin' : 'customer';
   savedDocId = newRef.id;
 }
 
+        // 여기부터는 주문이 이미 저장된 상태입니다. 다시 접수하지 않고 남은 일만 처리합니다.
+        orderSaved = true;
         // attachments
-        const files = Array.from(el.attachments?.files || []);
         const baseAttachments = Array.isArray(existingAttachments) ? existingAttachments : [];
-        if (files.length > 0){
-          const uploads = await Promise.all(files.map(async(file)=>{
-            const safeName = file.name.replace(/[^a-zA-Z0-9._-가-힣\s]/g, '_');
-            const path = `quotes/${savedDocId}/attachments/${uniqueUploadName(safeName)}`;
+        const fileResult = await sendOrderFiles({
+          files: el.attachments?.files || [],
+          // 수정할 때 새 파일을 더해도 기존 고객 원고는 그대로 유지합니다.
+          existing: baseAttachments,
+          uploadOne: async (file) => {
+            const path = `quotes/${savedDocId}/attachments/${uniqueUploadName(safeUploadName(file.name))}`;
             const r = storageRef(storage, path);
             await uploadBytes(r, file);
             const url = await getDownloadURL(r);
             return { name: file.name, url, path, size: file.size, type: file.type || '' };
-          }));
-          // Keep previously uploaded customer artwork when more files are attached
-          // during a quote edit. Replacing with uploads alone orphaned old files.
-          await updateDoc(doc(db, "quotes", savedDocId), { attachments: [...baseAttachments, ...uploads] });
-          if(hasStudioHandoff('print'))await clearStudioHandoff('print');
+          },
+          saveAttachments: (attachments) => updateDoc(doc(db, "quotes", savedDocId), { attachments }),
+        });
+        if (fileResult.uploaded && fileResult.complete && hasStudioHandoff('print')) {
+          try { await clearStudioHandoff('print'); } catch (error) { console.warn('임시 파일 정리 실패', error); }
         }
 
         // save guest session for mypage lookup
@@ -1544,26 +1556,28 @@ closeSignupModal();
           });
           return true;
         }
-        showToast(returnToAdmin ? '관리자 견적 수정이 저장되었습니다.' :
-          (editState.enabled ? '견적이 수정되었습니다.' : '주문 접수 완료! 마이페이지에서 진행상황을 확인할 수 있어요.'), 'success');
+        const doneMessage = returnToAdmin ? '관리자 견적 수정이 저장되었습니다.' : (editState.enabled ? '견적이 수정되었습니다.' : '주문이 접수되었습니다.');
+        showToast(fileResult.complete ? doneMessage : `${doneMessage} 남은 파일은 주문 조회에서 보내 주세요.`, 'success');
         setTimeout(() => { location.href = destination; }, 900);
         return true;
 
       } catch(err){
         console.error(err);
-        (function(){
-          const msg = (err && (err.message || err.code)) ? String(err.message || err.code) : '';
-          if (String(err?.code||'').includes('permission') || msg.toLowerCase().includes('permission') || msg.includes('403')){
-            showToast('Firestore 권한(403) 오류: Firestore Rules에서 quotes 쓰기 권한을 허용해야 합니다.', 'error');
-          } else {
-            showToast('접수 중 오류가 발생했습니다.', 'error');
-          }
-        })();
+        if (orderSaved) {
+          // 주문은 저장됐고 화면 정리만 실패했습니다. 다시 접수하게 하지 않고 주문 조회로 보냅니다.
+          showToast('접수되었습니다. 주문 조회로 이동합니다.', 'success');
+          setTimeout(() => { location.href = 'mypage.html'; }, 900);
+          return true;
+        }
+        if (err?.message === 'CUSTOMER_EDIT_LOCKED') return false;
+        const denied = String(err?.code || '').includes('permission');
+        showToast(denied ? '접수 권한을 확인하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.' : '접수하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'error');
         return false;
       } finally {
         // 견적 완료 레이어가 열린 뒤에도 기존 제출 버튼이 로딩으로 남지 않게 합니다.
-        el.submitBtn.disabled = false;
-        el.submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>주문 접수 및 작업 요청';
+        // 저장이 끝난 주문은 화면이 넘어갈 때까지 다시 누를 수 없습니다.
+        el.submitBtn.disabled = orderSaved;
+        el.submitBtn.innerHTML = '주문 접수 및 작업 요청';
       }
     }
 
@@ -1572,16 +1586,29 @@ closeSignupModal();
     // 폼 제출 버튼 클릭 시 호출됩니다.
     // 우선순위: ① 기존 비회원 세션 → ② 회원 로그인 → ③ 관리자 수정 → ④ 주문자 정보 입력 모달 오픈
     let __QUOTE_SUBMIT_LOCK = false;
+    let orderSaved = false;
+    // 접수 후 뒤로 가기로 돌아오면 새 견적으로 다시 시작합니다.
+    window.addEventListener('pageshow', (event) => { if (event.persisted && orderSaved) location.reload(); });
     async function submitQuote(e, requestType = 'order'){
   e.preventDefault();
-  if (__QUOTE_SUBMIT_LOCK) return;
+  if (__QUOTE_SUBMIT_LOCK || orderSaved) return;
   const validation = validateUploadFiles(el.attachments?.files);
   if (!validation.ok) { showToast(validation.message,'error'); return; }
   setSubmissionIntent(requestType);
   __QUOTE_SUBMIT_LOCK = true;
-  try{const calc = compute();
+  try{
+  // 고칠 칸으로 바로 이동해 무엇을 입력해야 하는지 알려 줍니다.
+  const wrongField = !el.orderName.value.trim() ? [el.orderName, '품명을 입력해 주세요.']
+    : readWholeNumber(el.quantity.value) === null ? [el.quantity, '수량은 1 이상의 정수로 입력해 주세요.'] : null;
+  if (wrongField){
+    wrongField[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    wrongField[0].focus({ preventScroll: true });
+    showToast(wrongField[1], 'error');
+    return;
+  }
+  const calc = compute();
   if (!calc.ok){
-    showToast('사양/최소수량/단가를 확인해주세요.', 'error');
+    showToast(calc.message || '견적란의 안내를 확인해 주세요.', 'error');
     return;
   }
 
@@ -1593,7 +1620,15 @@ closeSignupModal();
     const gContact = (sessionStorage.getItem('guestContact') || localStorage.getItem('guestContact') || '').trim();
     const gContactRaw = (sessionStorage.getItem('guestContactRaw') || localStorage.getItem('guestContactRaw') || gContact || '').trim();
 
-    if (gKey && gName && gContact){
+    // 로그인한 회원은 이 기기에 남은 비회원 정보와 섞이지 않게 회원 접수로 진행합니다.
+    const memberSignedIn = !!auth.currentUser && !auth.currentUser.isAnonymous;
+    if (!memberSignedIn && gKey && gName && gContact){
+      // 새 접수는 본인 정보가 맞는지 확인합니다. 기존 견적 수정은 이미 정해진 주문자를 그대로 씁니다.
+      if (!editState.enabled) {
+        const choice = await confirmSavedGuest({ name: gName, contact: gContact, requestType });
+        if (!choice) return;
+        if (choice === 'other') { el.signupForm?.reset(); openSignupModal(); return; }
+      }
       const u = await ensureAuth(); // 익명 로그인 포함
       if (!u){
         showToast('비회원 로그인(익명) 상태를 확인해주세요.', 'error');
@@ -1681,8 +1716,7 @@ openSignupModal();
 // ---------- Init ----------
     function toggleCustom(){
       const v = el.paperSize.value;
-      const isCustomLike = (v === 'CUSTOM' || v === 'IN12x18' || v === 'IN13x19');
-      el.customWrap.classList.toggle('hidden', !isCustomLike);
+      el.customWrap.classList.toggle('hidden', v !== 'CUSTOM');
 
       if (v === 'IN12x18') { el.customW.value = 457; el.customH.value = 305; }
       if (v === 'IN13x19') { el.customW.value = 482; el.customH.value = 330; }
@@ -1744,7 +1778,7 @@ openSignupModal();
 
     // signup modal events
     el.closeSignupModalBtn?.addEventListener('click', closeSignupModal);
-    el.signupModal?.addEventListener('click', (ev)=>{ if(ev.target === el.signupModal) closeSignupModal(); });
+    // 바깥을 눌러도 닫지 않습니다. 휴대폰 키보드가 내려갈 때 화면이 움직여 입력하던 창이 닫힐 수 있습니다.
 
     el.tabGuest?.addEventListener('click', ()=> switchSignupTab('guest'));
     el.tabMember?.addEventListener('click', ()=> { switchSignupTab('member'); refreshMemberTabUI(); });
@@ -1926,12 +1960,8 @@ openSignupModal();
     await ensureAuth();
 // login UI
     if (currentUser && !currentUser.isAnonymous){
-      el.loginBadge && (el.loginBadge.className = 'pill bg-blue-50 text-blue-700 border border-blue-100');
-      el.loginBadge && (el.loginBadge.textContent = '회원');
       el.logoutBtn?.classList.remove('hidden');
     } else {
-      el.loginBadge && (el.loginBadge.className = 'pill bg-yellow-50 text-yellow-800 border border-yellow-100');
-      el.loginBadge && (el.loginBadge.textContent = '비회원');
       el.logoutBtn?.classList.add('hidden');
     }
 

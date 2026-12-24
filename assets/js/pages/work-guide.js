@@ -276,7 +276,10 @@ if (document.readyState === "loading") {
             }
         } catch (e) {
             console.error("Load guides error:", e);
-            alert('데이터 로딩 중 오류가 발생했습니다.');
+            const list = document.getElementById('guideList');
+            if (list) {
+                list.innerHTML = '<p class="wg-no-results">작업가이드를 불러오지 못했습니다.<br>잠시 후 다시 시도해 주세요.</p>';
+            }
         }
     }
 
@@ -306,12 +309,13 @@ if (document.readyState === "loading") {
 
         const visible = filteredGuides();
         const countEl = document.getElementById('guideResultCount');
-        if (countEl) countEl.textContent = `${visible.length} / ${guides.length}개`;
+        if (countEl) countEl.textContent = guideSearchTerm.trim() ? `${visible.length}개를 찾았습니다` : '';
+        if (categoryEl) categoryEl.classList.toggle('hidden', available.length < 3);
         guideListEl.replaceChildren();
         if (visible.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'wg-no-results';
-            empty.textContent = guides.length ? '검색 결과가 없습니다. 검색어나 분야를 변경해 주세요.' : '등록된 작업가이드가 없습니다.';
+            empty.textContent = guides.length ? '검색 결과가 없습니다.' : '등록된 작업가이드가 없습니다.';
             guideListEl.appendChild(empty);
             return;
         }
@@ -325,9 +329,6 @@ if (document.readyState === "loading") {
             row.setAttribute('aria-current', guide.id === currentGuideId ? 'true' : 'false');
             row.setAttribute('aria-label', guide.title || '작업가이드');
 
-            const number = document.createElement('span');
-            number.className = 'wg-item-number';
-            number.textContent = String(guides.indexOf(guide) + 1).padStart(2, '0');
             const copy = document.createElement('span');
             copy.className = 'wg-item-copy';
             const title = document.createElement('span');
@@ -344,7 +345,7 @@ if (document.readyState === "loading") {
                 handle.innerHTML = '<i class="fas fa-grip-vertical" aria-hidden="true"></i>';
                 row.appendChild(handle);
             }
-            row.append(number, copy);
+            row.append(copy);
             const pick = event => {
                 if (event.type === 'click' && event.target.closest('.handle')) return;
                 if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
@@ -361,7 +362,7 @@ if (document.readyState === "loading") {
             sortableInstance = new Sortable(guideListEl, {
                 animation: 160,
                 handle: '.handle',
-                ghostClass: 'bg-indigo-50',
+                ghostClass: 'is-dragging',
                 onEnd: async () => {
                     const newOrderIds = Array.from(guideListEl.children).map(el => el.dataset.id);
                     const idMap = new Map(guides.map(guide => [guide.id, guide]));
@@ -399,13 +400,18 @@ if (document.readyState === "loading") {
         const visible = filteredGuides();
         const index = visible.findIndex(guide => guide.id === currentGuideId);
         const controls = [
-            [document.getElementById('guidePrev'), index > 0 ? visible[index - 1] : null, '← 이전'],
-            [document.getElementById('guideNext'), index >= 0 && index < visible.length - 1 ? visible[index + 1] : null, '다음 →'],
+            [document.getElementById('guidePrev'), index > 0 ? visible[index - 1] : null, '이전 글'],
+            [document.getElementById('guideNext'), index >= 0 && index < visible.length - 1 ? visible[index + 1] : null, '다음 글'],
         ];
         controls.forEach(([button, guide, prefix]) => {
             if (!button) return;
             button.disabled = !guide;
-            button.textContent = guide ? `${prefix} · ${guide.title}` : prefix;
+            button.replaceChildren();
+            if (guide) {
+                const label = document.createElement('small');
+                label.textContent = prefix;
+                button.append(label, guide.title || '');
+            }
             button.onclick = guide ? () => window.selectGuide(guide.id) : null;
         });
     }
@@ -426,18 +432,26 @@ if (document.readyState === "loading") {
         const categoryEl = document.getElementById('viewCategory');
         if (categoryEl) categoryEl.textContent = guideCategory(guide);
         const summary = document.getElementById('viewSummary');
-        if (summary) summary.textContent = detail?.summary || (guide.content || '').trim().slice(0, 180) || '출력·제본 작업에 필요한 내용을 확인하세요.';
+        // 직접 쓴 글은 본문이 바로 이어지므로 같은 내용을 두 번 보여 주지 않습니다.
+        if (summary) summary.textContent = detail?.summary || '';
         const pageIndex = document.getElementById('viewIndex');
         if (pageIndex) pageIndex.textContent = `${guides.indexOf(guide) + 1} / ${guides.length}`;
 
         const viewContent = document.getElementById('viewContent');
         if (guide.contentHtml) viewContent.innerHTML = sanitizeRichText(guide.contentHtml);
-        else viewContent.textContent = guide.content || '등록된 내용이 없습니다.';
+        else {
+            const text = document.createElement('p');
+            text.style.whiteSpace = 'pre-line';
+            text.textContent = guide.content || '등록된 내용이 없습니다.';
+            viewContent.replaceChildren(text);
+        }
         // 기존 데이터는 그대로 보존하고, v3 미만 기본가이드에 실무 예시를 더합니다.
         if (detail && Number(guide.guideVersion || 0) < 3) {
             viewContent.insertAdjacentHTML('beforeend', renderGuideDetails(guide.title));
         }
-        viewContent.scrollTop = 0;
+        const scroller = document.getElementById('guideScroll');
+        if (scroller) scroller.scrollTop = 0;
+        if (document.documentElement.dataset.guideMode === 'page') window.scrollTo(0, 0);
         renderGuideNavigation();
 
         const adminActions = document.getElementById('adminContentAction');
@@ -552,18 +566,6 @@ if (document.readyState === "loading") {
             alert('삭제 실패');
         }
     };
-
-    const closeM = document.getElementById('closeGuideMobile');
-    if(closeM) closeM.onclick = window.closeWorkGuideModal;
-    const closeD = document.getElementById('closeGuideDesktop');
-    if(closeD) closeD.onclick = window.closeWorkGuideModal;
-    
-    const modal = document.getElementById('workGuideModal');
-    if(modal && !__WG_WORKSPACE__) {
-        modal.onclick = (e) => { 
-            if(e.target === modal) window.closeWorkGuideModal(); 
-        };
-    }
 
     onAuthStateChanged(auth, async (user) => {
         const adminSidebarAction = document.getElementById('adminSidebarAction');

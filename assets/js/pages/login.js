@@ -83,11 +83,8 @@ window.addEventListener('pageshow', (e) => {
                 target.classList.add('animate-fade-in');
             }
             
-            const tabs = document.querySelectorAll('.tab-btn');
-            tabs.forEach(t => t.classList.remove('active'));
-            if(containerId === 'guest-container') tabs[0].classList.add('active');
-            if(containerId === 'login-container') tabs[1].classList.add('active');
-            
+            document.querySelectorAll('.tab-btn').forEach(tab => tab.classList.toggle('active', tab.dataset.view === containerId));
+
             hideMessage();
         };
 
@@ -96,17 +93,9 @@ window.addEventListener('pageshow', (e) => {
             const activeSection = document.querySelector('.view-section:not(.hidden)');
             const errorBox = activeSection.querySelector('.error-msg');
             if(errorBox) {
-                errorBox.innerHTML = `<i class="fas ${type === 'error' ? 'fa-exclamation-circle' : 'fa-check-circle'} mr-2"></i>${msg}`;
+                errorBox.textContent = msg;
                 errorBox.style.display = 'block';
-                if(type === 'success') {
-                    errorBox.style.backgroundColor = '#f0fdf4';
-                    errorBox.style.color = '#15803d';
-                    errorBox.style.borderColor = '#bbf7d0';
-                } else {
-                    errorBox.style.backgroundColor = '#fef2f2';
-                    errorBox.style.color = '#ef4444';
-                    errorBox.style.borderColor = '#fecaca';
-                }
+                errorBox.classList.toggle('is-success', type === 'success');
             } else {
                 alert(msg);
             }

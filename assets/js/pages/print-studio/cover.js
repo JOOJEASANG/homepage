@@ -53,7 +53,7 @@ function render(){
     const layer=state.layers.find(l=>l.id===el.dataset.layer),r=g[layer.face==='spine'?'spineRect':layer.face];if(!r)continue;
     try{let box=el.getBBox();if(layer.face==='spine'){if(layer.writing!=='vertical'){const x=r.x+r.w*layer.x/100,y=r.y+r.h*layer.y/100;box={x:x-(box.y+box.height-y),y:y+box.x-x,width:box.height,height:box.width};}if(box.x<r.x-.05||box.x+box.width>r.x+r.w+.05||box.y<r.y+g.m||box.y+box.height>r.y+r.h-g.m)warnings.push('책등 문자 크기 또는 위치·길이를 확인하세요.');}else if(box.x<r.x+g.m||box.y<r.y+g.m||box.x+box.width>r.x+r.w-g.m||box.y+box.height>r.y+r.h-g.m)warnings.push(faces[layer.face]+' 문자 안전 여백을 확인하세요.');}catch{}
   }
-  if($('show-guides').checked){guide(root,{x:b,y:b,w:g.trimWidth,h:g.h},'#dc2626');for(const r of [g.front,g.back])if(r)guide(root,{x:r.x+g.m,y:r.y+g.m,w:r.w-2*g.m,h:r.h-2*g.m},'#16a34a');guide(root,g.spineRect,'#2563eb');}
+  if($('show-guides').checked){guide(root,{x:b,y:b,w:g.trimWidth,h:g.h},'#dc2626');for(const r of [g.front,g.back])if(r)guide(root,{x:r.x+g.m,y:r.y+g.m,w:r.w-2*g.m,h:r.h-2*g.m},'#147d54');guide(root,g.spineRect,'#2563eb');}
   for(const [key,r] of [[state.frontTemplate,g.front],[state.backTemplate,g.back]]){const image=assets.get(key);if(r&&image?.url){const dpi=25.4*Math.min(image.width/(r.w+(g.spineRect?g.b:2*g.b)),image.height/g.totalHeight);if(dpi<300)warnings.push('등록 디자인의 예상 해상도가 300dpi 미만입니다.');}}
   $('cover-warning').textContent=[...new Set(warnings)].join('\n');$('print-cover').disabled=!ready||![(g.front?state.frontTemplate:null),(g.back?state.backTemplate:null)].filter(Boolean).every(key=>assets.has(key));
   if(!state.layers.some(x=>x.id===selected&&visibleFace(x.face)))selected=state.layers.find(x=>visibleFace(x.face))?.id;

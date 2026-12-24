@@ -14,8 +14,8 @@ const DEFAULT_CONFIG = {
   enabled: false,
   buttonLabel: 'AI 상담',
   widgetTitle: '그린오피스 AI 상담',
-  widgetSubtitle: '출력 · 제본 · 디지털인쇄 안내',
-  welcomeMessage: '안녕하세요. 출력, 제본, 책자 제작, 디지털 인쇄 중 어떤 작업을 준비 중이신가요?',
+  widgetSubtitle: '출력 · 제본 안내',
+  welcomeMessage: '안녕하세요. 출력, 제본, 책자 제작 중 어떤 작업을 준비 중이신가요?',
   usageNote: 'AI 상담은 참고 안내입니다. 최종 견적금액, 제작 가능 여부, 납기, 환불 여부는 관리자 확인 후 확정됩니다.',
   inputPlaceholder: '예: A4 40페이지 책자 30부 무선제본 가능할까요?',
   defaultMode: 'lite',
@@ -94,7 +94,24 @@ function injectStyle() {
   if (document.getElementById('gprint-ai-chat-style')) return;
   const style = document.createElement('style');
   style.id = 'gprint-ai-chat-style';
-  style.textContent = `#gprint-ai-button{position:fixed;right:22px;bottom:22px;z-index:9997;border:none;border-radius:999px;background:#16a34a;color:#fff;box-shadow:0 16px 40px rgba(22,163,74,.35);padding:14px 18px;font-weight:900;font-size:14px;display:flex;align-items:center;gap:8px;cursor:pointer}#gprint-ai-panel{position:fixed;right:22px;bottom:84px;z-index:9997;width:min(390px,calc(100vw - 28px));height:590px;max-height:calc(100vh - 110px);background:#fff;border:1px solid #e2e8f0;border-radius:22px;box-shadow:0 24px 70px rgba(15,23,42,.22);display:none;overflow:hidden;color:#0f172a}#gprint-ai-panel.open{display:flex;flex-direction:column}.gai-head{padding:16px 17px;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px}.gai-head b{font-size:15px}.gai-head span{display:block;font-size:11px;color:#a7f3d0;margin-top:2px}.gai-close{width:32px;height:32px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}.gai-mode{padding:10px 14px;border-bottom:1px solid #eef2f7;background:#f8fafc}.gai-mode.hidden,.gai-quick.hidden{display:none}.gai-mode select{width:100%;border:1px solid #dbe3ea;border-radius:10px;padding:8px 9px;font-size:12px;background:#fff;color:#334155;font-weight:700}.gai-msgs{flex:1;overflow:auto;padding:14px;background:#f8fafc;display:flex;flex-direction:column;gap:10px}.gai-msg{max-width:88%;padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word}.gai-user{align-self:flex-end;background:#16a34a;color:#fff;border-bottom-right-radius:4px}.gai-bot{align-self:flex-start;background:#fff;border:1px solid #e2e8f0;color:#334155;border-bottom-left-radius:4px}.gai-note{font-size:11px;color:#64748b;line-height:1.5;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:9px 10px}.gai-quick{padding:10px 12px;border-top:1px solid #eef2f7;background:#fff;display:flex;gap:6px;overflow-x:auto}.gai-quick button{white-space:nowrap;border:1px solid #dbe3ea;background:#f8fafc;color:#334155;border-radius:999px;padding:7px 10px;font-size:11px;font-weight:800;cursor:pointer}.gai-input{padding:12px;border-top:1px solid #e2e8f0;background:#fff;display:flex;gap:8px}.gai-input textarea{flex:1;resize:none;height:44px;max-height:100px;border:1px solid #dbe3ea;border-radius:12px;padding:10px 11px;font-size:13px;line-height:1.5;outline:none}.gai-send{width:48px;border:none;border-radius:12px;background:#16a34a;color:#fff;font-weight:900;cursor:pointer}.gai-send:disabled{opacity:.45;cursor:not-allowed}@media(max-width:640px){#gprint-ai-button{right:14px;bottom:14px}#gprint-ai-panel{right:14px;bottom:74px;height:min(590px,calc(100vh - 92px))}}`;
+  style.textContent = `
+#gprint-ai-button{position:fixed;right:22px;bottom:22px;z-index:9997;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 20px;border:0;border-radius:999px;background:#147d54;color:#fff;font-size:16px;font-weight:700;box-shadow:0 6px 20px rgba(28,39,51,.22);cursor:pointer}
+#gprint-ai-button:hover{background:#106646}
+#gprint-ai-panel{position:fixed;right:22px;bottom:84px;z-index:9997;display:none;flex-direction:column;width:min(400px,calc(100vw - 28px));height:600px;max-height:calc(100dvh - 110px);border:1px solid #e2e7eb;border-radius:18px;background:#fff;color:#1c2733;box-shadow:0 20px 60px rgba(28,39,51,.24);overflow:hidden}
+#gprint-ai-panel.open{display:flex}
+.gai-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 10px 14px 18px;border-bottom:1px solid #e2e7eb}
+.gai-head b{font-size:18px;font-weight:800}.gai-head span{display:block;margin-top:2px;font-size:14px;color:#55616e}
+.gai-close{flex:none;width:44px;height:44px;border:0;border-radius:10px;background:none;font-size:20px;color:#55616e;cursor:pointer}.gai-close:hover{background:#f0f3f5}
+.gai-mode{padding:10px 14px;border-bottom:1px solid #e2e7eb}.gai-mode.hidden,.gai-quick.hidden{display:none}
+.gai-mode select{width:100%;min-height:44px;padding:8px 10px;border:1px solid #cdd5db;border-radius:10px;background:#fff;font-size:16px;color:#1c2733}
+.gai-msgs{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px;background:#f5f7f8;overflow:auto}
+.gai-msg{max-width:88%;padding:11px 14px;border-radius:14px;font-size:16px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.gai-user{align-self:flex-end;background:#147d54;color:#fff;border-bottom-right-radius:4px}.gai-bot{align-self:flex-start;background:#fff;border:1px solid #e2e7eb;border-bottom-left-radius:4px}
+.gai-note{font-size:14px;line-height:1.6;color:#55616e}
+.gai-quick{display:flex;gap:7px;padding:10px 14px;border-top:1px solid #e2e7eb;overflow-x:auto}.gai-quick button{min-height:40px;padding:7px 14px;border:1px solid #cdd5db;border-radius:999px;background:#fff;font-size:15px;font-weight:600;white-space:nowrap;color:#1c2733;cursor:pointer}
+.gai-input{display:flex;gap:8px;padding:12px;border-top:1px solid #e2e7eb}.gai-input textarea{flex:1;min-width:0;height:48px;max-height:110px;padding:11px 12px;border:1px solid #cdd5db;border-radius:10px;font-size:16px;line-height:1.5;resize:none}
+.gai-send{flex:none;width:50px;height:48px;border:0;border-radius:10px;background:#147d54;color:#fff;font-size:17px;cursor:pointer}.gai-send:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:640px){#gprint-ai-button{right:14px;bottom:14px}#gprint-ai-panel{right:14px;bottom:76px;height:min(600px,calc(100dvh - 92px))}}`;
   document.head.appendChild(style);
 }
 
@@ -117,7 +134,7 @@ function addMessage(text, who = 'bot') {
 function applyConfig() {
   if (!state.rendered) return;
   const c = state.config;
-  state.els.button.innerHTML = `<i class="fas fa-robot"></i><span>${c.buttonLabel}</span>`;
+  state.els.button.innerHTML = `<i class="fas fa-comment-dots" aria-hidden="true"></i><span>${c.buttonLabel}</span>`;
   state.els.title.textContent = c.widgetTitle;
   state.els.subtitle.textContent = c.widgetSubtitle;
   state.els.note.textContent = `${c.usageNote} 하루 ${c.dailyClientLimit}회까지 사용할 수 있습니다.`;
@@ -149,7 +166,7 @@ function renderAiChat() {
   button.type = 'button';
   const panel = document.createElement('div');
   panel.id = 'gprint-ai-panel';
-  panel.innerHTML = `<div class="gai-head"><div><b data-title></b><span data-subtitle></span></div><button class="gai-close" type="button"><i class="fas fa-times"></i></button></div><div class="gai-mode" data-mode-row><select data-mode><option value="lite">2.0 호환 / 무료우선</option><option value="flash">2.5 Flash / 품질우선</option></select></div><div class="gai-msgs" data-messages><div class="gai-note" data-note></div><div class="gai-msg gai-bot" data-welcome></div></div><div class="gai-quick hidden" data-quick></div><form class="gai-input" data-form><textarea data-input maxlength="700"></textarea><button class="gai-send" data-send type="submit"><i class="fas fa-paper-plane"></i></button></form>`;
+  panel.innerHTML = `<div class="gai-head"><div><b data-title></b><span data-subtitle></span></div><button class="gai-close" type="button" aria-label="상담창 닫기"><i class="fas fa-times" aria-hidden="true"></i></button></div><div class="gai-mode" data-mode-row><select data-mode aria-label="답변 방식"><option value="lite">빠른 답변</option><option value="flash">자세한 답변</option></select></div><div class="gai-msgs" data-messages><div class="gai-note" data-note></div><div class="gai-msg gai-bot" data-welcome></div></div><div class="gai-quick hidden" data-quick></div><form class="gai-input" data-form><textarea data-input aria-label="질문 입력" maxlength="700"></textarea><button class="gai-send" data-send type="submit" aria-label="보내기"><i class="fas fa-paper-plane" aria-hidden="true"></i></button></form>`;
   document.body.append(button, panel);
   state.els = {
     button, panel,

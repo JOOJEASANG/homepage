@@ -58,7 +58,7 @@ function renderItemUnitPriceRows(items) {
   if (!items.length) return '';
   return `
     <div class="book-item-unit-prices mt-2 pt-2 border-t border-slate-600 space-y-1.5">
-      <div class="text-[11px] font-bold text-slate-400 mb-1">항목별 평균 권당 단가</div>
+      <div class="text-xs font-bold text-slate-400 mb-1">항목별 평균 권당 단가</div>
       ${items.map(item => `
         <div class="flex justify-between gap-3 text-xs text-slate-300">
           <span class="truncate max-w-[170px]">${escapeTextForHtml(item.title)}</span>

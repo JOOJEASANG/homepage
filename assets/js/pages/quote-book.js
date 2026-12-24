@@ -22,11 +22,12 @@ import { uniqueUploadName } from "./shared/chat-upload-session.js";
 import { validateUploadFiles } from "../file-upload-policy.js";
 import {hasStudioHandoff,studioAttachmentReady,clearStudioHandoff} from "./print-studio/handoff.js";
 import { resolveQuoteSaveDestination } from "./shared/quote-save-redirect.js";
+import { readWholeNumber, safeUploadName, confirmSavedGuest, sendOrderFiles } from "./shared/order-submission.js";
 import { hasAutomaticEstimatePrice, convertSavedEstimateToOrder, showEstimateCompletedLayer, confirmEstimateIntent } from "./shared/estimate-quick-order.js?v=20261125-estimate-guide";
 import { getSaddleSectionMetrics } from "./quote-book/saddle-calculator.js";
 import { getPerfectInnerPricingMultiplier, getPerfectBindingMetrics } from "./quote-book/perfect-calculator.js";
 import { getWireCoverCost, getWireCoverPrintedSides, getWireCoverPrintImpressions, getWireInnerPricingMultiplier, getWireBindingMetrics, isWireBindingAllowed } from "./quote-book/wire-calculator.js?v=20261021-wire-duplex-cover-v2";
-import { findPriceTier, findBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics } from "./quote-book/calculator-utils.js?v=20261030-a5-impressions";
+import { findPriceTier, findBindingPriceTier, matchBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics } from "./quote-book/calculator-utils.js?v=20261030-a5-impressions";
 import { countStapleSheetsPerCopy, canStapleSheets, normalizeStapleSelection, STAPLE_MAX_SHEETS_PER_COPY, STAPLE_POSITIONS } from "./quote-book/staple-utils.js?v=20261030-staple-limit";
 import { generateBookReceiptNo } from "./quote-book/quote-id.js";
 import { normalizeContactDigits, formatPhoneHyphen, formatContact, pickContactFromUserData, sha256Hex } from "./quote-book/contact-utils.js";
@@ -210,6 +211,8 @@ const editState = { enabled: false, quoteId: null, adminEdit: isAdminEditSearch(
     try { if (editState.adminEdit) { document.getElementById('submitQuoteBtn')?.querySelector('.btn-text') && (document.getElementById('submitQuoteBtn').querySelector('.btn-text').textContent = '관리자 수정'); } } catch(e) {}
 
     let quoteItemCounter = 0;
+    let manualPriceReasons = [];
+    let orderSaved = false;
     const TEMP_STORAGE_KEY_PREFIX = 'multiQuoteFormData_';
 
     const DOMElements = {
@@ -889,6 +892,7 @@ function applyImagePreviewsToUI(root=document) {
         let finalBreakdownHtml = '';
         const allItemsForSubmission = [];
         const breakdownForLastQuote = [];
+        manualPriceReasons = [];
 
         document.querySelectorAll('.quote-item').forEach((itemEl, index) => {
             updateBindingOptions(itemEl);
@@ -1142,6 +1146,12 @@ function applyImagePreviewsToUI(root=document) {
                 bindingUnitPrice = findBindingPriceTier(bindingTiers, quantity, actualTotalPages) * bindingSizeMultiplier;
                 bindingCost = floorToHundred(bindingUnitPrice * quantity); // 100원 단위 절삭
 
+                if (!matchBindingPriceTier(bindingTiers, quantity, actualTotalPages) && totalInnerPagesSpecified > 0) {
+                    const bindingLabel = getSpecText('bindingType', bindingType);
+                    manualPriceReasons.push(`${bindingLabel} ${actualTotalPages.toLocaleString()}페이지 · ${quantity.toLocaleString()}부`);
+                    itemBreakdownHtml += `<li><div class="flex justify-between"><span class="text-slate-700">- 제본 (${bindingLabel})</span><span class="font-bold text-amber-700">별도 문의</span></div></li>`;
+                }
+
                 if (bindingCost > 0) {
                     itemBreakdownHtml += `<li><div class="flex justify-between"><span class="text-slate-700">- 제본 (${getSpecText('bindingType', bindingType)} / ${bindingDirectionLabels[bindingDirection] || '세로좌철'})</span><span class="text-slate-500 text-xs">${Math.round(bindingUnitPrice).toLocaleString()}원/부</span></div><div class="flex justify-end font-medium text-slate-800">${bindingCost.toLocaleString()}원</div></li>`;
                 }
@@ -1176,7 +1186,7 @@ function applyImagePreviewsToUI(root=document) {
                     ? `중철 출력 (4p/장, 양면 2인쇄면/장) · 권당 ${innerSheetsPerCopy.toLocaleString()}장 × ${quantity.toLocaleString()}부${saddleHasRoundedSection ? ' · 구간별 4p 미만 올림' : ''}`
                     : `단면 ${simplexSheetsPerCopy.toLocaleString()}장/부 × ${quantity.toLocaleString()}부 = ${(simplexSheetsPerCopy * quantity).toLocaleString()}장<br>양면 ${duplexSheetsPerCopy.toLocaleString()}장/부 × ${quantity.toLocaleString()}부 = ${(duplexSheetsPerCopy * quantity).toLocaleString()}장`;
                 const interleafNote = interleafSheets > 0 ? '<br>간지 장수 별도' : '';
-                itemBreakdownHtml += `<li class="mt-2 pt-2 border-t border-slate-100"><div class="flex justify-between items-center"><span class="text-slate-600 font-medium">내지 인쇄 총 장수</span><span class="font-bold text-brand-600">${totalInnerSheets.toLocaleString()}장</span></div><div class="text-right text-[11px] text-slate-500 mt-0.5 leading-relaxed">${sheetDetails}${interleafNote}</div></li>`;
+                itemBreakdownHtml += `<li class="mt-2 pt-2 border-t border-slate-100"><div class="flex justify-between items-center"><span class="text-slate-600 font-medium">내지 인쇄 총 장수</span><span class="font-bold text-brand-600">${totalInnerSheets.toLocaleString()}장</span></div><div class="text-right text-xs text-slate-500 mt-0.5 leading-relaxed">${sheetDetails}${interleafNote}</div></li>`;
             }
 
             if (bindingType === 'none' && itemEl.querySelector('.stapleEnabled')?.checked) {
@@ -1215,17 +1225,15 @@ function applyImagePreviewsToUI(root=document) {
 
             grandTotalPrice += itemTotalPrice;
 
+            const severalItems = document.querySelectorAll('.quote-item').length > 1;
             finalBreakdownHtml += `
-                <div class="bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
-                    <div class="flex justify-between items-center mb-2 pb-2 border-b border-slate-100">
-                        <span class="font-bold text-slate-800 truncate pr-2" style="max-width: 150px;">${sanitizeHTML(orderName) || '품명 없음'}</span>
-                        <span class="text-xs font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded">${quantity.toLocaleString()}부</span>
+                <div class="${severalItems ? 'pb-3 border-b border-slate-200' : ''}">
+                    <div class="flex justify-between gap-3 mb-1 font-bold text-slate-800">
+                        <span class="truncate">${sanitizeHTML(orderName) || (severalItems ? `${index + 1}번째 책` : '책')}</span>
+                        <span class="shrink-0">${quantity.toLocaleString()}부</span>
                     </div>
                     ${itemBreakdownHtml ? `<ul class="space-y-1">${itemBreakdownHtml}</ul>` : ''}
-                    <div class="mt-2 pt-2 border-t border-slate-100 flex justify-between items-center">
-                        <span class="text-xs text-slate-500">항목 합계</span>
-                        <span class="font-bold text-slate-900">${Math.round(itemTotalPrice).toLocaleString()}원</span>
-                    </div>
+                    ${severalItems ? `<div class="mt-2 flex justify-between font-bold text-slate-900"><span>소계</span><span>${Math.round(itemTotalPrice).toLocaleString()}원</span></div>` : ''}
                 </div>
             `;
 
@@ -1242,28 +1250,33 @@ function applyImagePreviewsToUI(root=document) {
         const grandTotalPriceCut = cut10(grandTotalPrice);
         const grandTotalSupplyPrice = cut10(grandTotalPriceCut / 1.1);
         const grandTotalVat = grandTotalPriceCut - grandTotalSupplyPrice;
-        DOMElements.priceBreakdownEl.dataset.quoteTotal = String(grandTotalPriceCut);
+        const needsManualPrice = manualPriceReasons.length > 0;
+        DOMElements.priceBreakdownEl.dataset.quoteTotal = needsManualPrice ? '' : String(grandTotalPriceCut);
 
-        if (finalBreakdownHtml) {
-            finalBreakdownHtml += `
-                <div class="bg-slate-800 p-4 rounded-lg text-white mt-4 shadow-lg">
-                    <div class="flex justify-between text-xs text-slate-300 mb-1"><span>공급가액</span><span>${grandTotalSupplyPrice.toLocaleString()}원</span></div>
-                    <div class="flex justify-between text-xs text-slate-300 mb-3 border-b border-slate-600 pb-2"><span>부가세 (10%)</span><span>${grandTotalVat.toLocaleString()}원</span></div>
-                    <div class="flex justify-between items-center">
-                        <span class="font-bold">최종 결제 금액</span>
-                        <span class="text-xl font-bold text-brand-300">${grandTotalPriceCut.toLocaleString()}원</span>
-                    </div>
-                    ${totalQuantityAll > 0 ? `<div class="mt-2 pt-2 border-t border-slate-600 flex justify-end"><span class="text-xs text-slate-400">권당 단가 <span class="font-bold text-slate-200">${(Math.round(grandTotalPriceCut / totalQuantityAll / 10) * 10).toLocaleString()}원</span> × <span class="font-bold text-slate-200">${totalQuantityAll.toLocaleString()}부</span></span></div>` : ''}
-                </div>`;
-            DOMElements.priceBreakdownEl.innerHTML = finalBreakdownHtml;
+        // 합계를 먼저 크게 보여 주고, 자세한 계산은 필요할 때 펼쳐 봅니다.
+        const summaryEl = DOMElements.priceBreakdownEl;
+        const detailsOpen = Boolean(summaryEl.querySelector('.price-details')?.open);
+        const detailsHtml = `<details class="price-details"${detailsOpen ? ' open' : ''}><summary>계산 내역 보기</summary><div class="price-details__body">${finalBreakdownHtml}</div></details>`;
+        if (!finalBreakdownHtml) {
+            summaryEl.innerHTML = '<p class="order-note">사양을 고르면 예상 금액이 나옵니다.</p>';
+        } else if (needsManualPrice) {
+            // 일부 금액만 더한 합계를 최종 금액처럼 보여 주지 않습니다.
+            summaryEl.innerHTML = `<div class="price-total is-manual"><span>예상 금액</span><strong>별도 문의</strong>
+                <small>자동으로 계산할 수 없는 사양입니다. "견적만 확인"으로 보내 주시면 담당자가 금액을 알려 드립니다.</small></div>${detailsHtml}`;
         } else {
-            DOMElements.priceBreakdownEl.innerHTML = `<li class="flex flex-col items-center justify-center py-8 text-slate-400 gap-2"><i class="fas fa-mouse-pointer text-2xl opacity-50"></i><span>옵션을 선택하면 견적이 계산됩니다.</span></li>`;
+            const unitPrice = totalQuantityAll > 0 ? Math.round(grandTotalPriceCut / totalQuantityAll / 10) * 10 : 0;
+            summaryEl.innerHTML = `<div class="price-total"><span>예상 금액</span><strong>${grandTotalPriceCut.toLocaleString()}원</strong>
+                <small>부가세 포함${totalQuantityAll > 1 ? ` · 한 부에 약 ${unitPrice.toLocaleString()}원` : ''}</small></div>
+                ${detailsHtml.replace('</div></details>', `<div class="pt-2 border-t border-slate-200">
+                    <div class="flex justify-between"><span>공급가액</span><span>${grandTotalSupplyPrice.toLocaleString()}원</span></div>
+                    <div class="flex justify-between"><span>부가세</span><span>${grandTotalVat.toLocaleString()}원</span></div>
+                </div></div></details>`)}`;
         }
 
         const firstItemName = document.querySelector('.quote-item .orderName')?.value || '복수 견적';
         const allRemarks = Array.from(document.querySelectorAll('.quote-item .remarks')).map((el, i) => { const orderName = el.closest('.quote-item').querySelector('.orderName').value || `항목 ${i + 1}`; return el.value ? `[${orderName}]: ${el.value}` : ''; }).filter(Boolean).join('\n\n');
         
-        lastCalculatedQuote = { orderName: firstItemName, items: JSON.stringify(allItemsForSubmission), supplyPrice: grandTotalSupplyPrice, vat: grandTotalVat, finalPrice: grandTotalPriceCut, quantity: allItemsForSubmission.reduce((sum, item) => sum + item.quantity, 0), remarks: allRemarks, breakdown: breakdownForLastQuote };
+        lastCalculatedQuote = { orderName: firstItemName, items: JSON.stringify(allItemsForSubmission), supplyPrice: needsManualPrice ? 0 : grandTotalSupplyPrice, vat: needsManualPrice ? 0 : grandTotalVat, finalPrice: needsManualPrice ? 0 : grandTotalPriceCut, quantity: allItemsForSubmission.reduce((sum, item) => sum + item.quantity, 0), remarks: allRemarks, breakdown: breakdownForLastQuote };
         // ✅ 계산 완료 시 캐시 저장(로그인/리로드 대비)
         writeLastQuoteCache(lastCalculatedQuote, __LAST_QUOTE_CACHE_KEY_BOOK);
     }
@@ -1290,16 +1303,63 @@ function applyImagePreviewsToUI(root=document) {
 
     let __QUOTE_SUBMIT_LOCK = false;
 
+    // 수량·페이지에 빈칸, 0, 음수, 소수점이 있으면 어디를 고칠지 알려 줍니다.
+    function findInvalidCount() {
+        for (const item of document.querySelectorAll('.quote-item')) {
+            const quantityInput = item.querySelector('.quantity');
+            if (readWholeNumber(quantityInput?.value) === null) {
+                return { input: quantityInput, message: '수량은 1 이상의 정수로 입력해 주세요.' };
+            }
+            const pageInputs = Array.from(item.querySelectorAll('.inner-section .innerPages'));
+            const badPages = pageInputs.find(input => readWholeNumber(input.value) === null);
+            if (badPages) return { input: badPages, message: '내지 페이지는 1 이상의 정수로 입력해 주세요.' };
+            const interleafSection = item.querySelector('.interleaf-section');
+            const interleafInput = item.querySelector('.interleafSheets');
+            if (interleafInput && interleafSection && !interleafSection.classList.contains('hidden')
+                && interleafInput.value.trim() !== '' && readWholeNumber(interleafInput.value, { min: 0 }) === null) {
+                return { input: interleafInput, message: '간지 장수는 0 이상의 정수로 입력해 주세요.' };
+            }
+        }
+        return null;
+    }
+
+    function blockInvalidCounts() {
+        const invalid = findInvalidCount();
+        if (!invalid) return false;
+        invalid.input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        invalid.input?.focus({ preventScroll: true });
+        showToast(invalid.message, 'error');
+        return true;
+    }
+
+    // 단가표에 없는 제본은 0원으로 주문되지 않게 막고, 새 견적 요청만 받습니다.
+    function blockUnpricedOrder(requestType) {
+        if (!manualPriceReasons.length || (requestType === 'estimate' && !editState.enabled)) return false;
+        DOMElements.priceBreakdownEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        let message = '자동으로 금액을 계산할 수 없는 사양입니다. "견적만 확인"으로 보내 주시면 담당자가 금액을 알려 드립니다.';
+        if (editState.adminEdit) message = `제본 단가표에 맞는 구간이 없습니다. 책자 단가관리에서 먼저 추가해 주세요. (${manualPriceReasons[0]})`;
+        else if (editState.enabled) message = '자동으로 금액을 계산할 수 없는 사양이라 여기서는 수정할 수 없습니다. 주문 조회에서 담당자에게 문의해 주세요.';
+        showToast(message, 'error', 6000);
+        return true;
+    }
+
     // ── 견적 접수 버튼 핸들러 ────────────────────────────────
     // 제출 버튼 클릭 → 관리자 수정 / 기존 세션 / 신규 비회원 접수 분기 처리
+    function openGuestForm() {
+        DOMElements.signupForm?.reset();
+        DOMElements.signupModal.classList.remove('hidden');
+        document.getElementById('signup-name')?.focus();
+    }
+
     async function handleQuoteSubmit(requestType = 'order') {
-        if (__QUOTE_SUBMIT_LOCK) return;
+        if (__QUOTE_SUBMIT_LOCK || orderSaved) return;
         setSubmissionIntent(requestType);
         __QUOTE_SUBMIT_LOCK = true;
         try {
         let isValid = true;
         document.querySelectorAll('.quote-item .orderName').forEach(input => { if (!input.value.trim()) { isValid = false; input.focus(); } });
         if (!isValid) { showToast('각 견적 항목의 품명을 모두 입력해주세요.', 'error'); return; }
+        if (blockInvalidCounts()) return;
         const missingBinding = Array.from(document.querySelectorAll('.quote-item')).find(item => !item.querySelector('.bindingType')?.value);
         if (missingBinding) {
             missingBinding.querySelector('.binding-options')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1319,7 +1379,7 @@ function applyImagePreviewsToUI(root=document) {
         const validation = validateUploadFiles(DOMElements.attachmentsInput?.files);
         if (!validation.ok) { showToast(validation.message,'error'); return; }
         calculateQuote();
-
+        if (blockUnpricedOrder(requestType)) return;
 
         // ✅ 관리자 수정 모드(edit=1&adminEdit=1): 접수정보 입력 모달 없이 바로 '수정' 저장
         // - 기존 문서의 고객 정보(회원/비회원)를 그대로 사용하여 새 접수가 생성되지 않게 함
@@ -1377,6 +1437,12 @@ function applyImagePreviewsToUI(root=document) {
             const guestSession = readGuestSubmitSession();
             // 비회원(익명) 로그인 상태이고, 필수 정보가 있으면 바로 진행
             if ((!currentUser || currentUser.isAnonymous) && guestSession.lookupKey && guestSession.name && guestSession.contact) {
+                // 새 접수는 본인 정보가 맞는지 확인합니다. 기존 견적 수정은 이미 정해진 주문자를 그대로 씁니다.
+                if (!editState.enabled) {
+                    const choice = await confirmSavedGuest({ name: guestSession.name, contact: guestSession.contact, requestType });
+                    if (!choice) return;
+                    if (choice === 'other') { openGuestForm(); return; }
+                }
                 await ensureGuestAuth();
                 await submitQuoteRequest(null, guestSession.name, guestSession.contact, '', {
                     isGuest: true,
@@ -1466,6 +1532,7 @@ DOMElements.signupModal.classList.remove('hidden');
             showToast('견적 정보가 계산되지 않았습니다. 다시 시도해주세요.', 'error'); 
             return false; 
         }
+        if (blockInvalidCounts() || blockUnpricedOrder(opts.requestType || pendingRequestType)) return false;
 
         // Firestore requires guestUid to equal the authenticated request UID.
         // Resolve anonymous auth before constructing the quote payload.
@@ -1582,32 +1649,24 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
                     if(created.existed){ console.warn('Duplicate auto-submit prevented (existing doc)', savedDocId); }
             }
 
-            const files = Array.from(DOMElements.attachmentsInput?.files || []);
-            if (files.length > 0) {
-                const uploads = await Promise.all(files.map(async (file) => {
-                    const safeName = file.name.replace(/[^a-zA-Z0-9._-가-힣\s]/g, '_');
-                    const path = `quotes/${savedDocId}/attachments/${uniqueUploadName(safeName)}`;
+            // 여기부터는 주문이 이미 저장된 상태입니다. 다시 접수하지 않고 남은 일만 처리합니다.
+            orderSaved = true;
+            const fileResult = await sendOrderFiles({
+                files: DOMElements.attachmentsInput?.files || [],
+                existing: existingAttachments,
+                uploadOne: async (file) => {
+                    const path = `quotes/${savedDocId}/attachments/${uniqueUploadName(safeUploadName(file.name))}`;
                     const r = storageRef(storage, path);
                     await uploadBytes(r, file);
                     const url = await getDownloadURL(r);
                     return { name: file.name, url, path, size: file.size, type: file.type || '' };
-                }));
-                const merged = (existingAttachments || []).concat(uploads);
-                try {
-                    await updateDoc(doc(db, "quotes", savedDocId), { attachments: merged });
-                } catch (e) {
-                    // updateDoc가 권한/존재 문제 등으로 실패할 수 있어 setDoc(merge)로 한 번 더 시도
-                    console.warn('updateDoc attachments failed, retry with setDoc(merge):', e);
-                    try {
-                        await setDoc(doc(db, "quotes", savedDocId), { attachments: merged }, { merge: true });
-                    } catch (e2) {
-                        console.warn('Failed to save attachments metadata (setDoc merge)', e2);
-                        if(hasStudioHandoff('book'))throw e2;
-                    }
-                }
-                if(hasStudioHandoff('book'))await clearStudioHandoff('book');
+                },
+                saveAttachments: (attachments) => updateDoc(doc(db, "quotes", savedDocId), { attachments }),
+            });
+            if (fileResult.uploaded && fileResult.complete && hasStudioHandoff('book')) {
+                try { await clearStudioHandoff('book'); } catch (error) { console.warn('임시 파일 정리 실패', error); }
             }
-            
+
             const tempStorageKey = getTempStorageKey();
             if (tempStorageKey) localStorage.removeItem(tempStorageKey);
             
@@ -1655,7 +1714,8 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
                 });
                 return true;
             }
-            showToast(returnToAdmin ? '관리자 견적 수정이 저장되었습니다.' : (editState.enabled ? '견적이 수정되었습니다.' : '주문이 접수되었습니다.'), 'success');
+            const doneMessage = returnToAdmin ? '관리자 견적 수정이 저장되었습니다.' : (editState.enabled ? '견적이 수정되었습니다.' : '주문이 접수되었습니다.');
+            showToast(fileResult.complete ? doneMessage : `${doneMessage} 남은 파일은 주문 조회에서 보내 주세요.`, 'success');
             setTimeout(() => {
                  window.location.href = destination;
             }, 1500);
@@ -1663,6 +1723,12 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
 
         } catch (error) {
             console.error("Failed to save quote request: ", error);
+            if (orderSaved) {
+                // 주문은 저장됐고 화면 정리만 실패했습니다. 다시 접수하게 하지 않고 주문 조회로 보냅니다.
+                showToast('접수되었습니다. 주문 조회로 이동합니다.', 'success');
+                setTimeout(() => { window.location.href = 'mypage.html'; }, 1500);
+                return true;
+            }
             if (error.code === 'permission-denied') {
                 // ✅ 자동접수 플로우에서 중복 트리거/동시 호출이 발생하면
                 //    1회는 정상 접수되고, 나머지는 권한/경합 오류로 실패할 수 있습니다.
@@ -1672,7 +1738,7 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
                     const inflight = sessionStorage.getItem('autoSubmitBookInFlight');
                     const done = sessionStorage.getItem('autoSubmitBookDone');
                     const consumed = sessionStorage.getItem('__AUTO_SUBMIT_BOOK_CONSUMED');
-                    if ((rid && (done === rid || inflight === rid)) || consumed === '1') {
+                    if (rid && (done === rid || inflight === rid || consumed === '1')) {
                         return; // 조용히 종료
                     }
                 } catch(e) {}
@@ -1680,14 +1746,14 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
             } else {
                 showToast('접수 중 오류가 발생했습니다. 다시 시도해주세요.', 'error');
             }
-            DOMElements.submitQuoteBtn.disabled = false;
             return false;
         } finally {
             // 견적 완료 레이어가 표시되더라도 기본 주문접수 버튼이 회전 아이콘으로 남지 않게 합니다.
-            DOMElements.submitQuoteBtn.disabled = false;
+            // 저장이 끝난 주문은 화면이 넘어갈 때까지 다시 누를 수 없습니다.
+            DOMElements.submitQuoteBtn.disabled = orderSaved;
             DOMElements.submitQuoteBtn.innerHTML = editState.enabled
                 ? (editState.adminEdit ? '<i class="fas fa-pen-to-square mr-2"></i>관리자 수정 저장' : '<i class="fas fa-pen-to-square mr-2"></i>견적 수정')
-                : '<i class="fas fa-paper-plane mr-2"></i>주문 접수 및 작업 요청';
+                : '주문 접수 및 작업 요청';
         }
     }
 
@@ -1963,7 +2029,39 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
 
     // ── 페이지 초기화 ─────────────────────────────────────────
     // Firebase Auth 상태 확인 → 편집 모드 설정 → 단가 데이터 로드 → 이벤트 바인딩
+    async function applySignedInUser(user) {
+        currentUser = user;
+        if (!user || user.isAnonymous) {
+            sessionStorage.removeItem('userName');
+            document.getElementById('guest-lookup-open')?.classList.remove('hidden');
+            DOMElements.tabGuestBtn?.classList.remove('hidden');
+            return;
+        }
+        const userDocSnap = await getDoc(doc(db, "users", user.uid));
+        if (!userDocSnap.exists()) return;
+        currentUser = { uid: user.uid, ...userDocSnap.data() };
+        const name = (currentUser.name || currentUser.displayName || "").trim();
+        if (name) sessionStorage.setItem('userName', name);
+        // 회원 로그인 상태에서는 비회원 조회와 비회원 탭을 숨깁니다.
+        document.getElementById('guest-lookup-open')?.classList.add('hidden');
+        DOMElements.tabGuestBtn?.classList.add('hidden');
+        DOMElements.guestTab?.classList.add('hidden');
+        try { setModalTab('member'); } catch (_) {}
+    }
+
+    // 접수 후 뒤로 가기로 돌아오면 새 견적으로 다시 시작합니다.
+    window.addEventListener('pageshow', (event) => { if (event.persisted && orderSaved) window.location.reload(); });
+
+    let pageStarted = false;
     async function initializePage(user) {
+        if (pageStarted) {
+            // 접수 중 익명 인증이 완료되거나 다른 탭에서 로그인한 경우입니다.
+            // 입력 중인 견적과 버튼 연결은 그대로 두고 사용자 정보만 바꿉니다.
+            await applySignedInUser(user);
+            window.updateAuthLabels?.();
+            return;
+        }
+        pageStarted = true;
         currentUser = user;
         // 로그인 전환 직후 initializePage가 중복 호출되는 경우가 있어
         // autoSubmitBook은 페이지 1회 로드당 1번만 소비하도록 가드한다.
@@ -1977,34 +2075,7 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
             localStorage.removeItem('autoSubmitBook');
         }
         try {
-            if (currentUser && !currentUser.isAnonymous) {
-                const userDocRef = doc(db, "users", currentUser.uid);
-                const userDocSnap = await getDoc(userDocRef);
-                if (userDocSnap.exists()) {
-                    currentUser = { uid: currentUser.uid, ...userDocSnap.data() };
-                    // DOMElements.welcomeMessage.textContent = `${__displayNameForHeader(currentUser)}님`; // [Remove] Handled by updateAuthLabels
-                    // Save name for global script
-                    const name = (currentUser.name || currentUser.displayName || "").trim();
-                    if(name) sessionStorage.setItem('userName', name);
-                    // 회원 로그인 상태에서는 '비회원조회' 및 비회원 탭 숨김
-                    try{
-                        document.getElementById('guest-lookup-open')?.classList.add('hidden');
-                        DOMElements.tabGuestBtn?.classList.add('hidden');
-                        DOMElements.guestTab?.classList.add('hidden');
-                        setModalTab('member');
-                    }catch(e){}
-
-                }
-            } else {
-                // DOMElements.welcomeMessage.textContent = ''; // [Remove] Handled by updateAuthLabels
-                // DOMElements.welcomeMessage.classList.add('hidden');
-                sessionStorage.removeItem('userName');
-            try{
-                document.getElementById('guest-lookup-open')?.classList.remove('hidden');
-                DOMElements.tabGuestBtn?.classList.remove('hidden');
-            }catch(e){}
-
-            }
+            await applySignedInUser(user);
 
             await loadUnitPriceConfig();
             await loadImagePreviews();

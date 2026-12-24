@@ -4,266 +4,112 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex">
-  <title>단가 설정 (디지털 인쇄) | 그린오피스</title>
+  <title>디지털출력 단가 | 그린오피스</title>
   <link rel="icon" href="favicon.ico" />
 
-  <link rel="stylesheet" href="assets/css/tailwind.css?v=20261006">
+  <link rel="stylesheet" href="assets/css/tailwind.css?v=20261224-renewal">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <style>
-    body { font-family: 'Pretendard', sans-serif; background:#f8fafc; color:#334155; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius: 4px; }
-  
-    /* 뷰어 스타일 (가이드안내 에디터와 동일) */
-    .ql-view-content h1 { font-size: 1.6em; font-weight: 800; color: #1e293b; margin: 0.8em 0 0.5em; line-height: 1.3; }
-    .ql-view-content h2 { font-size: 1.3em; font-weight: 700; color: #334155; margin: 1em 0 0.5em; border-left: 4px solid #16a34a; padding-left: 10px; }
-    .ql-view-content p { margin-bottom: 0.8em; line-height: 1.7; color: #475569; word-break: keep-all; }
-    .ql-view-content ul, .ql-view-content ol { padding-left: 1.4em; margin-bottom: 1em; color: #475569; }
-    .ql-view-content ul { list-style-type: disc; }
-    .ql-view-content ol { list-style-type: decimal; }
-    .ql-view-content img { border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); max-width: 100%; margin: 1rem 0; }
-    .ql-view-content blockquote { border-left: 3px solid #cbd5e1; background: #f8fafc; padding: 0.8rem; margin: 1rem 0; color: #64748b; font-size: 0.95em; }
-    .ql-view-content strong { color: #0f172a; font-weight: 700; }
-
-    /* 에디터 placeholder */
-    #wg-content-editor:empty:before { content: attr(data-placeholder); color: #cbd5e1; }
-    #wg-content-editor ul { list-style: disc; padding-left: 1.25rem; }
-    #wg-content-editor ol { list-style: decimal; padding-left: 1.25rem; }
-    #wg-content-editor img { max-width: 100%; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin: 0.75rem 0; }
-
-    /* ✅ 안내문 에디터 UX 개선
-       - 긴 글 작성 시 에디터가 페이지 전체를 밀어내지 않도록 max-height 부여(내부 스크롤)
-       - 툴바는 스크롤해도 상단에 고정(sticky)
-       - 전체화면 편집 모드 지원
-    */
-    #wg-content-editor { max-height: 520px; overflow-y: auto; }
-    @media (max-width: 640px){
-      #wg-content-editor { max-height: 420px; }
-    }
-    .wg-editor-toolbar { position: sticky; top: 0; z-index: 50; background: rgba(248,250,252,0.95); backdrop-filter: blur(6px); }
-
-    /* 전체화면 모드 */
-    body.wg-fullscreen { overflow: hidden; }
-    body.wg-fullscreen #guideEditorWrap { position: fixed; inset: 0; z-index: 9999; background: #ffffff; padding: 16px; overflow: auto; }
-    body.wg-fullscreen #guideEditorWrap .wg-fullscreen-card { max-width: 1100px; margin: 0 auto; }
-    body.wg-fullscreen #wg-content-editor {
-      max-height: none;
-      height: calc(100vh - 240px);
-      min-height: 320px;
-      overflow-y: auto;
-    }
-    @media (max-width: 640px){
-      body.wg-fullscreen #wg-content-editor { height: calc(100vh - 260px); }
-    }
-
-  </style>
     <script src="assets/js/naver-analytics.js" defer></script>
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261210-contrast">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
     <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
     <script>
       if (window.parent !== window && new URLSearchParams(location.search).get('embed') === 'admin') {
         document.documentElement.dataset.adminEmbedded = '1';
       }
     </script>
-    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261210-contrast">
+    <link rel="stylesheet" href="assets/css/admin-price-workspace.css?v=20261224-renewal">
 </head>
-<body data-page="quote-print-price" class="antialiased">
-  <div class="max-w-6xl mx-auto px-4 py-6">
-    <div class="price-toolbar flex items-center justify-between gap-3 mb-5">
-      <div>
-        <h1 class="text-xl font-extrabold text-slate-800">디지털 인쇄 단가관리</h1>
-        <p class="text-sm text-slate-500 mt-1">기준단가: <b>A4 · 1면 · 200g</b> / 자동계산: 두께계수 + 사이즈계수(하한 포함) + 단면·양면</p>
-      </div>
-      <div class="flex gap-2">
-        <button id="reloadBtn" class="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-50">
-          <i class="fa-solid fa-rotate-right mr-1"></i>불러오기
-        </button>
-        <button id="addTierBtn" disabled class="px-4 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-50">
-          <i class="fa-solid fa-plus mr-1"></i>매수 추가
-        </button>
-        <button id="saveBtn" disabled class="px-4 py-2 rounded-lg bg-brand-600 text-white font-extrabold hover:bg-brand-700">
-          <i class="fa-solid fa-floppy-disk mr-1"></i>저장
-        </button>
+<body data-page="quote-print-price" class="set-page">
+  <header class="set-head">
+    <div><h1>디지털출력 단가</h1><p>전단·포스터·리플렛 자동 견적에 쓰는 단가입니다.</p></div>
+    <div class="set-links"><a href="admin.html" class="set-btn">관리자 화면으로</a></div>
+  </header>
+  <main class="set-main">
+    <div id="adminWarn" class="set-status hidden" data-tone="error">관리자 로그인이 필요합니다.</div>
+    <div class="set-tabs" aria-label="단가 종류">
+      <button type="button" class="tab-btn active" data-price-tab="base">출력 단가</button>
+      <button type="button" class="tab-btn" data-price-tab="factor">용지·크기·오시</button>
+      <button type="button" class="tab-btn" data-price-tab="guide">견적 안내문</button>
+    </div>
+
+    <div id="print-panel-base">
+      <p class="set-guide"><b>A4 한 면, 200g 용지 1장</b> 단가를 주문 매수별로 정합니다. 다른 용지와 크기는 ‘용지·크기·오시’의 배율을 곱해 계산합니다.</p>
+      <div class="set-grid set-grid-2">
+        <section class="set-box">
+          <h3>스노우지 200g</h3>
+          <div class="tier-head"><span></span><span>매수 이상</span><span>단가(원)</span><span></span></div>
+          <div id="snowBaseWrap"></div>
+          <button id="addTierBtn" type="button" disabled class="set-btn small add-tier-btn"><i class="fas fa-plus"></i>구간 추가</button>
+        </section>
+        <section class="set-box">
+          <h3>아르떼 200g</h3>
+          <div class="tier-head tier-head-2"><span>매수 이상</span><span>단가(원)</span></div>
+          <div id="arteBaseWrap"></div>
+        </section>
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-3 mb-4"><button type="button" id="priceLockBtn" disabled class="px-4 py-2 rounded-lg border border-slate-300 bg-white font-bold">🔒 잠금 해제 (단가 수정)</button><span id="priceLockStatus" class="text-sm font-bold text-slate-700">잠금 상태 · 단가 변경 불가</span></div>
-    <div id="adminWarn" class="hidden mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-bold">
-      관리자 권한이 필요한 페이지입니다.
-    </div>
-
-    <!-- 기준 출력단가 -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-extrabold text-slate-800"><span class="text-brand-600">스노우지</span> 200g 기준 출력단가</h2>
-          <span class="text-xs text-slate-400">A4 · 1면</span>
-        </div>
-        <div id="snowBaseWrap" class="space-y-2"></div>
-      </div>
-
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-base font-extrabold text-slate-800"><span class="text-brand-600">아르떼</span> 200g 기준 출력단가</h2>
-          <span class="text-xs text-slate-400">A4 · 1면</span>
-        </div>
-        <div id="arteBaseWrap" class="space-y-2"></div>
+    <div id="print-panel-factor" class="hidden">
+      <p class="set-guide">200g·A4를 1로 봤을 때의 <b>배율</b>입니다. 예를 들어 1.12는 12% 비싸다는 뜻입니다.</p>
+      <div class="set-grid set-grid-2">
+        <section class="set-box"><h3>스노우지 두께별 배율</h3><div id="snowFactorWrap" class="set-pairs"></div></section>
+        <section class="set-box"><h3>아르떼 두께별 배율</h3><div id="arteFactorWrap" class="set-pairs"></div></section>
+        <section class="set-box"><h3>크기별 배율</h3><div class="set-pairs">
+          <label class="set-pair"><span>A3</span><input id="mulA3" disabled type="number" step="0.01" class="set-input set-num" /></label>
+          <label class="set-pair"><span>A4</span><input id="mulA4" disabled type="number" step="0.01" class="set-input set-num" /></label>
+          <label class="set-pair"><span>A5</span><input id="mulA5" disabled type="number" step="0.01" class="set-input set-num" /></label>
+          <label class="set-pair"><span>B5</span><input id="mulB5" disabled type="number" step="0.01" class="set-input set-num" /></label>
+          <label class="set-pair"><span>최저 배율 (작은 크기)</span><input id="minMul" disabled type="number" step="0.01" class="set-input set-num" /></label>
+        </div></section>
+        <section class="set-box"><h3>오시 (1장당 추가)</h3><div class="set-pairs">
+          <label class="set-pair"><span>1줄</span><span class="set-unit"><input id="oshiOne" disabled type="number" step="1" class="set-input set-num" /><em>원</em></span></label>
+          <label class="set-pair"><span>2줄</span><span class="set-unit"><input id="oshiTwo" disabled type="number" step="1" class="set-input set-num" /><em>원</em></span></label>
+          <label class="set-pair"><span>3줄</span><span class="set-unit"><input id="oshiThree" disabled type="number" step="1" class="set-input set-num" /><em>원</em></span></label>
+        </div><p class="set-desc" style="margin-top:12px">리플렛·카탈로그에 쓰며, 크기 배율이 함께 곱해집니다.</p></section>
       </div>
     </div>
 
-    <!-- 보정계수 & 오시 -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 lg:col-span-2">
-        <h2 class="text-base font-extrabold text-slate-800 mb-3">두께(평량) 보정계수 <span class="text-xs text-slate-400 font-semibold ml-1">(200g = 1.00)</span></h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="border border-slate-200 rounded-xl p-4">
-            <div class="font-extrabold text-slate-800 mb-3">스노우지</div>
-            <div id="snowFactorWrap" class="space-y-2"></div>
-          </div>
-          <div class="border border-slate-200 rounded-xl p-4">
-            <div class="font-extrabold text-slate-800 mb-3">아르떼지</div>
-            <div id="arteFactorWrap" class="space-y-2"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-        <h2 class="text-base font-extrabold text-slate-800 mb-3">사이즈 / 오시</h2>
-
-        <div class="border border-slate-200 rounded-xl p-4 mb-4">
-          <div class="font-bold text-slate-700 mb-2">사이즈 계수</div>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="text-xs text-slate-500 font-bold">A3</label>
-            <input id="mulA3" disabled type="number" step="0.01" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-            <label class="text-xs text-slate-500 font-bold">A4</label>
-            <input id="mulA4" disabled type="number" step="0.01" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-            <label class="text-xs text-slate-500 font-bold">A5</label>
-            <input id="mulA5" disabled type="number" step="0.01" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-            <label class="text-xs text-slate-500 font-bold">B5</label>
-            <input id="mulB5" disabled type="number" step="0.01" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-            <label class="text-xs text-slate-500 font-bold">최소계수</label>
-            <input id="minMul" disabled type="number" step="0.01" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-          </div>
-          <p class="text-[11px] text-slate-400 mt-2">직접입력은 가로·세로가 가장 가까운 표준 규격(A5·B5·A4·B4·A3)을 기준으로 계산합니다. A5는 B5와 동일하며, A5·B5·A4는 A4 계수, B4·A3·12×18in·13×19in은 A3 계수를 적용합니다. 최대 482×330mm.</p>
-        </div>
-
-        <div class="border border-slate-200 rounded-xl p-4">
-          <div class="font-bold text-slate-700 mb-2">오시 단가 (리플렛/카탈로그)</div>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="text-xs text-slate-500 font-bold">1줄</label>
-            <input id="oshiOne" disabled type="number" step="1" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-            <label class="text-xs text-slate-500 font-bold">2줄</label>
-            <input id="oshiTwo" disabled type="number" step="1" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-          
-            <label class="text-xs text-slate-500 font-bold">3줄</label>
-            <input id="oshiThree" disabled type="number" step="1" class="w-full px-3 py-2 border border-slate-200 rounded-lg" />
-          </div>
-          <p class="text-[11px] text-slate-400 mt-2">장당 추가 비용(원). 사이즈계수만큼 자동 반영됩니다.</p>
-        </div>
-      </div>
-    </div>
-    <!-- 디지털 인쇄 안내문 (모두 열람 / 관리자만 편집) -->
-    <div class="mt-6 bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base md:text-lg font-extrabold text-slate-800">
-            <i class="fa-solid fa-circle-info text-brand-600 mr-2"></i>디지털 인쇄 안내문
-          </h2>
-          <p class="text-xs text-slate-500 mt-1">디지털 인쇄 견적 페이지에 모두에게 표시됩니다. (수정은 관리자만)</p>
-        </div>
-      </div>
-
-      <div class="mt-4">
-        <div class="text-xs font-extrabold text-slate-500 mb-2">미리보기</div>
-        <div id="guidePreview" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm leading-relaxed min-h-[120px] ql-view-content"></div>
-      </div>
-
-      <div id="guideEditorWrap" class="mt-4 hidden">
-        <div class="text-xs font-extrabold text-slate-500 mb-2">관리자 편집</div>
-
-        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden wg-fullscreen-card">
-          <div class="wg-editor-toolbar flex flex-wrap items-center gap-1 p-2 bg-slate-50 border-b border-slate-200">
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="bold" title="굵게"><i class="fas fa-bold"></i></button>
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="italic" title="기울임"><i class="fas fa-italic"></i></button>
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-cmd="underline" title="밑줄"><i class="fas fa-underline"></i></button>
-            <span class="h-6 w-px bg-slate-200 mx-1"></span>
-
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="left" title="왼쪽 정렬"><i class="fas fa-align-left"></i></button>
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="center" title="가운데 정렬"><i class="fas fa-align-center"></i></button>
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-align="right" title="오른쪽 정렬"><i class="fas fa-align-right"></i></button>
-            <span class="h-6 w-px bg-slate-200 mx-1"></span>
-
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-list="ul" title="글머리"><i class="fas fa-list-ul"></i></button>
-            <button type="button" class="wg-editor-btn px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" data-list="ol" title="번호"><i class="fas fa-list-ol"></i></button>
-            <span class="h-6 w-px bg-slate-200 mx-1"></span>
-
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] font-bold text-slate-500">크기</span>
-              <select id="wg-font-size" class="border border-slate-200 rounded-md px-2 py-1 text-xs bg-white">
-                <option value="13">작게</option>
-                <option value="14" selected>기본</option>
-                <option value="16">크게</option>
-                <option value="18">아주 크게</option>
-              </select>
-            </div>
-
-            <button type="button" id="wg-insert-image-btn" class="ml-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="이미지 삽입">
-              <i class="fas fa-image mr-1"></i>이미지
-            </button>
+    <div id="print-panel-guide" class="hidden">
+      <p class="set-guide">디지털출력 견적 화면에서 고객에게 보이는 안내문입니다.</p>
+      <div id="guideEditorWrap" class="hidden">
+        <div class="wg-fullscreen-card">
+          <div class="wg-editor-toolbar">
+            <button type="button" class="wg-editor-btn" data-cmd="bold" title="굵게" aria-label="굵게"><i class="fas fa-bold"></i></button><button type="button" class="wg-editor-btn" data-cmd="italic" title="기울임" aria-label="기울임"><i class="fas fa-italic"></i></button><button type="button" class="wg-editor-btn" data-cmd="underline" title="밑줄" aria-label="밑줄"><i class="fas fa-underline"></i></button><span class="wg-sep"></span>
+            <button type="button" class="wg-editor-btn" data-align="left" title="왼쪽 정렬" aria-label="왼쪽 정렬"><i class="fas fa-align-left"></i></button><button type="button" class="wg-editor-btn" data-align="center" title="가운데 정렬" aria-label="가운데 정렬"><i class="fas fa-align-center"></i></button><button type="button" class="wg-editor-btn" data-align="right" title="오른쪽 정렬" aria-label="오른쪽 정렬"><i class="fas fa-align-right"></i></button><span class="wg-sep"></span>
+            <button type="button" class="wg-editor-btn" data-list="ul" title="글머리표" aria-label="글머리표"><i class="fas fa-list-ul"></i></button><button type="button" class="wg-editor-btn" data-list="ol" title="번호 목록" aria-label="번호 목록"><i class="fas fa-list-ol"></i></button><span class="wg-sep"></span>
+            <select id="wg-font-size" aria-label="글자 크기">
+              <option value="13">작게</option>
+              <option value="14" selected>기본</option>
+              <option value="16">크게</option>
+              <option value="18">아주 크게</option>
+            </select>
+            <button type="button" id="wg-insert-image-btn" title="사진 올리기"><i class="fas fa-image"></i> 사진</button>
             <input type="file" id="wg-image-input" accept="image/*" class="hidden" />
-
-            <button type="button" id="wg-insert-url-btn" class="ml-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="이미지 주소로 삽입">
-              <i class="fas fa-link mr-1"></i>링크삽입
-            </button>
-
-            <button type="button" id="wg-fullscreen-btn" class="ml-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700" title="전체화면 편집">
-              <i class="fas fa-up-right-and-down-left-from-center mr-1"></i>전체화면
-            </button>
-
-            <button type="button" id="wg-clear-format-btn" class="ml-auto px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold" title="서식 제거">
-              <i class="fas fa-eraser mr-1"></i>서식 초기화
-            </button>
+            <button type="button" id="wg-insert-url-btn" title="사진 주소로 넣기"><i class="fas fa-link"></i> 사진 주소</button>
+            <button type="button" id="wg-clear-format-btn" title="서식 지우기"><i class="fas fa-eraser"></i> 서식 지우기</button>
+            <button type="button" id="wg-fullscreen-btn" title="크게 보기"><i class="fas fa-up-right-and-down-left-from-center"></i> 크게 보기</button>
           </div>
-
-          <div id="wg-content-editor" contenteditable="true"
-            class="w-full min-h-[260px] p-4 outline-none bg-white text-slate-900 leading-relaxed overflow-y-auto"
-            style="white-space: pre-wrap;"
-            data-placeholder="안내문을 작성하세요..."></div>
+          <div id="wg-content-editor" class="ql-view-content" contenteditable="true" role="textbox" aria-multiline="true" aria-label="견적 안내문" data-placeholder="안내문을 적어 주세요."></div>
         </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="guideRewriteBtn" type="button" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-extrabold hover:bg-slate-50">
-              <i class="fa-solid fa-pen-to-square mr-1"></i>재작성
-            </button>
-            <button id="guideLoadSavedBtn" type="button" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-extrabold hover:bg-slate-50">
-              <i class="fa-solid fa-rotate mr-1"></i>수정
-            </button>
-            <button id="guideTempSaveBtn" type="button" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 font-extrabold hover:bg-slate-50">
-              <i class="fa-solid fa-box-archive mr-1"></i>임시저장
-            </button>
-          </div>
-
-          <button id="saveGuideBtn" class="px-4 py-2 rounded-lg bg-brand-600 text-white font-extrabold hover:bg-brand-700">
-            <i class="fa-solid fa-floppy-disk mr-1"></i>안내문 저장
-          </button>
+        <div class="set-savebar">
+          <button id="guideRewriteBtn" type="button" class="set-btn">모두 지우기</button>
+          <button id="guideLoadSavedBtn" type="button" class="set-btn">저장된 내용 불러오기</button>
+          <button id="guideTempSaveBtn" type="button" class="set-btn">임시저장</button>
+          <button id="saveGuideBtn" type="button" class="set-btn primary">안내문 저장</button>
         </div>
       </div>
-
-      <div id="guideEditHint" class="mt-3 text-[11px] text-slate-400 hidden">
-        * 관리자 편집은 주소 뒤에 <span class="font-bold">?adminEdit=1</span> 로 접속하면 활성화됩니다.
-      </div>
+      <details id="guidePreviewWrap" class="set-card"><summary>지금 고객에게 보이는 안내문</summary><div id="guidePreview" class="ql-view-content"></div></details>
+      <p id="guideEditHint" class="set-desc hidden">관리자 화면의 ‘디지털출력 단가’ 메뉴로 열면 고칠 수 있습니다.</p>
     </div>
 
-
-    <div class="mt-6 text-xs text-slate-400">
-      <div>※ 저장 위치: Firestore <code class="px-1 py-0.5 bg-slate-100 rounded">settings/unitPriceConfig</code></div>
-      <div>※ 디지털 인쇄 견적은 <b>총비용(부가세 포함)</b>을 <b>천원단위 반올림</b>하여 표시합니다.</div>
+    <div id="print-price-savebar" class="set-savebar">
+      <p id="priceLockStatus" class="set-status" role="status">단가를 불러오는 중입니다.</p>
+      <button id="reloadBtn" type="button" class="set-btn hidden">단가 다시 불러오기</button>
+      <button id="priceLockBtn" type="button" disabled class="set-btn">단가 수정</button>
+      <button id="saveBtn" type="button" disabled class="set-btn primary hidden">저장</button>
     </div>
-  </div>
-
-
+  </main>
 
 <script>
 /** 권한/보안 흐름 고정 v5 (수정5차)
@@ -601,6 +447,6 @@
 
 
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-  <script type="module" src="assets/js/pages/quote-print-price.js"></script>
+  <script type="module" src="assets/js/pages/quote-print-price.js?v=20261224-renewal"></script>
 </body>
 </html>

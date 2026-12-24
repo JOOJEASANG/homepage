@@ -3,7 +3,7 @@
 //
 // 목적:
 //   - 관리자 로그인 후 책자/제본, 디지털출력 페이지로 직접 이동 가능
-//   - 관리자 페이지 PC/모바일 메뉴에 견적 계산 바로가기 제공
+//   - 관리자 페이지의 견적 계산 메뉴는 admin.html 에 있습니다(여기서 만들지 않음)
 //   - 기존 고객 견적 수정(adminEdit) 흐름과 관리자 계산 전용(adminPricing) 흐름 연결
 //   - 디지털인쇄 계열 표시명을 디지털출력으로 통일
 //   - 실제 관리자 전용 하청 계산 UI는 Firestore role을 다시 검증한 뒤 표시
@@ -137,53 +137,6 @@ function normalizeDigitalOutputLabels(root = document.body) {
   }
 }
 
-function makeDesktopShortcut(href, iconClass, label, id) {
-  const anchor = document.createElement('a');
-  anchor.id = id;
-  anchor.href = adminQuoteHref(href);
-  anchor.className = 'nav-btn';
-  anchor.setAttribute('data-admin-quote-shortcut', '1');
-  anchor.innerHTML = `<i class="${iconClass} mr-1.5"></i>${label}`;
-  return anchor;
-}
-
-function ensureAdminShortcutLinks() {
-  if (currentFile() !== 'admin.html' || !isCachedAdmin()) return;
-
-  const topNav = document.getElementById('top-nav-bar');
-  if (topNav && !document.getElementById('admin-book-quote-shortcut')) {
-    const divider = document.createElement('div');
-    divider.className = 'nav-divider-vertical mx-1';
-    divider.setAttribute('data-admin-quote-shortcut-divider', '1');
-
-    const book = makeDesktopShortcut('quote-book.html', 'fas fa-book', '책자/제본', 'admin-book-quote-shortcut');
-    const print = makeDesktopShortcut('quote-print.html', 'fas fa-print', '디지털출력', 'admin-print-quote-shortcut');
-    const supplier = topNav.querySelector('.admin-supplier-menu');
-    for (const item of [divider, book, print]) topNav.insertBefore(item, supplier);
-  }
-
-  const mobileContent = document.querySelector('.mobile-menu-content');
-  if (mobileContent && !document.getElementById('admin-mobile-quote-shortcuts')) {
-    const wrapper = document.createElement('div');
-    wrapper.id = 'admin-mobile-quote-shortcuts';
-    wrapper.innerHTML = `
-      <div class="mobile-menu-divider"></div>
-      <div class="mobile-menu-section">
-        <div class="mobile-menu-title"><i class="fas fa-calculator mr-2 text-slate-400"></i>견적 계산</div>
-        <a class="mobile-menu-item" data-admin-quote-shortcut="1" href="${adminQuoteHref('quote-book.html')}">
-          <i class="fas fa-book text-slate-400"></i> 책자/제본
-        </a>
-        <a class="mobile-menu-item" data-admin-quote-shortcut="1" href="${adminQuoteHref('quote-print.html')}">
-          <i class="fas fa-print text-slate-400"></i> 디지털출력
-        </a>
-      </div>`;
-
-    const firstSection = mobileContent.querySelector('.mobile-menu-section');
-    if (firstSection) firstSection.insertAdjacentElement('afterend', wrapper);
-    else mobileContent.prepend(wrapper);
-  }
-}
-
 function isAdminPricingMode() {
   try {
     const params = new URLSearchParams(location.search || '');
@@ -267,7 +220,6 @@ function applyAdminPricingModeUi() {
 
 function applyAdminNavigationUi() {
   patchAdminQuoteLinks();
-  ensureAdminShortcutLinks();
   applyAdminReturnControl();
   applyAdminPricingModeUi();
   normalizeDigitalOutputLabels(document.body);
@@ -291,7 +243,6 @@ function watchAdminNavigation() {
     requestAnimationFrame(() => {
       scheduled = false;
       patchAdminQuoteLinks();
-      ensureAdminShortcutLinks();
       applyAdminReturnControl();
       applyAdminPricingModeUi();
     });

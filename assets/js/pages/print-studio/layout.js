@@ -39,7 +39,7 @@ function draw(){
  if(b)rect(root,x-b,y-b,w+2*b,h+2*b,'#64748b','2 2','none','bleed-guide');
  if($('show-trim').checked)rect(root,x,y,w,h,'#dc2626','3 1','none','trim-guide');
  const ps=foldPanels(w,fold,c,n==='back',direction);let offset=0;
- for(const [i,v] of ps.entries()){if($('show-safe').checked)rect(root,x+offset+m,y+m,v-2*m,h-2*m,'#16a34a','2 2','none','safe-guide');offset+=v;
+ for(const [i,v] of ps.entries()){if($('show-safe').checked)rect(root,x+offset+m,y+m,v-2*m,h-2*m,'#147d54','2 2','none','safe-guide');offset+=v;
  if(i<ps.length-1&&$('show-fold').checked)root.append(el('line',{x1:x+offset,x2:x+offset,y1:y,y2:y+h,stroke:'#2563eb','stroke-width':.55,'stroke-dasharray':'3 2',class:'fold-guide'}));}
  }
  const f=slots.front.preview,r=slots.back.preview;if(f&&r&&(Math.abs(f.w-r.w)>.1||Math.abs(f.h-r.h)>.1))warnings.push('앞면과 뒷면의 원본 규격이 다릅니다.');

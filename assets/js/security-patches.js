@@ -153,14 +153,14 @@ function addSharedPatchStyle() {
       align-items:center;
       align-self:flex-end;
       margin:0 3px 2px;
-      font-size:10px;
+      font-size:13px;
       line-height:1;
       white-space:nowrap;
-      color:#94a3b8;
+      color:#55616e;
       font-weight:700;
     }
-    .chat-read-receipt-badge.is-read { color:#2563eb; }
-    .chat-read-receipt-badge.is-unread { color:#94a3b8; }
+    .chat-read-receipt-badge.is-read { color:#147d54; }
+    .chat-read-receipt-badge.is-unread { color:#55616e; }
   `;
   document.head.appendChild(style);
 }
@@ -353,6 +353,8 @@ function initChatReadReceipts() {
   }
 
   function decorate(messages) {
+    // 관리자 화면의 읽음 표시는 chat-read-receipts.js가 맡습니다.
+    if (side === 'admin') return;
     const rows = messageRows();
     if (!rows.length) return;
     const vis = visibleMessages(messages);
@@ -373,7 +375,8 @@ function initChatReadReceipts() {
   }
 
   async function markRead(messages, quoteId) {
-    if (!isModalOpen()) return;
+    // 고객 화면의 읽음 기록은 chat-read-receipts.js가 맡습니다.
+    if (side === 'customer' || !isModalOpen()) return;
     const api = await getFirebase();
     messages.forEach(msg => {
       if (!msg?.id || msg.sender !== other || msg[readFlagForOtherMessages] === true) return;

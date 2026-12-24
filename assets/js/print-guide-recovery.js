@@ -27,6 +27,9 @@ function applyGuideData(data) {
   else el.textContent = guide || "등록된 안내문이 없습니다.";
 
   el.dataset.guideState = "loaded";
+  // 등록된 안내가 없으면 빈 칸을 보여 주지 않습니다.
+  const card = document.getElementById("print-guide-card");
+  if (card) card.hidden = !guideHtml && !guide;
   return true;
 }
 

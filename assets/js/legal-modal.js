@@ -61,7 +61,7 @@ function ensureModal() {
   modal.innerHTML = `
     <div class="legal-modal-panel w-full max-w-3xl max-h-[88vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
       <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
-        <div><p id="legal-modal-badge" class="text-[11px] font-extrabold tracking-widest text-emerald-700 mb-1">GUIDE</p>
+        <div><p id="legal-modal-badge" class="text-xs font-extrabold tracking-widest text-emerald-700 mb-1">GUIDE</p>
           <h2 id="legal-modal-title" class="text-lg md:text-xl font-black text-slate-900">이용안내</h2></div>
         <button id="legal-modal-close" aria-label="안내 창 닫기" type="button" class="w-10 h-10 rounded-full border border-slate-200 bg-white hover:bg-slate-100 text-slate-700">닫기</button>
       </div>
@@ -85,7 +85,7 @@ function ensureModal() {
   css.id = 'legal-modal-styles';
   if (!document.getElementById(css.id)) document.head.appendChild(css);
   const style = document.createElement('style');
-  style.textContent = '.legal-tab{border-color:#e2e8f0;background:white;color:#475569}.legal-tab.active{background:#ecfdf5;color:#047857;border-color:#6ee7b7}';
+  style.textContent = '.legal-tab{border-color:#e2e8f0;background:white;color:#475569}.legal-tab.active{background:#ecfdf5;color:#106646;border-color:#6ee7b7}';
   document.head.appendChild(style);
   return modal;
 }

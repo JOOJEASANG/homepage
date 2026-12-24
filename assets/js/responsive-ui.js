@@ -112,7 +112,7 @@
     const bar = document.createElement('div');
     bar.className = 'mobile-order-bar';
     const quoteOnly = document.getElementById('quoteOnlyBtn');
-    bar.innerHTML = '<button type="button" class="mobile-price" aria-haspopup="dialog"><small>예상금액 · 부가세 포함</small><strong>계산 대기</strong><span class="price-details">상세 ⌃</span></button><div class="mobile-order-actions"><button type="button" class="mobile-quote-only" aria-label="견적만 요청" aria-describedby="estimate-request-guide">견적만 요청</button><button type="button" class="mobile-order-submit">주문 접수</button></div>';
+    bar.innerHTML = '<button type="button" class="mobile-price" aria-haspopup="dialog"><small>예상금액 · 부가세 포함</small><strong>계산 대기</strong><span class="price-details">상세 ⌃</span></button><div class="mobile-order-actions"><button type="button" class="mobile-quote-only" aria-label="견적만 요청" aria-describedby="estimate-request-guide">견적만 확인</button><button type="button" class="mobile-order-submit">주문 접수</button></div>';
     form.after(bar);
     const mobileSubmit = bar.querySelector('.mobile-order-submit');
     const mobileQuoteOnly = bar.querySelector('.mobile-quote-only');
@@ -128,6 +128,7 @@
       const copy = source.cloneNode(true);
       copy.removeAttribute('id');
       copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      copy.querySelectorAll('details').forEach(el => { el.open = true; });
       sheetContent.replaceChildren(copy);
     }
     bar.querySelector('.mobile-price').addEventListener('click', () => { copyBreakdown(); sheet.showModal(); });
@@ -137,6 +138,32 @@
       const rect = sheet.getBoundingClientRect();
       if (event.clientY < rect.top || event.clientY > rect.bottom || event.clientX < rect.left || event.clientX > rect.right) sheet.close();
     });
+    // 파일을 빠뜨린 채 접수하지 않도록 접수 버튼 위와 주문자 정보 창에 첨부 상태를 보여 줍니다.
+    const fileStatus = document.createElement('button');
+    fileStatus.type = 'button';
+    fileStatus.className = 'order-file-status';
+    fileStatus.addEventListener('click', () => fileButton.click());
+    submit.before(fileStatus);
+    const dialogStatus = document.createElement('p');
+    dialogStatus.className = 'order-file-note';
+    document.querySelector('#signup-form button[type="submit"]')?.before(dialogStatus);
+    function updateFileStatus() {
+      const count = fileInput?.files?.length || 0;
+      const editing = /수정/.test(submit.textContent);
+      fileStatus.hidden = editing || !fileInput;
+      dialogStatus.hidden = fileStatus.hidden;
+      fileStatus.classList.toggle('has-files', count > 0);
+      fileStatus.replaceChildren(
+        Object.assign(document.createElement('span'), { textContent: count ? `파일 ${count}개 첨부됨` : '첨부한 파일 없음' }),
+        Object.assign(document.createElement('strong'), { textContent: count ? '확인' : '파일 첨부' })
+      );
+      dialogStatus.textContent = count
+        ? `파일 ${count}개를 함께 보냅니다.`
+        : '첨부한 파일이 없습니다. 파일은 접수한 뒤 주문조회의 상담에서도 보낼 수 있어요.';
+    }
+    fileInput?.addEventListener('change', updateFileStatus);
+    const fileList = document.getElementById(book ? 'attachments-list' : 'print-attachments-list');
+    if (fileList) new MutationObserver(updateFileStatus).observe(fileList, { childList: true });
     function updateBar() {
       const amount = book ? priceSource?.dataset.quoteTotal : priceSource?.textContent;
       const number = Number(String(amount || '').replace(/[^0-9.]/g, ''));
@@ -146,6 +173,7 @@
       mobileSubmit.disabled = submit.disabled;
       mobileQuoteOnly.hidden = !quoteOnly || quoteOnly.hidden || getComputedStyle(quoteOnly).display === 'none';
       mobileQuoteOnly.disabled = Boolean(quoteOnly?.disabled || submit.disabled);
+      updateFileStatus();
       mobileSubmit.textContent = submit.disabled ? '처리 중…' : /수정/.test(submit.textContent) ? '견적 수정' : '주문 접수';
       if (sheet.open) copyBreakdown();
     }

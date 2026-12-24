@@ -63,7 +63,6 @@ for (const [file, importPath] of [
 }
 
 for (const legacyImport of [
-  "import('./customer-center-admin-menu.js')",
   "import('./admin-safety-patches.js')",
 ]) {
   assert.ok(!session.includes(legacyImport), `session should not directly load ${legacyImport}`);
@@ -114,7 +113,7 @@ for (const expected of [
   'let unitPriceConfigError = null',
   'if (!unitPriceConfigReady)',
   '단가 정보를 불러오는 중입니다.',
-  "잠시 후 '재계산' 버튼을 눌러주세요.",
+  '금액을 불러오지 못했습니다. 잠시 후 아래 버튼을 눌러 주세요.',
 ]) {
   assert.ok(quotePrintPage.includes(expected), `quote-print price loading contract missing: ${expected}`);
 }

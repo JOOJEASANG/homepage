@@ -20,16 +20,10 @@ import "./work-guide-layer.js";
 // ── 상단 메뉴 목록 ───────────────────────────────────────────
 const MENU = [
   { key: "book",  label: "책자/제본",  href: "quote-book.html"  },
-  { key: "print", label: "디지털인쇄", href: "quote-print.html" },
-  { key: "cs",    label: "고객센터",   href: "qna.html"         },
+  { key: "print", label: "디지털출력", href: "quote-print.html" },
   { key: "guide", label: "작업가이드", href: "work-guide.html"  },
+  { key: "cs",    label: "고객센터",   href: "qna.html"         },
 ];
-
-function escapeHTML(str) {
-  return String(str || "").replace(/[&<>"']/g, m => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;",
-  }[m]));
-}
 
 // ── SHA-256 해시 생성 ─────────────────────────────────────────
 // 비회원 조회키(이름|연락처|비밀번호)를 SHA-256 으로 해시해 저장·비교합니다.
@@ -89,50 +83,38 @@ async function sha256Hex(str) {
 
 // ── 주문조회 모달 HTML 생성 ──────────────────────────────────
 function getModalsHtml() {
+  const field = (id, label, attrs, hint = "") => `
+    <div>
+      <label for="${id}" class="block text-sm font-bold text-slate-700 mb-1.5">${label}</label>
+      <input id="${id}" class="form-input w-full" ${attrs}>${hint}
+    </div>`;
   return `
-  <div id="hdr-lookup-modal" class="fixed inset-0 z-[9998] hidden items-center justify-center p-4"
-       style="background:rgba(15,23,42,0.65);backdrop-filter:blur(3px)">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-slide-up">
-      <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-        <h2 class="font-bold text-slate-800"><i class="fas fa-magnifying-glass text-brand-600 mr-2"></i>접수 / 주문 조회</h2>
-        <button id="hdr-lookup-close" class="text-slate-400 hover:text-slate-600" aria-label="닫기"><i class="fas fa-times text-lg"></i></button>
+  <div id="hdr-lookup-modal" class="fixed inset-0 z-[9998] hidden items-center justify-center p-4" style="background:rgba(28,39,51,.55)">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-full overflow-y-auto">
+      <div class="px-6 pt-5 flex justify-between items-center">
+        <h2 class="text-xl font-extrabold text-slate-800">주문조회</h2>
+        <button id="hdr-lookup-close" type="button" class="w-11 h-11 -mr-3 text-slate-500 hover:text-slate-800" aria-label="닫기"><i class="fas fa-times text-lg" aria-hidden="true"></i></button>
       </div>
-      <div class="p-6">
-        <div class="bg-brand-50 border border-brand-100 rounded-lg p-3 mb-5 text-xs text-brand-800">
-          <i class="fas fa-circle-info mr-1 text-brand-500"></i>
-          접수 시 입력한 <b>이름 · 연락처 · 비밀번호</b>로 조회합니다.
-        </div>
-        <div class="space-y-3" id="hdr-lookup-form">
-          <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">이름</label>
-            <input id="hdr-lookup-name" type="text" placeholder="주문자명"
-              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">연락처</label>
-            <input id="hdr-lookup-contact" type="tel" placeholder="010-1234-5678"
-              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-500 mb-1">비밀번호 <span class="text-slate-400 font-normal">(연락처 끝 4자리)</span></label>
-            <input id="hdr-lookup-pw" type="password" placeholder="끝 4자리"
-              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100">
-          </div>
-          <div id="hdr-lookup-error" class="text-xs text-red-500 bg-red-50 border border-red-100 rounded-lg px-3 py-2 hidden"></div>
-          <button id="hdr-lookup-submit" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg text-sm transition mt-1">
-            <span class="btn-text">조회하기</span>
-            <i class="fas fa-spinner fa-spin ml-2 hidden"></i>
-          </button>
-        </div>
-        <div id="hdr-lookup-loggedin" class="hidden text-center py-2">
-          <p class="text-sm font-bold text-slate-700 mb-4" id="hdr-lookup-username"></p>
-          <div class="flex flex-col gap-2">
-            <a href="mypage.html?guest=1" class="block w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-lg text-sm transition">
-              <i class="fas fa-list mr-2"></i>주문 내역 보기
-            </a>
-            <button id="hdr-lookup-logout" class="w-full py-2.5 border border-slate-300 text-slate-600 font-bold rounded-lg text-sm hover:bg-slate-50 transition">
-              <i class="fas fa-sign-out-alt mr-2"></i>로그아웃
+      <div class="px-6 pb-6 pt-1">
+        <div id="hdr-lookup-form">
+          <p class="text-slate-600 mb-5">주문할 때 입력한 이름과 연락처를 적어 주세요.</p>
+          <div class="space-y-4">
+            ${field("hdr-lookup-name", "이름", 'type="text" autocomplete="name" placeholder="홍길동"')}
+            ${field("hdr-lookup-contact", "연락처", 'type="tel" inputmode="tel" autocomplete="tel" placeholder="010-1234-5678"')}
+            ${field("hdr-lookup-pw", "비밀번호", 'type="password" inputmode="numeric" autocomplete="off" placeholder="연락처 끝 4자리"',
+              '<p class="mt-1.5 text-sm text-slate-500">연락처를 입력하면 자동으로 채워집니다.</p>')}
+            <p id="hdr-lookup-error" class="text-sm font-bold text-red-700 bg-red-50 rounded-lg px-4 py-3 hidden" role="alert"></p>
+            <button id="hdr-lookup-submit" type="button" class="btn btn-primary w-full text-white">
+              <span class="btn-text">조회하기</span>
+              <i class="fas fa-spinner fa-spin ml-2 hidden" aria-hidden="true"></i>
             </button>
+          </div>
+        </div>
+        <div id="hdr-lookup-loggedin" class="hidden">
+          <p class="text-slate-600 mb-5" id="hdr-lookup-username"></p>
+          <div class="grid gap-3">
+            <a href="mypage.html?guest=1" class="btn btn-primary w-full text-white">내 주문 보기</a>
+            <button id="hdr-lookup-logout" type="button" class="btn w-full bg-white border border-slate-300 text-slate-700">로그아웃</button>
           </div>
         </div>
       </div>
@@ -146,68 +128,43 @@ export function renderHeader(activeKey = "") {
   const mount = document.getElementById("site-header");
   if (!mount) return;
 
-  const { isMember, isGuest, displayName } = getSessionState();
+  const { isMember, isGuest } = getSessionState();
   const authed = isMember || isGuest;
 
-  const menuHtml = MENU.map(m => {
-    const active = activeKey === m.key;
-    const cls = active
-      ? "text-brand-700 font-bold border-b-2 border-brand-600"
-      : "text-slate-600 font-medium hover:text-brand-600 hover:bg-slate-50";
-    if (m.key === "guide") {
-      return `<button type="button" data-action="work-guide" class="h-16 px-4 flex items-center transition-colors text-[15px] ${cls}">${m.label}</button>`;
-    }
-    return `<a href="${m.href}" class="h-16 px-4 flex items-center transition-colors text-[15px] ${cls}">${m.label}</a>`;
-  }).join("");
-
-  const safeDisplayName = escapeHTML(displayName || "");
-  const lookupLabel = authed
-    ? `<span class="hidden sm:inline">${safeDisplayName}님</span><span class="sm:hidden text-[13px]"><i class="fas fa-user text-[12px]"></i></span>`
-    : `<span class="hidden sm:inline">주문조회</span><span class="sm:hidden text-[13px]">조회</span>`;
-
-  const rightHtml = `
-    <button id="btn-order-lookup" data-order-lookup-control="1" type="button"
-      class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-[14px] sm:text-[15px] font-bold rounded-lg
-             bg-brand-600 hover:bg-brand-700 text-white border border-brand-600 shadow-sm
-             focus:outline-none focus:ring-2 focus:ring-brand-200 transition">
-      <i class="fas fa-magnifying-glass text-[13px]"></i>
-      ${lookupLabel}
-    </button>
-  `;
+  const link = (m, cls, extra = "") => {
+    const current = activeKey === m.key ? ' aria-current="page"' : "";
+    return m.key === "guide"
+      ? `<button type="button" data-action="work-guide" class="${cls}"${current}>${m.label}${extra}</button>`
+      : `<a href="${m.href}" class="${cls}"${current}>${m.label}${extra}</a>`;
+  };
+  const chevron = '<i class="fas fa-chevron-right" aria-hidden="true"></i>';
 
   mount.innerHTML = `
-  <header class="fixed w-full top-0 z-50 bg-white border-b border-slate-200 shadow-sm h-16" id="main-header">
-    <nav class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
-      <a class="flex items-center gap-2 group mr-2 lg:mr-8 shrink-0" href="index.html" aria-label="그린오피스 홈">
-        <div class="w-8 h-8 bg-brand-600 rounded flex items-center justify-center text-white shadow-sm group-hover:bg-brand-700 transition-colors">
+  <header class="fixed w-full top-0 z-50 bg-white h-16" id="main-header">
+    <nav class="w-full max-w-[1180px] mx-auto px-4 sm:px-8 h-full flex items-center justify-between" aria-label="주요 메뉴">
+      <a class="flex items-center gap-2 mr-2 lg:mr-6 shrink-0" href="index.html" aria-label="그린오피스 홈">
+        <div class="w-8 h-8 bg-brand-600 rounded flex items-center justify-center text-white">
           <i class="fas fa-print"></i>
         </div>
-        <span class="text-lg font-extrabold text-slate-800 tracking-tight leading-none">그린오피스</span>
+        <span class="text-xl font-extrabold text-slate-800 tracking-tight leading-none">그린오피스</span>
       </a>
 
-      <div class="hidden lg:flex items-center gap-1 h-full flex-grow">
-        ${menuHtml}
+      <div class="hidden lg:flex items-center h-full flex-grow">
+        ${MENU.map(m => link(m, "site-nav-link")).join("")}
       </div>
 
       <div class="flex items-center gap-1">
-        <div class="lg:hidden mr-1">
-          <button id="btn-mobile-menu" class="p-2 text-slate-600 hover:text-brand-600 transition" aria-label="메뉴 열기">
-            <i class="fa-solid fa-bars text-lg"></i>
-          </button>
-        </div>
-        ${rightHtml}
+        <a href="tel:041-571-4370" class="site-phone"><i class="fas fa-phone" aria-hidden="true"></i>041-571-4370</a>
+        <button id="btn-order-lookup" data-order-lookup-control="1" type="button">${authed ? "내 주문" : "주문조회"}</button>
+        <button id="btn-mobile-menu" type="button" class="site-menu-button" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mobile-menu">
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
       </div>
     </nav>
 
-    <div id="mobile-menu" class="lg:hidden hidden absolute top-16 left-0 w-full bg-white border-b border-slate-200 shadow-xl">
-      <div class="flex flex-col">
-        ${MENU.map(m => {
-          if (m.key === "guide") {
-            return `<button type="button" data-action="work-guide" class="text-left w-full px-6 py-4 border-b border-slate-50 font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700">${m.label}</button>`;
-          }
-          return `<a href="${m.href}" class="w-full px-6 py-4 border-b border-slate-50 font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700">${m.label}</a>`;
-        }).join("")}
-      </div>
+    <div id="mobile-menu" class="lg:hidden hidden absolute top-16 left-0 w-full bg-white">
+      ${MENU.map(m => link(m, "site-mobile-link", chevron)).join("")}
+      <a href="tel:041-571-4370" class="site-mobile-link site-mobile-phone">전화 문의 041-571-4370<i class="fas fa-phone" aria-hidden="true"></i></a>
     </div>
   </header>
   ${getModalsHtml()}
@@ -219,7 +176,11 @@ export function renderHeader(activeKey = "") {
 function _bindEvents() {
   const mobileBtn  = document.getElementById("btn-mobile-menu");
   const mobileMenu = document.getElementById("mobile-menu");
-  mobileBtn?.addEventListener("click", () => mobileMenu?.classList.toggle("hidden"));
+  mobileBtn?.addEventListener("click", () => {
+    const open = !mobileMenu?.classList.toggle("hidden");
+    mobileBtn.setAttribute("aria-expanded", String(open));
+    mobileBtn.setAttribute("aria-label", open ? "메뉴 닫기" : "메뉴 열기");
+  });
 
   const lookupModal    = document.getElementById("hdr-lookup-modal");
   const lookupForm     = document.getElementById("hdr-lookup-form");
@@ -232,11 +193,12 @@ function _bindEvents() {
     if (lookupLoggedin) {
       lookupLoggedin.classList.toggle("hidden", !isAuthed);
       const nameEl = document.getElementById("hdr-lookup-username");
-      if (nameEl) nameEl.textContent = (st.displayName ? st.displayName + "님" : "조회 중") + " — 로그인 상태입니다.";
+      if (nameEl) nameEl.textContent = st.displayName ? `${st.displayName}님으로 조회하고 있습니다.` : "조회하고 있는 주문이 있습니다.";
     }
     _clearLookupError();
     lookupModal?.classList.remove("hidden");
     lookupModal?.classList.add("flex");
+    if (!isAuthed) document.getElementById("hdr-lookup-name")?.focus();
   });
 
   document.getElementById("hdr-lookup-close")?.addEventListener("click", () => {
@@ -305,8 +267,11 @@ function _bindEvents() {
     }
   });
 
-  document.getElementById("hdr-lookup-pw")?.addEventListener("keydown", e => {
-    if (e.key === "Enter") document.getElementById("hdr-lookup-submit")?.click();
+  lookupForm?.addEventListener("keydown", e => {
+    if (e.key === "Enter" && e.target.matches("input")) document.getElementById("hdr-lookup-submit")?.click();
+  });
+  lookupModal?.addEventListener("keydown", e => {
+    if (e.key === "Escape") document.getElementById("hdr-lookup-close")?.click();
   });
 
   document.getElementById("hdr-lookup-logout")?.addEventListener("click", async () => {

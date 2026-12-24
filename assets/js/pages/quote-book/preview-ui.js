@@ -26,19 +26,9 @@ export function openPreviewLayer({ title, selectedUrl, items = [], emptyText = '
         // 제목/배지
         t.textContent = title || '미리보기';
         if (badge) {
-            badge.className = 'hidden text-[11px] px-2 py-1 rounded-full font-extrabold border';
-            badge.textContent = '';
-            if (categoryKey) {
-                const map = {
-                    coverPaper: { text: '표지', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
-                    innerPaper: { text: '내지', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                    binding: { text: '제본', cls: 'bg-violet-50 text-violet-700 border-violet-200' },
-                };
-                const info = map[categoryKey] || { text: (categoryLabel || '구분'), cls: 'bg-slate-50 text-slate-700 border-slate-200' };
-                badge.textContent = categoryLabel || info.text;
-                badge.classList.remove('hidden');
-                badge.classList.add(...info.cls.split(' '));
-            }
+            const names = { coverPaper: '표지', innerPaper: '내지', binding: '제본' };
+            badge.textContent = categoryKey ? (categoryLabel || names[categoryKey] || '') : '';
+            badge.classList.toggle('hidden', !badge.textContent);
         }
         if (modal) {
             modal.dataset.category = categoryKey || '';
@@ -73,13 +63,13 @@ export function openPreviewLayer({ title, selectedUrl, items = [], emptyText = '
             for (const it of safeItems) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'group bg-white rounded-xl overflow-hidden border border-slate-100 shadow-sm hover:shadow transition flex flex-col w-[calc((100%-24px)/3)] max-w-[220px]';
-                btn.innerHTML = `
-                    <div class="aspect-[4/3] bg-slate-50 overflow-hidden">
-                        <img src="${it.url}" alt="${(it.label||it.key||'').replace(/"/g,'&quot;')}" class="w-full h-full object-cover group-hover:scale-[1.02] transition">
-                    </div>
-                    <div class="p-2 text-xs text-slate-600 truncate">${(it.label || it.key || '').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
-                `;
+                btn.className = 'preview-thumb';
+                const picture = document.createElement('img');
+                picture.src = it.url;
+                picture.alt = '';
+                const name = document.createElement('span');
+                name.textContent = it.label || it.key || '';
+                btn.append(picture, name);
                 btn.addEventListener('click', () => {
                     img.src = it.url;
                     img.classList.remove('hidden');

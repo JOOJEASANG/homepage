@@ -52,7 +52,7 @@ function showLocalToast(message, type = 'success') {
         background:#1a2332;color:#fff;border-radius:10px;padding:.7rem 1rem;
         font-size:.8rem;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.18);
       }
-      .notice-period-toast.success{border-left:3px solid #22c55e}
+      .notice-period-toast.success{border-left:3px solid #147d54}
       .notice-period-toast.error{border-left:3px solid #ef4444}
     `;
     document.head.appendChild(style);
@@ -69,24 +69,12 @@ function injectPeriodFields() {
   const footer = document.getElementById('notice-form-actions');
   const wrap = document.createElement('div');
   wrap.id = 'notice-publish-period-wrap';
-  wrap.className = 'rounded-xl border border-slate-200 bg-slate-50/70 p-3';
+  wrap.className = 'admin-field';
   wrap.innerHTML = `
-    <div class="flex items-center gap-2 mb-2">
-      <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs"><i class="fas fa-calendar-days"></i></span>
-      <div>
-        <div class="text-xs font-extrabold text-slate-700">게시 기간</div>
-        <div class="text-[11px] text-slate-400">비워두면 기간 제한 없이 계속 노출됩니다.</div>
-      </div>
-    </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      <label class="block">
-        <span class="block text-[11px] font-bold text-slate-500 mb-1">시작일</span>
-        <input type="date" id="notice-publish-start" class="form-input w-full">
-      </label>
-      <label class="block">
-        <span class="block text-[11px] font-bold text-slate-500 mb-1">종료일</span>
-        <input type="date" id="notice-publish-end" class="form-input w-full">
-      </label>
+    <span>게시 기간 <small>비워 두면 계속 보입니다</small></span>
+    <div class="admin-field-row">
+      <label><small>시작일</small><input type="date" id="notice-publish-start" class="form-input"></label>
+      <label><small>종료일</small><input type="date" id="notice-publish-end" class="form-input"></label>
     </div>
   `;
 

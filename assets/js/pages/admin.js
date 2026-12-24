@@ -30,7 +30,9 @@ import { canHold, canResume, changeOrderHold } from "./shared/order-hold.js";
 import { downloadAttachmentZip } from "./admin/attachment-zip.js";
 import { renderChatAttachment, safeChatFileUrl, bindChatImageViewer, syncChatImageViewer, deleteChatAttachment, quoteAttachmentStoragePath } from "./shared/chat-attachments.js?v=20261126-audit";
 import { createChatUploadSession, uniqueUploadName } from "./shared/chat-upload-session.js";
+import { plainText, escapeHtml, safeFileUrl, normalizeQuote, parseQuoteItems } from "./shared/quote-safety.js";
 bindChatImageViewer();
+import { STAPLE_POSITIONS } from "./quote-book/staple-utils.js";
 import { quoteMemos, memoVersion, mutateQuoteMemo } from "./admin/quote-memos.js?v=1";
 import { isTrashedQuote, changeQuoteTrash } from "./admin/quote-trash.js?v=1";
 import { monthlyRevenue, renderMonthlyRevenue } from "./admin/monthly-revenue.js?v=20261125-calendar-year";
@@ -95,7 +97,12 @@ await setPersistence(auth, browserLocalPersistence);
         }
         function updateQuoteSyncLabel() {
             const label = document.getElementById('quote-sync-status');
-            if (label) label.textContent = quotesSyncError ? '조회 실패 · 마지막 목록 유지' : !quotesLoaded ? '접수내역 조회 중' : !quotesServerReady ? '서버 연결 확인 중 · 임시 목록' : '실시간 연결';
+            if (label) {
+                label.textContent = quotesSyncError ? '연결이 끊겼습니다. 마지막 목록을 보여 드립니다.' : !quotesLoaded ? '불러오는 중' : !quotesServerReady ? '서버 연결 확인 중' : '실시간 연결';
+                label.dataset.state = quotesSyncError ? 'error' : quotesLoaded && quotesServerReady ? 'live' : 'wait';
+            }
+            const reconnect = document.getElementById('quote-reconnect');
+            if (reconnect) reconnect.hidden = !(quotesSyncError || (quotesLoaded && !quotesServerReady));
         }
         let currentPage = 1;
         let itemsPerPage = 20;
@@ -251,8 +258,6 @@ await setPersistence(auth, browserLocalPersistence);
             const text = notificationToggleText(on);
             const label = document.getElementById('notif-label');
             const button = document.getElementById('enable-notifs-btn');
-            const track = document.getElementById('notif-track');
-            const thumb = document.getElementById('notif-thumb');
             const icon  = document.getElementById('notif-icon');
             if(label) label.textContent = text.state;
             if(button) {
@@ -260,9 +265,7 @@ await setPersistence(auth, browserLocalPersistence);
                 button.setAttribute('aria-label', text.action);
                 button.title = text.action;
             }
-            if(icon) icon.textContent = on ? '🔔' : '🔕';
-            if(track) track.style.background = on ? '#22c55e' : '#374151';
-            if(thumb) thumb.style.left = on ? '18px' : '2px';
+            if(icon) icon.className = on ? 'fas fa-bell' : 'fas fa-bell-slash';
         }
         // admin.html 인라인 스크립트에서 접근할 수 있도록 전역 등록
         window.__updateNotifToggleUI = __updateNotifUIButton;
@@ -306,9 +309,9 @@ function updateNotifStatus(){
             if(!el) return;
             const perm = (window.Notification && Notification.permission) ? Notification.permission : 'unsupported';
             const on = (window.__notifsEnabled !== false);
-            const permTxt = perm === 'granted' ? '브라우저 알림 허용' : perm === 'denied' ? '브라우저 알림 차단' : '브라우저 알림 미설정';
-            const soundTxt = __soundsUnlocked ? '소리 준비됨' : '소리 잠김';
-            el.textContent = `${notificationToggleText(on).state} · ${permTxt} · ${soundTxt}`;
+            // 알림이 제대로 울리지 않을 때만 이유를 알려 줍니다.
+            el.textContent = !on ? '' : perm === 'denied' ? '브라우저가 알림을 막고 있어 소리로만 알려 드립니다.'
+                : !__soundsUnlocked ? '화면을 한 번 누르면 알림 소리가 켜집니다.' : '';
             // 토글 UI도 동기화
             try { __updateNotifUIButton(); } catch(e) {}
         }
@@ -391,10 +394,7 @@ function updateNotifStatus(){
         };
 
         // --- 공통 유틸리티 ---
-        function sanitizeHTML(str) {
-            if (!str) return '';
-            return str.replace(/[&<>"']/g, (m) => ({'&': '&amp;','<': '&lt;','>': '&gt;','"': '&quot;',"'": '&#039;'})[m]);
-        }
+        const sanitizeHTML = escapeHtml;
 
         function formatBytes(bytes) {
             try {
@@ -675,14 +675,14 @@ document.addEventListener('click', async (e) => {
 
         function formatPhoneNumber(phone) {
             if (!phone) return '';
-            const numbers = String(phone).replace(/[^0-9]/g, '');
+            const numbers = plainText(phone).replace(/[^0-9]/g, '');
             if (numbers.length === 11) return numbers.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
             if (numbers.length === 10) return numbers.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
-            return phone;
+            return plainText(phone);
         }
 
         function normalizePhoneLink(phone) {
-            const raw = String(phone || '').trim();
+            const raw = plainText(phone).trim();
             const digits = raw.replace(/\D/g, '');
             if (digits.length < 7) return '';
             return `${raw.startsWith('+') ? '+' : ''}${digits}`;
@@ -690,28 +690,18 @@ document.addEventListener('click', async (e) => {
 
         // 비회원 비밀번호가 '휴대폰 뒤 4자리'인 경우, 목록(실시간 접수)에서는 마지막 4자리를 가립니다.
         // (상세보기에서는 기본 마스킹 + '번호보기' 토글로 전체 표시 가능)
-        function maskPhoneLast4(phone) {
-            const formatted = formatPhoneNumber(phone);
-            if (!formatted) return '';
-            // 010-1234-5678 / 010-123-5678 모두 마지막 4자리만 가리기
-            return formatted.replace(/-(\d{4})$/, '-땡땡');
-        }
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
-            const colors = { success: 'bg-brand-600', error: 'bg-red-500', info: 'bg-blue-500' };
             const icons = { success: 'fa-check-circle', error: 'fa-exclamation-circle', info: 'fa-info-circle' };
-            
-            toast.className = `${colors[type] || colors.info} text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-3 transform translate-x-full transition-all duration-300 z-[9999]`;
-            toast.innerHTML = `<i class="fas ${icons[type] || icons.info}"></i><span class="font-bold text-sm">${message}</span>`;
+            toast.className = 'admin-toast';
+            toast.dataset.type = type;
+            toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            toast.innerHTML = `<i class="fas ${icons[type] || icons.info}" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
             try { window.__speakToast && window.__speakToast(message); } catch(e) {}
             
             container.appendChild(toast);
-            requestAnimationFrame(() => toast.classList.remove('translate-x-full'));
-            setTimeout(() => {
-                toast.classList.add('translate-x-full', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            setTimeout(() => toast.remove(), type === 'error' ? 6000 : 3500);
         }
 
         function showConfirmation(title, message) {
@@ -775,6 +765,7 @@ const printOptionMaps = {
                 'mimoon80': '미색모조 80g (일반)', 'mimoon100': '미색모조 100g (일반)',
                 'baek80': '백색모조 80g (일반)', 'baek100': '백색모조 100g (일반)',
                 'snow120': '스노우지 120g (고급)', 'snow150': '스노우지 150g (고급)',
+                'snow200': '스노우지 200g', 'snow250': '스노우지 250g', 'arte190': '아르떼 190g',
                 'none': '없음'
             };
             const printMap = {
@@ -785,13 +776,13 @@ const printOptionMaps = {
                 'perfect': '무선 제본 (책자)', 'wire': '와이어 제본 (스프링)',
                 'saddle': '중철 제본 (스테이플러)', 'none': '제본 안함 (낱장)'
             };
-            const sizeMap = { '1': 'A4', '0.9': 'B5', '1.8': 'B4', '2': 'A3' };
+            const sizeMap = { '1': 'A4', '0.9': 'B5', '1.8': 'B4', '2': 'A3', 'a5': 'A5' };
             const colorMap = { 'sky': '하늘색', 'green': '연두색', 'pink': '분홍색', 'yellow': '노란색' };
 
 if ((printOptionMaps.leaflet && printOptionMaps.leaflet[key]) || 
     (printOptionMaps.flyer_poster && printOptionMaps.flyer_poster[key]) || 
     (printOptionMaps.invitation && printOptionMaps.invitation[key])) {
-        return value ? value.replace(/_/g, ' ') : '-';
+        return plainText(value).replace(/_/g, ' ') || '-';
 }
 
             if (key === 'paper' || key.includes('Paper')) return paperMap[value] || value;
@@ -800,14 +791,14 @@ if ((printOptionMaps.leaflet && printOptionMaps.leaflet[key]) ||
             if (key === 'size' || key === 'paperSize') return sizeMap[value] || value;
             if (key === 'color' || key === 'interleafColor') return colorMap[value] || value;
             
-            return value ? value.replace(/_/g, ' ') : '-';
+            return plainText(value).replace(/_/g, ' ') || '-';
         }
 // Account rows are private; the current selection is mirrored to public settings atomically.
     function appendCompanyAccountRow(account={}, selected=false) {
         const list=document.getElementById('company-account-list');
         const row=document.createElement('div');
-        row.className='company-account-row rounded-xl border border-slate-200 p-3 space-y-2';
-        row.innerHTML='<div class="flex items-center justify-between gap-2"><label class="flex items-center gap-2 text-sm font-bold"><input type="radio" name="defaultCompanyAccount" class="accent-emerald-600"> 기본 계좌</label><button type="button" data-remove-account class="text-xs text-red-600 px-2 py-1" aria-label="계좌 삭제">삭제</button></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-xs font-bold text-slate-500">은행명<input data-account-field="bankName" class="form-input w-full mt-1" type="text" maxlength="50"></label><label class="text-xs font-bold text-slate-500">계좌번호<input data-account-field="accountNum" class="form-input w-full mt-1" type="text" maxlength="80"></label><label class="text-xs font-bold text-slate-500">예금주<input data-account-field="accountHolder" class="form-input w-full mt-1" type="text" maxlength="80"></label></div>';
+        row.className='company-account-row';
+        row.innerHTML='<div class="company-account-head"><label class="admin-check"><input type="radio" name="defaultCompanyAccount"> 기본 계좌로 사용</label><button type="button" data-remove-account class="link-danger" aria-label="계좌 삭제">삭제</button></div><div class="company-account-fields"><input data-account-field="bankName" aria-label="은행명" placeholder="은행" maxlength="50" class="form-input"><input data-account-field="accountNum" aria-label="계좌번호" placeholder="계좌번호" maxlength="80" class="form-input"><input data-account-field="accountHolder" aria-label="예금주" placeholder="예금주" maxlength="80" class="form-input"></div>';
         for(const key of ['bankName','accountNum','accountHolder'])row.querySelector('[data-account-field="'+key+'"]').value=account[key]||'';
         list.append(row);
         row.querySelector('input[type="radio"]').checked=selected||!list.querySelector('input[type="radio"]:checked');
@@ -860,7 +851,7 @@ if ((printOptionMaps.leaflet && printOptionMaps.leaflet[key]) ||
         } catch (error) {
             logger.error("회사 정보 로딩 에러:", error);
             console.error(error);
-        showToast("정보 로딩에 실패했습니다. (콘솔을 확인해주세요)", "error"); 
+        showToast("공급자 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", "error");
         }
     }
 
@@ -954,34 +945,45 @@ if ((printOptionMaps.leaflet && printOptionMaps.leaflet[key]) ||
         if (popoverList) popoverList.innerHTML = '';
         if (manageList) manageList.innerHTML = '';
 
+        if (popoverList && !cannedResponsesCache.length) popoverList.innerHTML = '<li class="admin-note">등록된 빠른 답변이 없습니다. "관리"에서 추가해 주세요.</li>';
+        if (manageList && !cannedResponsesCache.length) manageList.innerHTML = '<p class="admin-note">자주 쓰는 답변을 아래에 등록해 두면 상담창에서 바로 불러올 수 있습니다.</p>';
         cannedResponsesCache.forEach(res => {
-            // 채팅창 팝오버용
+            const text = `<strong>${sanitizeHTML(res.title)}</strong><span>${sanitizeHTML(res.text)}</span>`;
             if (popoverList) {
                 const li = document.createElement('li');
-                li.className = "px-3 py-2 hover:bg-slate-100 cursor-pointer border-b border-slate-50 last:border-0";
-                li.innerHTML = `<p class="font-bold text-slate-700">${sanitizeHTML(res.title)}</p><p class="text-xs text-slate-500 truncate">${sanitizeHTML(res.text)}</p>`;
-                li.onclick = () => {
+                li.innerHTML = `<button type="button">${text}</button>`;
+                li.firstElementChild.onclick = () => {
                     const chatInput = document.getElementById('chat-input');
                     chatInput.value = res.text;
+                    toggleCannedResponses(false);
                     chatInput.focus();
-                    document.getElementById('canned-response-popover').classList.add('hidden');
                 };
                 popoverList.appendChild(li);
             }
-            // 관리 모달용
             if (manageList) {
                 const div = document.createElement('div');
-                div.className = "flex justify-between items-center p-3 border rounded bg-white shadow-sm";
-                div.innerHTML = `
-                    <div class="overflow-hidden">
-                        <p class="font-bold text-sm text-slate-800">${sanitizeHTML(res.title)}</p>
-                        <p class="text-xs text-slate-500 truncate">${sanitizeHTML(res.text)}</p>
-                    </div>
-                    <button class="delete-response-btn text-red-400 hover:text-red-600 ml-2" data-id="${res.id}"><i class="fas fa-trash"></i></button>`;
+                div.className = 'canned-response-row';
+                div.innerHTML = `<div>${text}</div><button type="button" class="delete-response-btn link-danger" data-id="${sanitizeHTML(res.id)}">삭제</button>`;
                 manageList.appendChild(div);
             }
         });
     }
+    function toggleCannedResponses(open) {
+        const popover = document.getElementById('canned-response-popover');
+        if (!popover) return;
+        const next = open ?? popover.classList.contains('hidden');
+        popover.classList.toggle('hidden', !next);
+        document.getElementById('canned-response-btn')?.setAttribute('aria-expanded', String(next));
+    }
+    document.getElementById('canned-response-btn')?.addEventListener('click', () => toggleCannedResponses());
+    document.getElementById('manage-canned-responses-btn')?.addEventListener('click', () => {
+        toggleCannedResponses(false);
+        document.getElementById('cannedResponseManagementModal').classList.remove('hidden');
+    });
+    document.addEventListener('click', event => {
+        if (!event.target.closest?.('#canned-response-popover, #canned-response-btn')) toggleCannedResponses(false);
+    });
+
         // --- 메인 로직: 견적 리스트 ---
         
         // ---------------------------------------------------------
@@ -1050,7 +1052,7 @@ async function listenToQuotes() {
                         // 접수완료로 들어온 신규 건만 알림
                         if (status === '접수완료') {
                             newIntakeCount += 1;
-                            const qobj = { ...data, id: ch.doc.id };
+                            const qobj = { ...normalizeQuote(data), id: ch.doc.id };
                             if (!firstNewIntake) firstNewIntake = qobj;
                             newQuoteIds.add(ch.doc.id);
                         }
@@ -1059,7 +1061,7 @@ async function listenToQuotes() {
 
                 const trashedDocs = snapshot.docs.filter(d => isTrashedQuote(d.data()));
                 const newQuotesCache = snapshot.docs.filter(d => !isTrashedQuote(d.data())).map(d => {
-                    const data = d.data() || {};
+                    const data = normalizeQuote(d.data());
                     const total = (data.finalPrice ?? data.totalPrice ?? data.total ?? data.totalRounded ?? 0);
                     const supply = (data.supplyPrice ?? data.supply ?? (total ? Math.round(Number(total)/1.1) : 0));
                     const vat = (data.vat ?? data.vatPrice ?? (Number(total) - Number(supply)));
@@ -1134,216 +1136,183 @@ async function listenToQuotes() {
             } catch (error) { onError(error); }
         }
 
+        // ── 접수 목록과 상세창이 함께 쓰는 표시 도우미 ──────────────
+        const normalizeStatus = (s) => (s === 'submitted' || s === '접수대기' || !s) ? '접수완료' : s;
+        const getCustomerName = (q) => q?.guestName || q?.ordererName || q?.userName || plainText(usersCache[q.userId]?.name) || '알수없음';
+        const getCustomerContactRaw = (q) => q?.guestContactRaw || q?.guestContact || q?.ordererContact || q?.userContact || plainText(usersCache[q.userId]?.contact) || plainText(usersCache[q.userId]?.phone) || '';
+        const isEstimateRequest = (q) => q?.requestType === 'estimate';
+        const getEstimateDisplayStatus = (q) => q?.status === '보류' ? '보류' : q?.estimateStatus === 'completed' ? '견적완료' : '견적요청';
+        const isReceivedToday = (q) => { const start = new Date(); start.setHours(0,0,0,0); return (quoteDate(q.createdAt)?.getTime() ?? -Infinity) >= start.getTime(); };
+
+        // 오늘·어제는 시각까지, 그 전은 날짜만 보여 줍니다.
+        function receiptDateLabel(value) {
+            const date = quoteDate(value);
+            if (!date) return '날짜 미확인';
+            const start = new Date(); start.setHours(0,0,0,0);
+            const time = date.toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit', hour12:false });
+            if (date >= start) return '오늘 ' + time;
+            if (date >= start.getTime() - 86400000) return '어제 ' + time;
+            if (date.getFullYear() === start.getFullYear()) return date.toLocaleDateString('ko-KR', { month:'long', day:'numeric' });
+            return date.toLocaleDateString('ko-KR');
+        }
+
+        function statusControlHtml(q) {
+            const id = sanitizeHTML(q.id);
+            const option = (value, label, selected) => `<option value="${value}" ${selected ? 'selected' : ''}>${label}</option>`;
+            if (isPendingCancellation(q)) return `<span class="status-chip" data-status="취소요청">취소요청</span><small class="status-note">이전: ${sanitizeHTML(q.cancelPrevStatus || '-')}</small>`;
+            if (q.status === '주문취소') return '<span class="status-chip" data-status="주문취소">주문취소</span>';
+            if (q.status === '보류') return `
+                <select aria-label="보류 상태 변경" class="status-select" data-status="보류" data-id="${id}">${option('보류', '보류', true)}${option('보류해제', '보류 해제')}</select>
+                <small class="status-note">${q.holdBy === 'customer' ? '고객이 보류' : '관리자가 보류'}</small>`;
+            if (q.cancelRequestState === 'rejected' || q.status === '취소거절') return '<span class="status-chip" data-status="취소거절">취소거절</span>';
+            if (isEstimateRequest(q)) {
+                const done = q.estimateStatus === 'completed';
+                return `<select aria-label="견적 상태 변경" class="estimate-status-select" data-status="${done ? '견적완료' : '견적요청'}" data-id="${id}">
+                    ${option('requested', '견적요청', !done)}${option('completed', '견적완료', done)}${canHold(q, 'admin') ? option('보류', '보류') : ''}</select>`;
+            }
+            const status = plainText(q.status);
+            const known = ['접수완료', '작업중', '작업완료', '결제완료'].includes(status);
+            return `<select aria-label="주문 상태 변경" class="status-select" data-status="${sanitizeHTML(status)}" data-id="${id}">
+                ${known ? '' : option(sanitizeHTML(status), sanitizeHTML(status), true)}${option('접수완료', '접수완료', q.status === '접수완료')}${option('작업중', '작업중', q.status === '작업중')}${canHold(q, 'admin') ? option('보류', '보류') : ''}${option('작업완료', '작업완료', q.status === '작업완료')}${option('결제완료', '결제완료', q.status === '결제완료')}</select>`;
+        }
+
+        // 지금 이 주문에서 해야 할 일(주문 전환, 취소 처리)만 글자 버튼으로 보여 줍니다.
+        function decisionButtonsHtml(q) {
+            const id = sanitizeHTML(q.id), name = sanitizeHTML(getCustomerName(q));
+            const busy = handlingCancellationIds.has(q.id) ? 'disabled' : '';
+            if (isPendingCancellation(q)) return `
+                <button type="button" class="approve-cancel-btn" data-id="${id}" aria-label="${name} 주문 취소 처리" ${busy}>${busy ? '처리 중…' : '취소 승인'}</button>
+                <button type="button" class="reject-cancel-btn" data-id="${id}" aria-label="${name} 취소 요청 거절" ${busy}>거절</button>`;
+            if (isEstimateRequest(q)) return canAdminConvertEstimate(q) ? `
+                <button type="button" class="admin-convert-estimate-btn" data-id="${id}" title="고객 요청 확인 후 견적을 주문 접수로 전환" aria-label="${sanitizeHTML(q.orderName || '견적')} 고객 요청으로 주문 접수 전환" ${convertingEstimateIds.has(q.id) ? 'disabled' : ''}>${convertingEstimateIds.has(q.id) ? '전환 중…' : '주문 접수'}</button>` : '';
+            const canCancel = q.status === '접수완료' && q.cancelRequestState !== 'rejected' && canAdminDirectCancel(q);
+            return canCancel ? `<button type="button" class="direct-cancel-btn" data-id="${id}" title="사유를 적어 직접 주문취소" aria-label="${name} 관리자 직접 주문취소" ${busy}>주문취소</button>` : '';
+        }
+
         function renderQuotes() {
             const tbody = document.getElementById('quote-list-body');
             const paginationContainer = document.getElementById('pagination-controls');
             if (!tbody || !paginationContainer) return;
+            renderDetailControls();
             if (!quotesLoaded) {
-                if (quotesSyncError) tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-red-600">접수내역을 불러오지 못했습니다. 재연결을 눌러 주세요.</td></tr>';
+                if (quotesSyncError) tbody.innerHTML = '<tr><td colspan="7" class="table-empty is-error">접수내역을 불러오지 못했습니다. "다시 연결"을 눌러 주세요.</td></tr>';
                 return;
             }
             paginationContainer.replaceChildren();
-            
+
             const searchTerm = document.getElementById('searchInput').value.trim().toLowerCase();
             const statusFilter = document.getElementById('statusFilter').value;
-            const pendingCancelCount = quotesCache.filter(isPendingCancellation).length;
-            const pendingFilterButton = document.getElementById('pending-cancel-filter-btn');
-            const pendingCountLabel = document.getElementById('pending-cancel-count');
-            if (pendingCountLabel) pendingCountLabel.textContent = String(pendingCancelCount);
-            if (pendingFilterButton) {
-                pendingFilterButton.setAttribute('aria-pressed', String(statusFilter === '취소요청'));
-                pendingFilterButton.setAttribute('aria-label', `취소요청 ${pendingCancelCount}건, 목록 보기`);
-                pendingFilterButton.classList.toggle('bg-red-600', statusFilter === '취소요청');
-                pendingFilterButton.classList.toggle('text-white', statusFilter === '취소요청');
-                pendingFilterButton.classList.toggle('border-red-600', statusFilter === '취소요청');
-                pendingFilterButton.classList.toggle('bg-red-50', statusFilter !== '취소요청');
-                pendingFilterButton.classList.toggle('text-red-700', statusFilter !== '취소요청');
-                pendingFilterButton.classList.toggle('border-red-200', statusFilter !== '취소요청');
-            }
+            document.querySelectorAll('[data-quick-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.quickFilter === statusFilter)));
+            const resetButton = document.getElementById('quote-reset-filter');
+            if (resetButton) resetButton.hidden = searchTerm === '' && statusFilter === 'all';
 
-            // Helper functions
-            const normalizeStatus = (s) => (s === 'submitted' || s === '접수대기' || !s) ? '접수완료' : s;
-            const isGuestQuote = (q) => q?.isGuest === true || q?.guestLookupKey || q?.userId === 'GUEST';
-            const getCustomerName = (q) => q?.guestName || q?.ordererName || q?.userName || usersCache[q.userId]?.name || '알수없음';
-            const getCustomerContactRaw = (q) => q?.guestContactRaw || q?.guestContact || q?.ordererContact || q?.userContact || usersCache[q.userId]?.contact || usersCache[q.userId]?.phone || '';
-            const getCustomerContact = (q) => {
-                const raw = getCustomerContactRaw(q);
-                return isGuestQuote(q) ? maskPhoneLast4(raw) : formatPhoneNumber(raw);
-            };
+            const getCustomerContact = (q) => formatPhoneNumber(getCustomerContactRaw(q));
             const getDisplayPrice = (q) => {
                 const v = q?.finalPrice ?? q?.totalPrice ?? 0;
                 return Number.isFinite(Number(v)) ? Number(v) : 0;
             };
-            const isEstimateRequest = (q) => q?.requestType === 'estimate';
-            const getEstimateDisplayStatus = (q) => q?.status === '보류' ? '보류' : q?.estimateStatus === 'completed' ? '견적완료' : '견적요청';
 
-            // 1. 필터링 및 정렬 (기존 로직 유지)
+            const matchesFilters = (q) => {
+                const name = getCustomerName(q);
+                const contact = getCustomerContact(q);
+                const title = q.orderName || q.title || '';
+                const receiptNo = (q.receiptNo || "").toString();
+                const rawPhone = String(getCustomerContactRaw(q));
+                const searchHaystack = `${receiptNo} ${title} ${name} ${contact} ${rawPhone}`.toLowerCase();
+                const phoneMatch = /^[\d\s()+.-]+$/.test(searchTerm) && searchTerm.replace(/\D/g, '').length >= 4 && rawPhone.replace(/\D/g, '').includes(searchTerm.replace(/\D/g, ''));
+                return (searchTerm === '' || searchHaystack.includes(searchTerm) || phoneMatch) &&
+                       (statusFilter === 'all'
+                        || (statusFilter === 'today' && isReceivedToday(q))
+                        || (statusFilter === 'unread' && !!q.hasUnreadAdminMessage)
+                        || (statusFilter === '견적요청' && isEstimateRequest(q) && getEstimateDisplayStatus(q) === '견적요청')
+                        || (statusFilter === '견적완료' && isEstimateRequest(q) && getEstimateDisplayStatus(q) === '견적완료')
+                        || (q.status === statusFilter && !(statusFilter === '접수완료' && isEstimateRequest(q)))
+                        || (statusFilter === '취소요청' && isPendingCancellation(q))
+                        || (statusFilter === '취소거절' && (q.status === '취소거절' || q.cancelRequestState === 'rejected'))
+                       );
+            };
+
             const filteredQuotes = quotesCache
                 .map(q => ({ ...q, status: normalizeStatus(q.status) }))
                 .filter(q => {
-                    const name = getCustomerName(q);
-                    const contact = getCustomerContact(q);
-                    const title = q.orderName || q.title || '';
-                    const receiptNo = (q.receiptNo || "").toString();
-                    const rawPhone = String(getCustomerContactRaw(q));
-                    const searchHaystack = `${receiptNo} ${title} ${name} ${contact} ${rawPhone}`.toLowerCase();
-                    const phoneMatch = /^[\d\s()+.-]+$/.test(searchTerm) && searchTerm.replace(/\D/g, '').length >= 4 && rawPhone.replace(/\D/g, '').includes(searchTerm.replace(/\D/g, ''));
-                    return (searchTerm === '' || searchHaystack.includes(searchTerm) || phoneMatch) && 
-                           (statusFilter === 'all'
-                            || (statusFilter === '견적요청' && isEstimateRequest(q) && getEstimateDisplayStatus(q) === '견적요청')
-                            || (statusFilter === '견적완료' && isEstimateRequest(q) && getEstimateDisplayStatus(q) === '견적완료')
-                            || (q.status === statusFilter && !(statusFilter === '접수완료' && isEstimateRequest(q)))
-                            || (statusFilter === '취소요청' && isPendingCancellation(q))
-                            || (statusFilter === '취소거절' && (q.status === '취소거절' || q.cancelRequestState === 'rejected'))
-                           );
+                    try { return matchesFilters(q); } catch (error) {
+                        // 접수 1건의 데이터 문제로 전체 목록이 멈추지 않도록 해당 건은 전체 보기에만 남깁니다.
+                        logger.error('Reception filter failed', q.id, error);
+                        return searchTerm === '' && statusFilter === 'all';
+                    }
                 })
                 .sort((a, b) => {
                     const ta = quoteDate(a.createdAt)?.getTime() ?? -Infinity;
                     const tb = quoteDate(b.createdAt)?.getTime() ?? -Infinity;
                     return (ta === tb ? 0 : tb > ta ? 1 : -1) || String(a.id).localeCompare(String(b.id));
-});
+                });
 
             const count = document.getElementById('quote-result-count');
-            if (count) count.textContent = `전체 ${quotesCache.length.toLocaleString()}건 · 검색 결과 ${filteredQuotes.length.toLocaleString()}건`;
+            if (count) count.textContent = filteredQuotes.length === quotesCache.length
+                ? `전체 ${quotesCache.length.toLocaleString()}건`
+                : `${filteredQuotes.length.toLocaleString()}건 찾음 (전체 ${quotesCache.length.toLocaleString()}건)`;
             if (filteredQuotes.length === 0) {
                 currentPage = 1;
-                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-slate-400">조건에 맞는 접수내역이 없습니다.</td></tr>';
+                tbody.innerHTML = `<tr><td colspan="7" class="table-empty">${quotesCache.length ? '조건에 맞는 접수내역이 없습니다.' : '아직 접수된 주문이 없습니다.'}</td></tr>`;
                 return;
             }
 
-            // 2. [추가] 페이지네이션 계산
             const totalPages = Math.ceil(filteredQuotes.length / itemsPerPage);
-            // 현재 페이지가 전체 페이지보다 크면 1페이지로 리셋 (필터링 시 발생 가능)
+            // 필터를 바꿔 페이지 수가 줄면 1페이지로 돌아갑니다.
             if (currentPage > totalPages) currentPage = 1;
-
             const startIndex = (currentPage - 1) * itemsPerPage;
-            const endIndex = startIndex + itemsPerPage;
-            const paginatedItems = filteredQuotes.slice(startIndex, endIndex);
+            const paginatedItems = filteredQuotes.slice(startIndex, startIndex + itemsPerPage);
 
-            // 3. 리스트 렌더링 (paginatedItems만 사용)
             const renderRow = (q) => {
                 const tr = document.createElement('tr');
-                tr.className = `quote-row-clickable border-b border-slate-100 hover:bg-slate-50 transition-colors ${isPendingCancellation(q) ? 'bg-red-50/70 ring-1 ring-inset ring-red-100' : (q.hasUnreadAdminMessage ? 'bg-blue-50/50' : '')}`;
+                tr.className = `quote-row-clickable ${isPendingCancellation(q) ? 'is-cancel-request' : (q.hasUnreadAdminMessage ? 'is-unread' : '')}`;
                 tr.dataset.quoteId = q.id;
                 tr.tabIndex = 0;
                 tr.setAttribute('aria-label', `${q.orderName || '접수 항목'} 상세보기`);
-                
-                const date = quoteDate(q.createdAt)?.toLocaleDateString('ko-KR') || '날짜 미확인';
+
                 const name = getCustomerName(q);
                 const contact = getCustomerContact(q);
                 const phoneLink = normalizePhoneLink(getCustomerContactRaw(q));
-                const price = getDisplayPrice(q).toLocaleString();
-
-                const isCancelRequest = isPendingCancellation(q);
-                const isCancelProcessing = handlingCancellationIds.has(q.id);
-                const isCanceled = q.status === '주문취소';
-                const isCancelRejected = (q.cancelRequestState === 'rejected') || (q.status === '취소거절');
-                const isEstimate = isEstimateRequest(q);
-                
-                let typeBadge = q.productType === 'book' 
-                    ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-100 mr-2 flex-shrink-0">책자</span>`
-                    : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100 mr-2 flex-shrink-0">인쇄</span>`;
-                if (isEstimate) {
-                    typeBadge += `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold bg-violet-50 text-violet-700 border border-violet-200 mr-2 flex-shrink-0">견적만</span>`;
-                }
-                
-                const userBadge = ``;
                 const memos = quoteMemos(q, privateMemoCache.get(q.id));
                 const hasMemo = memos.length > 0;
+                const id = sanitizeHTML(q.id);
+                const fullDate = quoteDate(q.createdAt)?.toLocaleString('ko-KR') || '';
 
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-xs text-slate-500 whitespace-nowrap">${date}</td>
-                    <td class="px-6 py-4 text-xs text-slate-600 font-mono whitespace-nowrap">${sanitizeHTML(q.receiptNo || "-")}</td>
-<td class="px-6 py-4">
-                        <div class="flex items-center">
-                            ${typeBadge}
-                            <span class="font-bold text-slate-700 truncate max-w-[180px] mr-2" title="${sanitizeHTML(q.orderName)} ${(() => { const editedBadge = ''; return editedBadge; })()}">${sanitizeHTML(q.orderName || '제목 없음')}</span>
-                            <span class="text-xs text-slate-400 truncate max-w-[150px]">${sanitizeHTML(q.productSubType || '')}</span>
-                            ${q.hasUnreadAdminMessage ? '<span class="ml-2 w-2 h-2 rounded-full bg-red-500 animate-pulse flex-shrink-0"></span>' : ''}
-                            ${newQuoteIds.has(q.id) ? '<span class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-green-50 text-green-700 border border-green-100 flex-shrink-0">NEW</span>' : ''}
-                        </div>
+                    <td class="reception-date-cell"><span class="row-date" title="${sanitizeHTML(fullDate)}">${receiptDateLabel(q.createdAt)}</span><span class="row-receipt">${sanitizeHTML(q.receiptNo || '-')}</span></td>
+                    <td class="reception-order-cell">
+                        <span class="row-title" title="${sanitizeHTML(q.orderName)}">${sanitizeHTML(q.orderName || '제목 없음')}</span>
+                        <span class="row-tags">
+                            <span>${q.productType === 'book' ? '책자/제본' : '디지털출력'}</span>
+                            ${isEstimateRequest(q) ? '<span class="is-estimate">견적만</span>' : ''}
+                            ${q.hasUnreadAdminMessage ? '<span class="is-message">새 메시지</span>' : ''}
+                            ${newQuoteIds.has(q.id) ? '<span class="is-new">새 접수</span>' : ''}
+                        </span>
                     </td>
-                    <td class="reception-memo-cell" data-label="메모"><button type="button" class="quote-list-memo-btn ${hasMemo ? 'has-memo' : ''}" data-id="${sanitizeHTML(q.id)}" aria-label="${hasMemo ? '등록된 메모 ' + memos.length + '개 확인' : '관리자 메모 작성'}" title="${hasMemo ? '메모 ' + memos.length + '개 확인' : '메모 작성'}"><i class="fas fa-sticky-note" aria-hidden="true"></i></button></td>
-                    <td class="px-6 py-4 reception-customer-cell">
-                        <div class="customer-info-row flex items-center whitespace-nowrap">
-                            ${userBadge}
-                            <span class="customer-name font-bold text-slate-700">${sanitizeHTML(name)}</span>
+                    <td class="reception-memo-cell"><button type="button" class="quote-list-memo-btn ${hasMemo ? 'has-memo' : ''}" data-id="${id}" aria-label="${hasMemo ? '등록된 메모 ' + memos.length + '개 확인' : '관리자 메모 작성'}" title="${hasMemo ? '메모 ' + memos.length + '개 확인' : '메모 작성'}"><i class="fas fa-sticky-note" aria-hidden="true"></i></button></td>
+                    <td class="reception-customer-cell">
+                        <div class="customer-info-row">
+                            <span class="customer-name">${sanitizeHTML(name)}</span>
                             ${contact ? `
                                 <span class="customer-contact-group">
-                                    <span class="customer-contact-separator mx-2 text-slate-300">|</span>
-                                    <span class="customer-contact text-slate-500">${sanitizeHTML(contact)}</span>
+                                    <span class="customer-contact">${sanitizeHTML(contact)}</span>
                                     ${phoneLink ? `
                                         <span class="mobile-contact-actions" aria-label="${sanitizeHTML(name)} 연락처 바로가기">
-                                            <a class="mobile-contact-action mobile-contact-action-call" href="tel:${sanitizeHTML(phoneLink)}" data-contact-action="call" aria-label="${sanitizeHTML(name)}에게 전화 걸기" title="전화 걸기">
-                                                <i class="fas fa-phone" aria-hidden="true"></i><span>통화</span>
-                                            </a>
-                                            <a class="mobile-contact-action mobile-contact-action-message" href="sms:${sanitizeHTML(phoneLink)}" data-contact-action="message" aria-label="${sanitizeHTML(name)}에게 문자 보내기" title="문자 보내기">
-                                                <i class="fas fa-comment-dots" aria-hidden="true"></i><span>문자</span>
-                                            </a>
+                                            <a class="mobile-contact-action mobile-contact-action-call" href="tel:${sanitizeHTML(phoneLink)}" data-contact-action="call" aria-label="${sanitizeHTML(name)}에게 전화 걸기" title="전화 걸기">통화</a>
+                                            <a class="mobile-contact-action mobile-contact-action-message" href="sms:${sanitizeHTML(phoneLink)}" data-contact-action="message" aria-label="${sanitizeHTML(name)}에게 문자 보내기" title="문자 보내기">문자</a>
                                         </span>
                                     ` : ''}
                                 </span>
                             ` : ''}
                         </div>
                     </td>
-                    <td class="px-6 py-4 text-right font-bold text-slate-600 whitespace-nowrap">${price}원</td>
-                    <td class="px-6 py-4 text-center">
-                        ${isCancelRequest ? `
-                            <div class="flex flex-col items-center gap-1">
-                                <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold bg-amber-100 text-amber-800">취소요청</span>
-                                <span class="text-[10px] text-slate-400">(이전: ${sanitizeHTML(q.cancelPrevStatus || '-')} )</span>
-                            </div>
-                        ` : isCanceled ? `
-                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold bg-red-100 text-red-700">주문취소</span>
-                        ` : q.status === '보류' ? `
-                            <select aria-label="보류 상태 변경" class="status-select text-xs font-bold px-2 py-1 rounded border bg-amber-50 text-amber-800 border-amber-300 cursor-pointer" data-id="${q.id}">
-                                <option value="보류" selected>보류</option>
-                                <option value="보류해제">보류 해제</option>
-                            </select>
-                            <div class="text-[10px] text-amber-700 mt-1">${q.holdBy === 'customer' ? '고객 보류' : '관리자 보류'}</div>
-                        ` : isCancelRejected ? `
-                            <span class="inline-flex items-center px-2 py-1 rounded text-xs font-bold bg-slate-200 text-slate-600">취소거절</span>
-                        ` : isEstimate ? `
-                            <select aria-label="견적 상태 변경" class="estimate-status-select text-xs font-bold px-2 py-1 rounded border bg-violet-50 text-violet-800 border-violet-200 cursor-pointer outline-none focus:border-violet-500" data-id="${q.id}">
-                                <option value="requested" ${q.estimateStatus!=='completed'?'selected':''}>견적요청</option>
-                                <option value="completed" ${q.estimateStatus==='completed'?'selected':''}>견적완료</option>
-                                ${canHold(q,'admin') ? '<option value="보류">보류</option>' : ''}
-                            </select>
-                        ` : `
-                            <select aria-label="주문 상태 변경" class="status-select text-xs font-bold px-2 py-1 rounded border bg-white border-slate-200 cursor-pointer outline-none focus:border-brand-500" data-id="${q.id}">
-                                <option value="접수완료" ${q.status==='접수완료'?'selected':''}>접수완료</option>
-                                <option value="작업중" ${q.status==='작업중'?'selected':''}>작업중</option>
-                                ${canHold(q,'admin') ? '<option value="보류">보류</option>' : ''}
-                                <option value="작업완료" ${q.status==='작업완료'?'selected':''}>작업완료</option>
-                                <option value="결제완료" ${q.status==='결제완료'?'selected':''}>결제완료</option>
-                            </select>
-                        `}
-                    </td>
-                    <td class="px-6 py-4 text-center">
-                        <div class="flex flex-wrap items-center justify-center gap-1.5">
-                            ${isEstimate && canAdminConvertEstimate(q) ? `
-                                <button type="button"
-                                    class="admin-convert-estimate-btn inline-flex items-center justify-center rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50"
-                                    data-id="${q.id}" title="고객 요청 확인 후 견적을 주문 접수로 전환"
-                                    aria-label="${sanitizeHTML(q.orderName || '견적')} 고객 요청으로 주문 접수 전환"
-                                    ${convertingEstimateIds.has(q.id) ? 'disabled' : ''}>
-                                    ${convertingEstimateIds.has(q.id) ? '전환 중…' : '주문 접수'}
-                                </button>` : ''}
-                            <button class="admin-edit-quote-btn p-1.5 text-slate-400 hover:text-indigo-600 transition-colors" data-id="${q.id}" title="견적수정(내용 변경)"><i class="fas fa-pen-to-square"></i></button>
-                            ${(statusFilter === 'all' || statusFilter === '접수완료') && q.status === '접수완료' && !isEstimate && !isCancelRequest && !isCancelRejected && canAdminDirectCancel(q) ? `
-                                <button type="button" class="direct-cancel-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-orange-50 text-red-700 border border-orange-200 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500 disabled:opacity-60"
-                                    data-id="${q.id}" title="관리자가 고객에게 안내할 사유를 입력하여 직접 주문취소" aria-label="${sanitizeHTML(name)} 관리자 직접 주문취소" ${isCancelProcessing ? 'disabled' : ''}>
-                                    <i class="fas fa-ban" aria-hidden="true"></i>직접 취소
-                                </button>
-                            ` : ''}
-                            ${isCancelRequest ? `
-                                <div class="flex flex-wrap items-center justify-center gap-1.5">
-                                    <button type="button" class="approve-cancel-btn px-3 py-2 text-xs font-extrabold rounded-lg bg-red-600 text-white border border-red-700 hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500 disabled:opacity-60" data-id="${q.id}" aria-label="${sanitizeHTML(name)} 주문 취소 처리" ${isCancelProcessing ? 'disabled' : ''}> ${isCancelProcessing ? '처리 중...' : '주문취소 처리'} </button>
-                                    <button type="button" class="reject-cancel-btn px-3 py-2 text-xs font-bold rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 disabled:opacity-60" data-id="${q.id}" aria-label="${sanitizeHTML(name)} 취소 요청 거절" ${isCancelProcessing ? 'disabled' : ''}>취소거절</button>
-                                </div>
-                            ` : `
-                                <button class="delete-quote-btn p-1.5 text-slate-400 hover:text-red-500 transition-colors" data-id="${q.id}" title="휴지통으로 이동" aria-label="휴지통으로 이동"><i class="fas fa-trash"></i></button>
-                            `}
+                    <td class="reception-price-cell">${getDisplayPrice(q) ? getDisplayPrice(q).toLocaleString() + '원' : isEstimateRequest(q) ? '금액 미정' : '0원'}</td>
+                    <td class="reception-status-cell">${statusControlHtml(q)}</td>
+                    <td class="reception-actions-cell">
+                        <div class="row-actions">
+                            ${decisionButtonsHtml(q)}
+                            <button type="button" class="admin-edit-quote-btn icon-button" data-id="${id}" title="주문 내용 수정"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                            ${isPendingCancellation(q) ? '' : `<button type="button" class="delete-quote-btn icon-button" data-id="${id}" title="휴지통으로 이동"><i class="fas fa-trash" aria-hidden="true"></i></button>`}
                         </div>
                     </td>
                 `;
@@ -1353,42 +1322,31 @@ async function listenToQuotes() {
                 try { return renderRow(q); } catch (error) {
                     logger.error('Reception row render failed', q.id, error);
                     const tr = document.createElement('tr');
-                    const td = document.createElement('td'); td.colSpan = 8; td.className = 'px-6 py-4 text-red-600';
+                    const td = document.createElement('td'); td.colSpan = 7; td.className = 'table-empty is-error';
                     td.textContent = '표시 오류 · 접수번호: ' + (q.receiptNo || q.id); tr.appendChild(td); return tr;
                 }
             });
             tbody.replaceChildren(...rows);
 
-            // 4. [추가] 페이지네이션 버튼 렌더링
             if (totalPages > 1) {
-                // 이전 버튼
-                const prevBtn = document.createElement('button');
-                prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
-                prevBtn.className = `w-8 h-8 rounded border flex items-center justify-center text-xs ${currentPage === 1 ? 'text-slate-300 border-slate-200 cursor-not-allowed' : 'text-slate-500 border-slate-300 hover:bg-white'}`;
-                prevBtn.onclick = () => { if (currentPage > 1) { currentPage--; renderQuotes(); } };
-                paginationContainer.appendChild(prevBtn);
-
-                // 페이지 번호 (최대 5개까지만 표시 등 복잡한 로직 대신 심플하게 전체 표시하거나, 간단히 범위 제한)
-                // 여기서는 심플하게 구현 (페이지가 너무 많아지면 로직 고도화 필요)
-                let startPage = Math.max(1, currentPage - 2);
-                let endPage = Math.min(totalPages, startPage + 4);
-                if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
-
-                for (let i = startPage; i <= endPage; i++) {
-                    const btn = document.createElement('button');
-                    btn.textContent = i;
-                    const isActive = i === currentPage;
-                    btn.className = `w-8 h-8 rounded border flex items-center justify-center text-xs font-bold ${isActive ? 'bg-brand-600 text-white border-brand-600' : 'text-slate-500 border-slate-300 bg-white hover:bg-slate-50'}`;
-                    btn.onclick = () => { currentPage = i; renderQuotes(); };
-                    paginationContainer.appendChild(btn);
-                }
-
-                // 다음 버튼
-                const nextBtn = document.createElement('button');
-                nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
-                nextBtn.className = `w-8 h-8 rounded border flex items-center justify-center text-xs ${currentPage === totalPages ? 'text-slate-300 border-slate-200 cursor-not-allowed' : 'text-slate-500 border-slate-300 hover:bg-white'}`;
-                nextBtn.onclick = () => { if (currentPage < totalPages) { currentPage++; renderQuotes(); } };
-                paginationContainer.appendChild(nextBtn);
+                const addPageButton = (label, page, { current = false, disabled = false, name = '' } = {}) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.textContent = label;
+                    button.disabled = disabled;
+                    if (name) button.setAttribute('aria-label', name);
+                    if (current) button.setAttribute('aria-current', 'page');
+                    button.onclick = () => {
+                        currentPage = page;
+                        renderQuotes();
+                        document.querySelector('.list-toolbar')?.scrollIntoView({ block: 'nearest' });
+                    };
+                    paginationContainer.appendChild(button);
+                };
+                addPageButton('이전', currentPage - 1, { disabled: currentPage === 1 });
+                const startPage = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+                for (let i = startPage; i <= Math.min(totalPages, startPage + 4); i++) addPageButton(String(i), i, { current: i === currentPage, name: `${i}페이지` });
+                addPageButton('다음', currentPage + 1, { disabled: currentPage === totalPages });
             }
         }
 
@@ -1405,31 +1363,28 @@ async function listenToQuotes() {
 // ── 대시보드 통계 갱신 ─────────────────────────────────────────
 // 전체/대기/진행중/완료 접수 건수를 계산해 상단 카운터에 표시
 function updateDashboard() {
-            const today = new Date(); today.setHours(0,0,0,0);
-            
-            const newOrders = quotesCache.filter(q => (quoteDate(q.createdAt)?.getTime() ?? -Infinity) >= today.getTime()).length;
-            const inProgress = quotesCache.filter(q => q.status === '작업중').length;
-            const unreadChats = quotesCache.filter(q => q.hasUnreadAdminMessage).length;
-            // 답변 안 된 1:1 문의
+            const orders = quotesCache.map(q => ({ ...q, status: normalizeStatus(q.status) }));
+            const countOf = test => orders.filter(q => { try { return test(q); } catch (_) { return false; } }).length;
             const unansweredInquiries = inquiriesCache.filter(i => !(i.status === 'answered' || i.status === '답변완료')).length;
-            const completed = quotesCache.filter(q => q.status === '작업완료' || q.status === '결제완료').length;
+            // 숫자는 그 카드를 눌렀을 때 목록에 나오는 건수와 같습니다.
+            const show = (id, value) => {
+                const element = document.getElementById(id);
+                if (!element) return;
+                element.textContent = value.toLocaleString();
+                element.closest('.stat-card')?.classList.toggle('is-empty', value === 0);
+            };
+            show('stat-today-new', countOf(isReceivedToday));
+            show('stat-received', countOf(q => q.status === '접수완료' && !isEstimateRequest(q)));
+            show('stat-in-progress', countOf(q => q.status === '작업중'));
+            show('stat-awaiting-payment', countOf(q => q.status === '작업완료'));
+            show('stat-unread-chats', countOf(q => !!q.hasUnreadAdminMessage));
+            show('pending-cancel-count', countOf(isPendingCancellation));
 
-            // 대시보드 카드 숫자 (여기는 합산 유지)
-            document.getElementById('stat-today-new').textContent = newOrders;
-            document.getElementById('stat-in-progress').textContent = inProgress;
-            document.getElementById('stat-unread-chats').textContent = unreadChats + unansweredInquiries;
-            document.getElementById('stat-awaiting-payment').textContent = completed;
-            
-            // [핵심 수정] 상단 메뉴 '1:1 문의 관리' 탭의 빨간 점은 오직 '문의'가 있을 때만 표시
             const indicator = document.getElementById('notification-indicator');
             if (indicator) {
-                if (unansweredInquiries > 0) {
-                    indicator.classList.remove('hidden');
-                    indicator.classList.add('animate-pulse');
-                } else {
-                    indicator.classList.add('hidden');
-                    indicator.classList.remove('animate-pulse');
-                }
+                indicator.textContent = String(unansweredInquiries);
+                indicator.classList.toggle('hidden', unansweredInquiries === 0);
+                indicator.setAttribute('aria-label', `답변할 문의 ${unansweredInquiries}건`);
             }
         }
 
@@ -1649,22 +1604,22 @@ function updateDashboard() {
             if (!list) return;
             if (!trashedQuotesCache.length) {
                 const empty = document.createElement('p');
-                empty.className = 'text-sm text-slate-500 py-3';
+                empty.className = 'admin-note';
                 empty.textContent = '휴지통에 보관된 접수내역이 없습니다.';
                 list.replaceChildren(empty);
                 return;
             }
             const rows = [...trashedQuotesCache].sort((a,b) => (quoteDate(b.trashDeletedAt)?.getTime() || 0) - (quoteDate(a.trashDeletedAt)?.getTime() || 0)).map(q => {
                 const row = document.createElement('div');
-                row.className = 'flex flex-wrap items-center justify-between gap-3 py-3 border-b border-slate-100';
+                row.className = 'trash-row';
                 const description = document.createElement('div');
-                const title = document.createElement('div'); title.className = 'font-bold text-slate-800 break-all';
+                const title = document.createElement('div'); title.className = 'trash-row__title';
                 title.textContent = (q.trashReceiptNo || q.id) + ' · ' + (q.trashOrderName || '제목 없음');
-                const meta = document.createElement('div'); meta.className = 'text-xs text-slate-500 mt-1';
+                const meta = document.createElement('div'); meta.className = 'trash-row__meta';
                 meta.textContent = [q.trashCustomerName, q.trashOriginalStatus, '삭제: ' + (quoteDate(q.trashDeletedAt)?.toLocaleString('ko-KR') || '날짜 미확인')].filter(Boolean).join(' · ');
                 description.append(title,meta);
                 const restore = document.createElement('button');
-                restore.type = 'button'; restore.className = 'btn btn-secondary text-sm whitespace-nowrap';
+                restore.type = 'button'; restore.className = 'btn btn-secondary btn-sm';
                 restore.dataset.restoreQuote = q.id; restore.disabled = trashBusyIds.has(q.id);
                 restore.textContent = restore.disabled ? '처리 중…' : '복원';
                 row.append(description,restore);
@@ -1697,353 +1652,187 @@ function updateDashboard() {
         }
         async function deleteQuote(quoteId) { return handleQuoteTrash(quoteId,'trash'); }
 
-        // --- 상세 HTML 생성 (핵심 로직) ---
-       function generateDetailedSpecsHtml(quote) {
+        // ── 상세창 내용 ────────────────────────────────────────────
+        const won = (value) => Math.round(Number(value) || 0).toLocaleString() + '원';
+        const detailRow = (label, valueHtml, className = '') => `<div class="${className}"><dt>${label}</dt><dd>${valueHtml}</dd></div>`;
+        const costTable = (rows, totalLabel, total) => rows.length ? `
+            <details class="detail-cost"><summary>금액 계산 내역</summary>
+                <table><tbody>${rows.map(([label, formula, value]) => `<tr><th scope="row">${label}</th><td>${formula || ''}</td><td>${value}</td></tr>`).join('')}</tbody>
+                <tfoot><tr><th scope="row" colspan="2">${totalLabel}</th><td>${total}</td></tr></tfoot></table>
+            </details>` : '';
+
+        function detailCustomerHtml(quote) {
             const s = sanitizeHTML;
-            const dateStr = quoteDate(quote.createdAt)?.toLocaleString('ko-KR') || '날짜 미확인';
             const user = usersCache[quote.userId] || {};
-            
-            // 회원/비회원 판별 로직
-            const isGuest = quote.isGuest === true || quote.guestLookupKey || quote.userId === 'GUEST';
-            const userBadge = ``;
+            const rawPhone = quote.guestContact || quote.ordererContact || plainText(user.contact) || plainText(user.phone) || '';
+            const full = formatPhoneNumber(rawPhone);
+            const phoneLink = normalizePhoneLink(getCustomerContactRaw(quote));
+            const tax = quote.taxInvoiceInfo ? '신청함 (아래 참고)' : '신청 안 함';
+            return `
+                <section class="detail-section">
+                    <h3>고객</h3>
+                    <dl class="detail-list">
+                        ${detailRow('이름', s(quote.guestName || quote.ordererName || user.name || quote.userName || '-'))}
+                        ${detailRow('연락처', (s(full) || '-') + (phoneLink ? `<span class="detail-contact"><a href="tel:${s(phoneLink)}">전화</a><a href="sms:${s(phoneLink)}">문자</a></span>` : ''))}
+                        ${quote.ordererCompany ? detailRow('소속', s(quote.ordererCompany)) : ''}
+                        ${detailRow('세금계산서', tax)}
+                        ${quote.orderConversionSource === 'admin_customer_request' ? detailRow('주문 전환', '관리자가 견적을 주문으로 전환 · ' + s(quote.adminConversionReason || '고객 요청 확인'), 'is-wide') : ''}
+                    </dl>
+                </section>`;
+        }
 
-            // 상단 정보
-            let html = `
-                <div class="bg-brand-50 p-5 rounded-xl border border-brand-100 mb-6">
-                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                        <div>
-                            <h3 class="text-xl font-bold text-slate-800 flex items-center">
-                                <span class="bg-brand-600 text-white text-xs px-2 py-1 rounded mr-2">${quote.productType === 'book' ? '책자/제본' : '디지털인쇄'}</span>
-                                ${quote.requestType === 'estimate' ? '<span class="bg-violet-100 text-violet-800 text-xs px-2 py-1 rounded mr-2">견적만 요청</span>' : ''}
-                                ${quote.orderConversionSource === 'admin_customer_request' ? '<span class="bg-emerald-100 text-emerald-800 text-xs px-2 py-1 rounded mr-2">관리자 주문 접수 전환</span>' : ''}
-                                ${s(quote.orderName)}
-                            </h3>
-                            <p class="text-sm text-slate-500 mt-1">접수일시: ${dateStr}</p>
-                            ${quote.orderConversionSource === 'admin_customer_request'
-                                ? `<p class="text-xs text-emerald-800 mt-2">고객 요청 확인: ${s(quote.adminConversionReason || '관리자 전환')}</p>`
-                                : ''}
-                        </div>
-                        <div class="text-sm text-right bg-white p-3 rounded-lg border border-brand-100 shadow-sm w-full md:w-auto">
-                            <p class="flex items-center justify-end mb-1">
-                                ${userBadge}
-                                <span class="font-bold text-slate-600 mr-2">주문자:</span> 
-                                ${s(quote.guestName || quote.ordererName || (user.name || quote.userName) || '-')}
-                            </p>
-                            ${(() => {
-                                const rawPhone = (quote.guestContact || quote.ordererContact || (user.contact || user.phone) || '');
-                                const full = formatPhoneNumber(rawPhone);
-                                if (!full) return `<p><span class="font-bold text-slate-600">연락처:</span> -</p>`;
-                                if (!isGuest) return `<p><span class="font-bold text-slate-600">연락처:</span> ${s(full)}</p>`;
-                                const masked = maskPhoneLast4(rawPhone);
-                                return `
-                                  <p class="flex items-center justify-end gap-2">
-                                    <span class="font-bold text-slate-600">연락처:</span>
-                                    <span id="guest-phone-display" class="font-medium">${s(masked)}</span>
-                                    <button id="guest-phone-toggle" type="button" class="text-xs px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700" data-full="${s(full)}" data-masked="${s(masked)}" data-shown="0">번호보기</button>
-                                  </p>`;
-                            })()}
-                            ${quote.ordererCompany ? `<p><span class="font-bold text-slate-600">소속:</span> ${s(quote.ordererCompany)}</p>` : ''}
-                        </div>
-                    </div>
-                </div>
-            `;
-
-// 세금계산서(고객 입력) 정보
-try {
-    if (quote.taxInvoiceInfo) {
-        const t = quote.taxInvoiceInfo || {};
-        const reqAt = t.requestedAt?.toDate ? t.requestedAt.toDate().toLocaleString('ko-KR') : '-';
-        html += `
-        <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 mb-6">
-            <h4 class="font-bold text-slate-800 flex items-center gap-2 mb-3">
-                <i class="fas fa-file-invoice text-slate-400"></i> 세금계산서 정보(고객 입력)
-            </h4>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                <div><span class="text-slate-500 font-bold">상호:</span> ${s(t.companyName || '-')}</div>
-                <div><span class="text-slate-500 font-bold">대표자:</span> ${s(t.ceoName || '-')}</div>
-                <div><span class="text-slate-500 font-bold">사업자번호:</span> ${s(t.bizNum || '-')}</div>
-                <div><span class="text-slate-500 font-bold">이메일:</span> ${s(t.email || '-')}</div>
-                <div class="md:col-span-2"><span class="text-slate-500 font-bold">주소:</span> ${s(t.address || '-')}</div>
-                <div class="md:col-span-2 text-[11px] text-slate-400">신청일시: ${s(reqAt)}</div>
-            </div>
-        </div>`;
-    } else {
-        html += `
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 text-sm text-slate-500">
-            <i class="fas fa-file-invoice mr-1"></i> 세금계산서 신청 정보가 없습니다.
-        </div>`;
-    }
-} catch(e) { logger.warn('taxInvoiceInfo render failed', e); }
-
-
-            // 접수 첨부파일(견적 신청 시 업로드된 파일)
-            try {
-                const atts = Array.isArray(quote.attachments) ? quote.attachments : [];
-                if (atts.length > 0) {
-                    html += `
-                    <div id="quote-attachments-section" class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 mb-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                            <h4 class="font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-paperclip text-slate-400"></i>접수 첨부파일 <span class="text-xs text-slate-400">${atts.length}개</span></h4>
-                            ${atts.filter(a => a?.url).length > 1 ? `<button type="button" data-download-attachment-zip data-receipt="${s(quote.receiptNo || "접수")}" class="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-100"><i class="fas fa-file-archive" aria-hidden="true"></i><span>전체 다운로드 (ZIP)</span></button>` : ""}
-                        </div>
-                        <div class="space-y-2">
-                            ${atts.map((a, i) => {
-                                const name = s(a?.name || `첨부파일_${i+1}`);
-                                const url = s(a?.url || '');
-                                const size = formatBytes(a?.size || 0);
-                                if (!url) return '';
-                                return `
-                                  <div class="quote-attachment-item flex items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
-                                    <div class="quote-attachment-info min-w-0">
-                                      <p class="text-sm font-medium text-slate-700 truncate">${name}</p>
-                                      <p class="text-[11px] text-slate-400">${size}</p>
-                                    </div>
-                                    <div class="quote-attachment-actions shrink-0 flex gap-2">
-                                      <a href="${url}" data-force-download="1" data-attachment-size="${Number(a?.size) || 0}" download="${name}" target="_blank" rel="noopener" class="quote-attachment-download px-3 py-1.5 rounded-md text-xs font-bold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"><i class="fas fa-download" aria-hidden="true"></i><span>다운로드</span></a>
-                                      <button type="button" class="quote-attachment-delete delete-attachment-btn px-3 py-1.5 rounded-md text-xs font-bold bg-red-500 hover:bg-red-600 text-white" data-path="${s(a?.path || '')}" data-url="${url}">삭제</button>
-                                    </div>
-                                  </div>`;
-                            }).join('')}
-                        </div>
-                        <p data-attachment-zip-status role="status" class="mt-2 text-xs text-slate-600"></p>
-                        <p class="mt-3 text-[11px] text-slate-400">※ 전체 다운로드는 첨부파일을 하나의 ZIP으로 저장합니다. 개별 다운로드도 가능합니다.</p>
-                    </div>`;
-                }
-            } catch(e) { logger.warn('attachments render failed', e); }
-
-
-            let dataItems = [];
-            try { dataItems = JSON.parse(quote.formData || quote.items || '[]'); } catch (e) {}
-            let breakdownItems = [];
-            try { breakdownItems = quote.breakdownData ? JSON.parse(quote.breakdownData) : []; } catch (e) {}
-
-            if (dataItems.length > 0) {
-                dataItems.forEach((item, index) => {
-                    const breakdown = breakdownItems[index] || {};
-                    html += `<div class="border border-slate-300 rounded-xl overflow-hidden mb-8 shadow-sm bg-white">
-                                <div class="bg-slate-100 px-5 py-3 border-b border-slate-300 flex justify-between items-center">
-                                    <h4 class="font-bold text-lg text-slate-800">
-                                        <span class="text-brand-600 mr-2">#${index + 1}</span> ${s(item.orderName || item.title)}
-                                    </h4>
-                                    <span class="bg-slate-800 text-white text-xs font-bold px-3 py-1 rounded-full">
-                                        ${Number(item.quantity).toLocaleString()}${quote.productType === 'book' ? '부' : '매/개'}
-                                    </span>
-                                </div>
-                                <div class="p-6 space-y-6">`;
-
-                    if (quote.productType === 'book' || item.productType === 'book') {
-                        // 표지
-                        if (item.coverPaperType && item.coverPaperType !== 'none') {
-                            html += `
-                            <div class="flex flex-col border-l-4 border-brand-500 pl-4 bg-brand-50/50 py-2 rounded-r-lg">
-                                <h5 class="font-bold text-brand-700 mb-2 flex items-center"><i class="fas fa-book-cover mr-2"></i>표지 사양</h5>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm text-slate-700">
-                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>용지</span><span class="font-medium">${getSpecText('paper', item.coverPaperType)}</span></div>
-                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>인쇄</span><span class="font-medium">${getSpecText('print', item.coverPrintType)}</span></div>
-                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>코팅</span><span class="font-medium">${item.coverCoating ? '있음' : '없음'}</span></div>
-                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>오시</span><span class="font-medium">${item.coverOshi ? '신청함' : '신청안함'}</span></div>
-                                </div>
-                            </div>`;
-                        }
-                        // 내지
-                        if (item.innerSections && item.innerSections.length > 0) {
-                            html += `<div class="flex flex-col border-l-4 border-blue-500 pl-4 bg-blue-50/50 py-2 rounded-r-lg mt-4">
-                                <h5 class="font-bold text-blue-700 mb-2 flex items-center"><i class="fas fa-file-alt mr-2"></i>내지 구성</h5>`;
-                            item.innerSections.forEach((inner, i) => {
-                                html += `<div class="bg-white border border-blue-200 rounded p-3 mb-2 shadow-sm text-sm">
-                                    <div class="font-bold text-xs text-blue-600 mb-1">내지 #${i + 1}</div>
-                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                        <div><span class="text-slate-400 text-xs block">사이즈</span>${getSpecText('size', inner.paperSize)}</div>
-                                        <div><span class="text-slate-400 text-xs block">용지</span>${getSpecText('paper', inner.innerPaperType)}</div>
-                                        <div><span class="text-slate-400 text-xs block">인쇄</span>${getSpecText('print', inner.innerPrintType)}</div>
-                                        <div><span class="text-slate-400 text-xs block">페이지</span><span class="font-bold">${inner.innerPages}p</span></div>
-                                    </div>
-                                </div>`;
-                            });
-                            html += `</div>`;
-                        }
-                        // 제본/간지
-                        html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                            ${item.interleafSheets > 0 ? `<div class="bg-yellow-50 p-3 rounded-lg border border-yellow-200"><h5 class="font-bold text-yellow-700 text-sm mb-1">🎨 간지</h5><p class="text-sm"><span class="font-semibold">${getSpecText('color', item.interleafColor)}</span> / <span class="font-bold">${item.interleafSheets}장</span></p></div>` : ''}
-                            <div class="bg-slate-100 p-3 rounded-lg border border-slate-200"><h5 class="font-bold text-slate-700 text-sm mb-1">📚 제본</h5><p class="text-sm font-medium text-slate-900">${getSpecText('binding', item.bindingType)}</p>${item.bindingType && item.bindingType !== 'none' ? `<p class="text-xs text-slate-500 mt-1">방향/철 위치: <span class="font-bold text-slate-700">${({ 'landscape-top':'가로상철', 'landscape-left':'가로좌철', 'portrait-left':'세로좌철', 'portrait-top':'세로상철' })[item.bindingDirection] || '세로좌철'}</span></p>` : ''}</div>
+        function detailFilesHtml(quote) {
+            const s = sanitizeHTML;
+            const files = (Array.isArray(quote.attachments) ? quote.attachments : []).filter(file => safeFileUrl(file?.url));
+            if (!files.length) return '';
+            return `
+                <section id="quote-attachments-section" class="detail-section">
+                    <div class="detail-section__head"><h3>주문 파일 ${files.length}개</h3>
+                        ${files.length > 1 ? `<button type="button" data-download-attachment-zip data-receipt="${s(quote.receiptNo || '접수')}" class="btn btn-secondary btn-sm">전체 다운로드 (ZIP)</button>` : ''}</div>
+                    ${files.map((file, i) => {
+                        const name = s(file?.name || `첨부파일_${i + 1}`);
+                        const url = s(safeFileUrl(file.url));
+                        return `
+                        <div class="quote-attachment-item">
+                            <div class="quote-attachment-info"><strong>${name}</strong><small>${formatBytes(file?.size || 0)}</small></div>
+                            <div class="quote-attachment-actions">
+                                <a href="${url}" data-force-download="1" data-attachment-size="${Number(file?.size) || 0}" download="${name}" target="_blank" rel="noopener" class="quote-attachment-download">다운로드</a>
+                                <button type="button" class="quote-attachment-delete delete-attachment-btn" data-path="${s(file?.path || '')}" data-url="${url}">삭제</button>
+                            </div>
                         </div>`;
-                    
-                    } else {
-                        // ------------------------------
-                        // 디지털인쇄(일반인쇄) 상세 사양/금액 산출 (표 형태 + 그룹핑)
-                        // ------------------------------
-                        const isPrintItem = (quote.productType === 'print' || item.productType === 'print' || item.category === 'digital_print' || item.type === 'digital_print');
-                        const specObj = item.specsText || item.spec || null;
-                        const pricingObj = item.pricing || null;
+                    }).join('')}
+                    <p data-attachment-zip-status role="status" class="admin-note"></p>
+                </section>`;
+        }
 
-                        const kvRows = (obj) => {
-                            if (!obj || typeof obj !== 'object') return '';
-                            const entries = Object.entries(obj).filter(([k,v]) => v !== undefined && v !== null && String(v).trim() !== '');
-                            if (entries.length === 0) return '';
-                            return entries.map(([k,v], idx) => `
-                                <tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}">
-                                    <th class="w-40 md:w-48 text-left py-2.5 px-3 text-slate-500 font-bold align-top">${s(String(k).replace(/_/g,' '))}</th>
-                                    <td class="py-2.5 px-3 text-slate-800 font-medium whitespace-pre-wrap break-words">${s(String(v)).replace(/_/g,' ')}</td>
-                                </tr>
-                            `).join('');
-                        };
-
-                        html += `
-                            <div class="bg-slate-50 p-5 rounded-lg border border-slate-200">
-                                <div class="flex items-center justify-between mb-3">
-                                    <h5 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
-                                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-900 text-white text-xs">P</span>
-                                        디지털인쇄 사양
-                                    </h5>
-                                    <span class="text-xs font-bold px-2 py-1 rounded-full border ${isPrintItem ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}">
-                                        ${s(item.category || item.productType || 'print')}
-                                    </span>
-                                </div>
-
-                                <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                                    <table class="w-full text-sm">
-                                        <tbody>
-                                            ${kvRows(specObj) || `
-                                                <tr><td class="py-6 px-4 text-center text-slate-400">표시할 사양 정보가 없습니다.</td></tr>
-                                            `}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>`;
-
-                        // ----- 금액 산출 내역 (그룹핑) -----
-                        const dp = (() => {
-                            // breakdownData 우선, 없으면 pricing으로 대체
-                            const b = (breakdown && (breakdown.digital_print || breakdown)) || null;
-                            if (b && typeof b === 'object') return b;
-                            if (pricingObj && typeof pricingObj === 'object') {
-                                return {
-                                    unitPrice: item.unitPrice,
-                                    mul: (specObj && (specObj['사이즈계수'] || specObj['sizeMultiplier'])) || null,
-                                    sides: (specObj && (specObj['인쇄면'] || specObj['sides'])) || null,
-                                    basePrint: pricingObj.basePrint,
-                                    oshiCost: pricingObj.oshiCost,
-                                    supplyRaw: pricingObj.supplyRaw,
-                                    totalRaw: pricingObj.totalRaw,
-                                    totalRounded: pricingObj.totalRounded,
-                                    roundingUnit: pricingObj.roundingUnit,
-                                    roundingDiff: pricingObj.roundingDiff,
-                                };
-                            }
-                            return null;
-                        })();
-
-                        if (isPrintItem && dp) {
-                            const r = (n) => Math.round(Number(n || 0)).toLocaleString();
-                            const hasMoney = (v) => v !== undefined && v !== null && Number(v) !== 0;
-                            const sidesText = (dp.sides === 2 || String(dp.sides).includes('양면')) ? '양면(2면)' : '단면(1면)';
-                            const mulText = (dp.mul != null && !isNaN(dp.mul)) ? Number(dp.mul).toFixed(3) : (dp.mul != null ? String(dp.mul) : '-');
-                            const qtyText = (item.quantity != null) ? `${Number(item.quantity).toLocaleString()}매` : '-';
-                            const unitPriceText = (dp.unitPrice != null) ? `${r(dp.unitPrice)}원` : '-';
-                            const sheetQty = Number(item.quantity);
-                            const perSheetTotal = Number(item.itemTotal || dp.totalRounded || dp.total || dp.totalPrice);
-                            const perSheetPrice = Number.isFinite(sheetQty) && sheetQty > 0 && Number.isFinite(perSheetTotal) && perSheetTotal >= 0
-                                ? (perSheetTotal / sheetQty).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : null;
-
-                            const groupHeader = (title, icon, tone) => `
-                                <tr class="${tone}">
-                                    <td class="py-2 px-3 font-extrabold text-slate-800" colspan="3">
-                                        ${icon} ${title}
-                                    </td>
-                                </tr>
-                            `;
-
-                            const row = (label, value, note='') => `
-                                <tr class="bg-white">
-                                    <td class="py-2.5 px-3 text-slate-600 font-bold">${label}</td>
-                                    <td class="py-2.5 px-3 text-right text-slate-900 font-extrabold">${value}</td>
-                                    <td class="py-2.5 px-3 text-right text-slate-400 text-xs">${note}</td>
-                                </tr>
-                            `;
-
-                            html += `
-                                <div class="mt-6 pt-5 border-t border-dashed border-slate-300">
-                                    <div class="flex items-center justify-between mb-3">
-                                        <h5 class="font-extrabold text-slate-800 text-base">💰 금액 산출 내역</h5>
-                                        <span class="text-[11px] font-bold text-slate-500">단가/배율/후가공/합계</span>
-                                    </div>
-
-                                    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                                        <table class="w-full text-xs md:text-sm text-left">
-                                            <thead class="bg-slate-100 text-slate-700 border-b">
-                                                <tr>
-                                                    <th class="py-2 px-3">항목</th>
-                                                    <th class="py-2 px-3 text-right">값</th>
-                                                    <th class="py-2 px-3 text-right">비고</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody class="divide-y divide-slate-100">
-                                                ${groupHeader('단가 / 배율', '🧾', 'bg-emerald-50/70')}
-                                                ${row('기준 출력단가(A4·1면·200g)', unitPriceText, '단가관리 기준')}
-                                                ${row('사이즈 계수', mulText, '면적/규격 계수')}
-                                                ${row('인쇄면', sidesText, '')}
-                                                ${row('수량', qtyText, '')}
-
-                                                ${groupHeader('후가공 / 옵션', '🛠️', 'bg-amber-50/70')}
-                                                ${hasMoney(dp.oshiCost) ? row('오시비', `${r(dp.oshiCost)}원`, (dp.oshiLines ? `${dp.oshiLines}줄` : '')) : row('오시', '없음', '')}
-
-                                                ${groupHeader('합계', '🧮', 'bg-slate-50')}
-                                                ${hasMoney(dp.basePrint) ? row('출력비', `${r(dp.basePrint)}원`, '') : ''}
-                                                ${hasMoney(dp.totalRaw) ? row('반올림 전 합계', `${r(dp.totalRaw)}원`, '') : ''}
-                                                ${(dp.totalRaw != null && dp.totalRounded != null) ? row('천원단위 반올림', `${r(dp.totalRounded)}원`, `${r(dp.totalRaw)}원 → ${r(dp.totalRounded)}원`) : ''}
-                                                ${(dp.roundingDiff != null && Number(dp.roundingDiff) !== 0) ? row('반올림 차이', `${r(dp.roundingDiff)}원`, '') : ''}
-                                                ${(pricingObj && pricingObj.supply != null) ? row('공급가액', `${r(pricingObj.supply)}원`, '') : ''}
-                                                ${(pricingObj && pricingObj.vat != null) ? row('부가세(10%)', `${r(pricingObj.vat)}원`, '') : ''}
-                                                ${perSheetPrice !== null ? row('장당 평균 단가', `${perSheetPrice}원/장`, '부가세·후가공 포함') : ''}
-                                                ${row('항목 소계', `${r(item.itemTotal || dp.totalRounded || dp.total || dp.totalPrice || 0)}원`, '해당 항목 합계')}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>`;
-                        }
-                    }
-
-
-                    // 요청사항
-                    if (item.remarks) {
-                        html += `<div class="mt-4 bg-red-50 p-3 rounded-lg border border-red-100"><h5 class="font-bold text-red-600 text-sm mb-1"><i class="fas fa-comment-dots mr-1"></i>요청사항</h5><p class="text-sm text-slate-700 whitespace-pre-wrap">${s(item.remarks)}</p></div>`;
-                    }
-
-                    // 금액 산출 내역
-                    if (breakdown && (quote.productType === 'book' || item.productType === 'book')) {
-                        const r = (n) => Math.round(n).toLocaleString();
-                        html += `<div class="mt-6 pt-4 border-t border-dashed border-slate-300">
-                            <h5 class="font-bold text-slate-700 text-sm mb-3">💰 금액 산출 내역</h5>
-                            <table class="w-full text-xs md:text-sm text-left text-slate-600">
-                                <thead class="bg-slate-100 text-slate-700 border-b"><tr><th class="py-2 px-2">항목</th><th class="py-2 px-2 text-right">계산식</th><th class="py-2 px-2 text-right">금액</th></tr></thead>
-                                <tbody class="divide-y divide-slate-100">`;
-                        
-                        if (breakdown.cover) html += `<tr><td class="py-2 px-2">표지</td><td class="py-2 px-2 text-right">${r(breakdown.cover.unitPrice)}원 × ${item.quantity}</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.cover.amount)}원</td></tr>`;
-                        if (Array.isArray(breakdown.inners)) breakdown.inners.forEach(inn => html += `<tr><td class="py-2 px-2">내지 #${inn.index}</td><td class="py-2 px-2 text-right">${r(inn.unitPricePerPage)}원 × ${inn.pages}p × ${item.quantity}</td><td class="py-2 px-2 text-right font-medium">${r(inn.amount)}원</td></tr>`);
-                        if (breakdown.interleaf) html += `<tr><td class="py-2 px-2">간지</td><td class="py-2 px-2 text-right">${r(breakdown.interleaf.unitPrice)}원 × ${(breakdown.interleaf.sheets * item.quantity).toLocaleString()}장</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.interleaf.amount)}원</td></tr>`;
-                        if (breakdown.binding) html += `<tr><td class="py-2 px-2">제본</td><td class="py-2 px-2 text-right">${r(breakdown.binding.unitPrice)}원 × ${item.quantity}</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.binding.amount)}원</td></tr>`;
-                        if (breakdown.etc) {
-                            if (breakdown.etc.coverDesign) html += `<tr><td class="py-2 px-2">디자인</td><td class="py-2 px-2 text-right">고정비</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.etc.coverDesign)}원</td></tr>`;
-                            if (breakdown.etc.coverOshi) html += `<tr><td class="py-2 px-2">오시</td><td class="py-2 px-2 text-right">후가공</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.etc.coverOshi)}원</td></tr>`;
-                        }
-                        
-                        const itemTotal = item.itemTotal || breakdown.itemTotal || (item.unitPrice * item.quantity);
-                        html += `<tr class="bg-slate-50 font-bold text-slate-900 border-t border-slate-300"><td class="py-2 px-2" colspan="2">항목 소계</td><td class="py-2 px-2 text-right text-brand-600">${r(itemTotal)}원</td></tr></tbody></table></div>`;
-                    }
-                    html += `</div></div>`;
-                });
+        function bookItemHtml(item, breakdown) {
+            const s = sanitizeHTML;
+            const rows = [];
+            const hasCover = item.coverPaperType && item.coverPaperType !== 'none';
+            if (item.bindingType) {
+                const direction = { 'landscape-top':'가로상철', 'landscape-left':'가로좌철', 'portrait-left':'세로좌철', 'portrait-top':'세로상철' }[item.bindingDirection] || '세로좌철';
+                rows.push(['제본', s(getSpecText('binding', item.bindingType)) + (item.bindingType === 'none' ? '' : ` · ${direction}`)]);
             }
+            if (item.stapleEnabled) rows.push(['스테플', `<b>요청함 · ${s(STAPLE_POSITIONS[item.staplePosition] || '위치 확인 필요')}</b>`]);
+            if (hasCover) {
+                const side = (on, mode) => on ? (mode === 'duplex' ? '양면' : '단면') : '인쇄 안함';
+                const hasWireSides = item.bindingType === 'wire' && item.wireCoverFront !== undefined;
+                const print = hasWireSides
+                    ? `앞표지 ${side(item.wireCoverFront, item.wireCoverFrontMode)} · 뒷표지 ${side(item.wireCoverBack, item.wireCoverBackMode)}`
+                    : s(getSpecText('print', item.coverPrintType));
+                const extras = [item.coverCoating && '코팅', item.coverOshi && '오시', item.coverDesign && '표지 디자인'].filter(Boolean);
+                rows.push(['표지', [s(getSpecText('paper', item.coverPaperType)), print, ...extras].join(' · ')]);
+            } else if (item.bindingType && item.bindingType !== 'none') rows.push(['표지', '표지 없음']);
+            const inners = Array.isArray(item.innerSections) ? item.innerSections : [];
+            inners.forEach((inner, i) => rows.push([inners.length > 1 ? `내지 ${i + 1}` : '내지',
+                `${s(getSpecText('size', inner?.paperSize))} · ${s(getSpecText('paper', inner?.innerPaperType))} · ${s(getSpecText('print', inner?.innerPrintType))} · <b>${s(inner?.innerPages)}쪽</b>`]));
+            if (item.interleafSheets > 0) rows.push(['간지', `${s(getSpecText('color', item.interleafColor))} ${s(item.interleafSheets)}장${item.includeInterleaf ? ' (내지 쪽수에 포함)' : ''}`]);
 
-            // 최종 합계
-            html += `<div class="bg-slate-800 text-white p-6 rounded-xl shadow-lg mt-8">
-                <h4 class="text-lg font-bold border-b border-slate-600 pb-3 mb-4">최종 결제 금액</h4>
-                <div class="space-y-2 text-sm md:text-base">
-                    <div class="flex justify-between"><span class="text-slate-400">공급가액</span><span>${Math.round(quote.supplyPrice||0).toLocaleString()}원</span></div>
-                    <div class="flex justify-between"><span class="text-slate-400">부가세 (10%)</span><span>${Math.round(quote.vat||0).toLocaleString()}원</span></div>
-                    <div class="border-t border-slate-600 pt-3 mt-2 flex justify-between items-center"><span class="text-xl font-bold">총 합계</span><span class="text-2xl font-extrabold text-brand-400">${Math.round(quote.finalPrice||0).toLocaleString()}원</span></div>
-                </div></div>`;
-                
-            return html;
+            const cost = [];
+            if (breakdown.cover) cost.push(['표지', `${won(breakdown.cover.unitPrice)} × ${s(item.quantity)}부`, won(breakdown.cover.amount)]);
+            if (Array.isArray(breakdown.inners)) breakdown.inners.forEach(inner => cost.push([`내지 ${s(inner?.index)}`, `${won(inner?.unitPricePerPage)} × ${s(inner?.pages)}쪽 × ${s(item.quantity)}부`, won(inner?.amount)]));
+            if (breakdown.interleaf) cost.push(['간지', `${won(breakdown.interleaf.unitPrice)} × ${(Number(breakdown.interleaf.sheets) * Number(item.quantity) || 0).toLocaleString()}장`, won(breakdown.interleaf.amount)]);
+            if (breakdown.binding) cost.push(['제본', `${won(breakdown.binding.unitPrice)} × ${s(item.quantity)}부`, won(breakdown.binding.amount)]);
+            if (breakdown.etc?.coverDesign) cost.push(['표지 디자인', '', won(breakdown.etc.coverDesign)]);
+            if (breakdown.etc?.coverOshi) cost.push(['오시', '', won(breakdown.etc.coverOshi)]);
+            const total = Number(item.itemTotal || breakdown.itemTotal || item.unitPrice * item.quantity) || 0;
+            return { rows, cost: costTable(cost, '소계', won(total)) };
+        }
+
+        function printItemHtml(quote, item, breakdown) {
+            const s = sanitizeHTML;
+            const spec = item.specsText || item.spec || null;
+            const pricing = item.pricing && typeof item.pricing === 'object' ? item.pricing : null;
+            const rows = spec && typeof spec === 'object'
+                ? Object.entries(spec).filter(([, value]) => plainText(value).trim() !== '').map(([key, value]) => [s(key.replace(/_/g, ' ')), s(plainText(value).replace(/_/g, ' '))])
+                : [];
+            const isPrintItem = quote.productType === 'print' || item.productType === 'print' || item.category === 'digital_print' || item.type === 'digital_print';
+            const saved = breakdown.digital_print && typeof breakdown.digital_print === 'object' ? breakdown.digital_print : breakdown;
+            const cost = Object.keys(saved).length ? saved : pricing ? {
+                ...pricing, unitPrice: item.unitPrice,
+                mul: spec?.['사이즈계수'] || spec?.sizeMultiplier || null, sides: spec?.['인쇄면'] || spec?.sides || null,
+            } : null;
+            if (!isPrintItem || !cost) return { rows, cost: '' };
+
+            const lines = [];
+            const money = (label, value, note = '') => { if (Number(value)) lines.push([label, note, won(value)]); };
+            const quantity = Number(item.quantity);
+            const total = Number(item.itemTotal || cost.totalRounded || cost.total || cost.totalPrice) || 0;
+            if (cost.unitPrice != null) lines.push(['기준 단가', 'A4 · 1면 · 200g', won(cost.unitPrice)]);
+            if (cost.mul != null) lines.push(['크기 계수', '', Number.isFinite(Number(cost.mul)) ? Number(cost.mul).toFixed(3) : s(cost.mul)]);
+            lines.push(['인쇄면', '', cost.sides === 2 || String(cost.sides).includes('양면') ? '양면' : '단면']);
+            if (Number.isFinite(quantity)) lines.push(['수량', '', quantity.toLocaleString() + '매']);
+            money('출력비', cost.basePrint);
+            money('오시', cost.oshiCost, cost.oshiLines ? s(cost.oshiLines) + '줄' : '');
+            money('절삭 전 합계', cost.totalRaw);
+            money('10원 단위 절삭', cost.roundingDiff);
+            money('공급가액', pricing?.supply);
+            money('부가세', pricing?.vat);
+            if (quantity > 0 && total > 0) lines.push(['한 장 평균', '부가세·후가공 포함', (total / quantity).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '원']);
+            return { rows, cost: costTable(lines, '소계', won(total)) };
+        }
+
+        function detailItemsHtml(quote) {
+            const s = sanitizeHTML;
+            const items = parseQuoteItems(quote.formData || quote.items);
+            const breakdowns = parseQuoteItems(quote.breakdownData);
+            return items.map((item, index) => {
+                const isBook = quote.productType === 'book' || item.productType === 'book';
+                const breakdown = breakdowns[index] || {};
+                const { rows, cost } = isBook ? bookItemHtml(item, breakdown) : printItemHtml(quote, item, breakdown);
+                const quantity = Number(item.quantity);
+                const title = s(item.orderName || item.title || quote.orderName);
+                return `
+                <section class="detail-section">
+                    <div class="detail-section__head"><h3>${items.length > 1 ? `${index + 1}. ${title}` : '사양'}</h3>
+                        ${Number.isFinite(quantity) && quantity > 0 ? `<strong class="detail-quantity">${quantity.toLocaleString()}${isBook ? '부' : '매'}</strong>` : ''}</div>
+                    ${rows.length ? `<dl class="detail-list is-spec">${rows.map(([label, value]) => detailRow(label, value)).join('')}</dl>` : '<p class="admin-note">표시할 사양 정보가 없습니다.</p>'}
+                    ${item.remarks ? `<div class="detail-remarks"><strong>고객 요청사항</strong><p>${s(item.remarks)}</p></div>` : ''}
+                    ${cost}
+                </section>`;
+            }).join('');
+        }
+
+        function detailTaxHtml(quote) {
+            const t = quote.taxInvoiceInfo;
+            if (!t || typeof t !== 'object') return '';
+            const s = value => sanitizeHTML(plainText(value) || '-');
+            return `
+                <section class="detail-section">
+                    <h3>세금계산서 신청</h3>
+                    <dl class="detail-list">
+                        ${detailRow('상호', s(t.companyName))}${detailRow('대표자', s(t.ceoName))}
+                        ${detailRow('사업자번호', s(t.bizNum))}${detailRow('이메일', s(t.email))}
+                        ${detailRow('업태', s(t.bizCategory))}${detailRow('종목', s(t.bizType))}
+                        ${detailRow('주소', s(t.address), 'is-wide')}
+                        ${detailRow('신청일시', sanitizeHTML(quoteDate(t.requestedAt)?.toLocaleString('ko-KR') || '-'), 'is-wide')}
+                    </dl>
+                </section>`;
+        }
+
+        function generateDetailedSpecsHtml(quote) {
+            // 한 부분의 데이터가 잘못되어도 나머지는 보이게 합니다.
+            const part = (name, render) => {
+                try { return render(quote); } catch (error) { logger.warn(`Order detail section failed: ${name}`, error); return ''; }
+            };
+            return part('customer', detailCustomerHtml) + part('files', detailFilesHtml) + part('items', detailItemsHtml) + `
+                <section class="detail-section detail-total">
+                    <h3>최종 금액</h3><strong>${won(quote.finalPrice)}</strong>
+                    <p>공급가액 ${won(quote.supplyPrice)} · 부가세 ${won(quote.vat)}</p>
+                </section>` + part('tax', detailTaxHtml);
+        }
+
+        // 상세창 위쪽의 상태·수정 버튼. 목록이 바뀌면 함께 새로 그립니다.
+        function renderDetailControls() {
+            const controls = document.getElementById('detail-controls');
+            if (!controls) return;
+            const quote = currentQuoteId && quotesCache.find(q => q.id === currentQuoteId);
+            if (!quote) { controls.replaceChildren(); return; }
+            const q = { ...quote, status: normalizeStatus(quote.status) };
+            controls.innerHTML = `
+                <div class="detail-status">${statusControlHtml(q)}</div>
+                ${decisionButtonsHtml(q)}
+                <button type="button" class="admin-edit-quote-btn btn btn-secondary" data-id="${sanitizeHTML(q.id)}">주문 수정</button>`;
         }
 
         // --- 상세 모달 ---
@@ -2059,7 +1848,12 @@ try {
             currentQuoteId = quoteId;
             markNewSeen(quoteId);
 
-            DOMElements.modalTitle.textContent = `'${quote.orderName}' 상세 정보`;
+            DOMElements.modalTitle.textContent = quote.orderName || '제목 없음';
+            document.getElementById('detail-meta').textContent = [
+                quote.receiptNo, quoteDate(quote.createdAt)?.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) || '날짜 미확인',
+                quote.productType === 'book' ? '책자/제본' : '디지털출력', isEstimateRequest(quote) && '견적만 요청',
+            ].filter(Boolean).join(' · ');
+            renderDetailControls();
             DOMElements.modalContent.innerHTML = generateDetailedSpecsHtml(quote);
 
             // 접수 첨부파일 삭제(스토리지 + Firestore attachments 필드 동기화)
@@ -2084,25 +1878,6 @@ try {
                 });
             } catch (e) { logger.warn('attach delete bind failed', e); }
 
-            // 비회원 연락처 토글(상세보기에서 기본 마스킹)
-            const phoneToggleBtn = document.getElementById('guest-phone-toggle');
-            if (phoneToggleBtn) {
-                phoneToggleBtn.addEventListener('click', () => {
-                    const display = document.getElementById('guest-phone-display');
-                    if (!display) return;
-                    const shown = phoneToggleBtn.getAttribute('data-shown') === '1';
-                    if (shown) {
-                        display.textContent = phoneToggleBtn.getAttribute('data-masked') || '';
-                        phoneToggleBtn.textContent = '번호보기';
-                        phoneToggleBtn.setAttribute('data-shown', '0');
-                    } else {
-                        display.textContent = phoneToggleBtn.getAttribute('data-full') || '';
-                        phoneToggleBtn.textContent = '숨기기';
-                        phoneToggleBtn.setAttribute('data-shown', '1');
-                    }
-                });
-            }
-
             DOMElements.detailsModal.classList.remove('hidden');
             
             listenToMessages(quoteId);
@@ -2115,6 +1890,12 @@ try {
         }
 
         // --- 채팅 ---
+        function chatTimeLabel(value) {
+            const date = quoteDate(value);
+            if (!date) return '';
+            const time = date.toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit' });
+            return date.toDateString() === new Date().toDateString() ? time : date.toLocaleDateString('ko-KR', { month:'numeric', day:'numeric' }) + ' ' + time;
+        }
         function listenToMessages(quoteId) {
             if (unsubscribeMessages) unsubscribeMessages();
             const q = query(collection(db, `quotes/${quoteId}/messages`), orderBy("timestamp"));
@@ -2128,7 +1909,7 @@ try {
                     const msg = {...doc.data(), id:doc.id};
                     const isAdmin = msg.sender === 'admin';
                     const div = document.createElement('div');
-                    div.className = `flex flex-col ${isAdmin ? 'items-end' : 'items-start'} min-w-0`;
+                    div.className = `chat-line ${isAdmin ? 'is-mine' : ''}`;
                     
                     let content = '';
                     if(msg.type === 'file') {
@@ -2138,9 +1919,10 @@ try {
                     }
                     
                     div.innerHTML = `<div class="chat-bubble ${isAdmin ? 'chat-bubble-admin' : 'chat-bubble-customer'} ${msg.type === 'file' ? 'chat-bubble-file' : ''}">${content}</div>
-                                     <span class="text-[10px] text-slate-400 mt-1 px-1">${msg.timestamp ? msg.timestamp.toDate().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : ''}</span>`;
+                                     <time class="chat-time">${chatTimeLabel(msg.timestamp)}</time>`;
                     container.appendChild(div);
                 });
+                if (snap.empty) container.innerHTML = '<p class="chat-empty">아직 주고받은 메시지가 없습니다.</p>';
                 container.scrollTop = container.scrollHeight;
             });
         }
@@ -2219,7 +2001,7 @@ try {
             memoViews.set(list,{quoteId,expected:memoVersion(memos),memos});
             list.replaceChildren();
             if (!memos.length) {
-                const empty=document.createElement('p'); empty.className='text-xs text-slate-400 py-3'; empty.textContent='등록된 메모가 없습니다.'; list.append(empty);
+                const empty=document.createElement('p'); empty.className='admin-note'; empty.textContent='등록된 메모가 없습니다.'; list.append(empty);
             }
             memos.forEach((memo,index)=>{
                 const row=document.createElement('div'); row.className='admin-note-row';
@@ -2234,8 +2016,23 @@ try {
                 row.append(body,controls); list.append(row);
             });
         }
+        let memoOpenedFor = null;
+        function setMemoPanel(open) {
+            document.getElementById('memo-body').classList.toggle('hidden', !open);
+            document.getElementById('toggle-memo-btn').setAttribute('aria-expanded', String(open));
+            const chevron=document.getElementById('memo-chevron');
+            chevron.classList.toggle('fa-chevron-down', !open);
+            chevron.classList.toggle('fa-chevron-up', open);
+        }
         function renderMemoViews(quoteId, memos) {
-            if (currentQuoteId===quoteId) renderMemoView(document.getElementById('memo-list'),quoteId,memos);
+            if (currentQuoteId===quoteId) {
+                renderMemoView(document.getElementById('memo-list'),quoteId,memos);
+                const count=document.getElementById('memo-count');
+                count.textContent=String(memos.length); count.classList.toggle('hidden',!memos.length);
+                // 메모가 있는 주문은 열자마자 보이게 펼칩니다.
+                if (memos.length && memoOpenedFor!==quoteId) setMemoPanel(true);
+                memoOpenedFor=quoteId;
+            }
             if (listMemoQuoteId===quoteId) renderMemoView(document.getElementById('list-memo-items'),quoteId,memos);
         }
         async function loadMemo(quoteId) {
@@ -2343,44 +2140,21 @@ function loadFiles(quoteId) {
             
             unsubscribeFiles = onSnapshot(q, (snap) => {
                 list.innerHTML = '';
-                if (snap.empty) {
-                    list.innerHTML = '<p class="text-center text-xs text-slate-400 py-4">업로드된 파일이 없습니다.</p>';
-                    return;
-                }
-
+                const badge = document.getElementById('files-count-badge');
+                if (badge) badge.textContent = snap.empty ? '파일' : `파일 ${snap.size}`;
+                document.getElementById('file-list-empty')?.classList.toggle('hidden', !snap.empty);
                 snap.forEach(doc => {
                     const file = doc.data();
                     const div = document.createElement('div');
-                    div.className = "flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors mb-2";
-                    
+                    div.className = 'file-row';
                     div.innerHTML = `
-                        <div class="flex items-center gap-3 overflow-hidden">
-                            <div class="w-8 h-8 rounded bg-brand-50 text-brand-600 flex items-center justify-center flex-shrink-0">
-                                <i class="fas fa-file"></i>
-                            </div>
-                            <div class="flex flex-col overflow-hidden">
-                                <a href="${sanitizeHTML(safeChatFileUrl(file.fileURL)) || '#'}" data-force-download="1" download="${sanitizeHTML(file.fileName)}" class="text-sm font-bold text-slate-700 hover:text-brand-600 truncate transition-colors">
-                                    ${sanitizeHTML(file.fileName)}
-                                </a>
-                                <span class="text-[10px] text-slate-400">
-                                    ${file.sender === 'admin' ? '관리자' : '고객'} • ${file.timestamp ? file.timestamp.toDate().toLocaleString() : ''}
-                                </span>
-                            </div>
+                        <div>
+                            <a href="${sanitizeHTML(safeChatFileUrl(file.fileURL)) || '#'}" data-force-download="1" download="${sanitizeHTML(file.fileName)}" title="${sanitizeHTML(file.fileName)}">${sanitizeHTML(file.fileName)}</a>
+                            <small>${file.sender === 'admin' ? '관리자' : '고객'} · ${quoteDate(file.timestamp)?.toLocaleString('ko-KR') || ''}</small>
                         </div>
-                        <button type="button" class="delete-file-only-btn text-slate-500 hover:text-red-500 transition-colors p-2" title="파일 삭제" aria-label="첨부파일 삭제" data-chat-file-delete="${sanitizeHTML(doc.id)}">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    `;
+                        <button type="button" class="delete-file-only-btn icon-button" title="파일 삭제" aria-label="첨부파일 삭제" data-chat-file-delete="${sanitizeHTML(doc.id)}"><i class="fas fa-trash" aria-hidden="true"></i></button>`;
                     list.appendChild(div);
                 });
-
-                // 파일 개수 배지 업데이트
-                const badge = document.getElementById('files-count-badge');
-                if (badge) badge.textContent = snap.empty ? '파일' : `파일 ${snap.size}`;
-                const emptyEl = document.getElementById('file-list-empty');
-                if (emptyEl) emptyEl.classList.toggle('hidden', !snap.empty);
-
-
             });
         }
 
@@ -2435,29 +2209,25 @@ function loadFiles(quoteId) {
             const tbody = document.getElementById('inquiry-list-body');
             tbody.innerHTML = '';
             if(inquiriesCache.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-10 text-slate-400">문의 내역이 없습니다.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" class="table-empty">아직 들어온 문의가 없습니다.</td></tr>';
                 return;
             }
             inquiriesCache.forEach(qna => {
                 const tr = document.createElement('tr');
                 const isAnswered = (qna.status === 'answered' || qna.status === '답변완료');
-                const statusText = isAnswered ? '답변완료' : '대기중';
-                const statusClass = isAnswered ? 'bg-slate-100 text-slate-500' : 'bg-red-50 text-red-600 font-bold';
-                const dateStr = qna.createdAt ? qna.createdAt.toDate().toLocaleDateString('ko-KR') : '-';
-
-                tr.className = `border-b border-slate-100 hover:bg-slate-50 transition-colors ${!isAnswered ? 'bg-red-50/10' : ''}`;
+                tr.className = isAnswered ? '' : 'is-unread';
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-xs text-slate-500">${dateStr}</td>
-                    <td class="px-6 py-4 font-bold text-slate-700">${sanitizeHTML(qna.name)}</td>
-                    <td class="px-6 py-4 text-slate-600 truncate max-w-xs">${sanitizeHTML(qna.title)}</td>
-                    <td class="px-6 py-4 text-center"><span class="px-2 py-1 rounded text-[10px] ${statusClass}">${statusText}</span></td>
-                    <td class="px-6 py-4 text-center flex justify-center gap-2">
-                        <button class="view-inquiry-btn btn btn-sm bg-white border border-slate-200 hover:bg-brand-50 hover:text-brand-600 text-slate-500" data-id="${qna.id}">${isAnswered ? '수정' : '답변'}</button>
-                        <button class="delete-inquiry-btn btn btn-sm bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 text-slate-500" data-id="${qna.id}">삭제</button>
-                    </td>
-                `;
+                    <td class="inquiry-date">${quoteDate(qna.createdAt)?.toLocaleDateString('ko-KR') || '-'}</td>
+                    <td class="inquiry-name">${sanitizeHTML(qna.name)}</td>
+                    <td class="inquiry-title"><span>${sanitizeHTML(qna.title)}</span></td>
+                    <td class="inquiry-status"><span class="status-chip" data-status="${isAnswered ? '답변완료' : '답변대기'}">${isAnswered ? '답변완료' : '답변대기'}</span></td>
+                    <td class="inquiry-actions"><div class="row-actions">
+                        <button type="button" class="view-inquiry-btn btn btn-secondary btn-sm" data-id="${sanitizeHTML(qna.id)}">${isAnswered ? '수정' : '답변'}</button>
+                        <button type="button" class="delete-inquiry-btn icon-button" data-id="${sanitizeHTML(qna.id)}" title="문의 삭제" aria-label="문의 삭제"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                    </div></td>`;
                 tbody.appendChild(tr);
             });
+            updateDashboard();
         }
 
     // ========================================================
@@ -2479,29 +2249,22 @@ function loadFiles(quoteId) {
         list.innerHTML = '';
         
         if (!notices || notices.length === 0) {
-            list.innerHTML = '<p class="text-center py-4 text-slate-400 text-sm">등록된 공지사항이 없습니다.</p>';
+            list.innerHTML = '<p class="admin-note">등록된 공지사항이 없습니다.</p>';
             return;
         }
 
         notices.forEach(n => {
             const div = document.createElement('div');
-            // 마우스 오버 시에만 버튼이 나타나도록 'group' 클래스 추가
-            div.className = "flex flex-col gap-3 p-4 border border-slate-200 rounded-lg bg-white mb-2 shadow-sm hover:border-brand-300 transition-colors";
-div.innerHTML = `
-    <div>
-        <div class="font-bold text-sm text-slate-800 mb-1 leading-snug line-clamp-2">
-            ${n.isImportant ? '<span class="text-red-500 text-[10px] border border-red-200 bg-red-50 px-1 py-0.5 rounded mr-1">중요</span>' : ''}
-            ${n.isPopup ? '<span class="text-brand-600 text-[10px] border border-brand-200 bg-brand-50 px-1 py-0.5 rounded mr-1">팝업</span>' : ''}
-            ${sanitizeHTML(n.title)}
-        </div>
-        <div class="text-[11px] text-slate-400">
-            ${n.createdAt ? n.createdAt.toDate().toLocaleDateString('ko-KR') : '-'}
-        </div>
-    </div> 
-    <div class="flex gap-2 justify-end pt-2 border-t border-slate-100">
-        <button class="btn btn-secondary btn-sm edit-notice-btn text-xs px-3 py-1" data-id="${n.id}">수정</button>
-        <button class="btn btn-danger btn-sm delete-notice-btn text-xs px-3 py-1" data-id="${n.id}">삭제</button>
-    </div>`;
+            div.className = 'notice-row';
+            div.innerHTML = `
+                <div>
+                    <strong>${n.isImportant ? '<span class="notice-tag is-important">중요</span>' : ''}${n.isPopup ? '<span class="notice-tag">팝업</span>' : ''}${sanitizeHTML(n.title)}</strong>
+                    <small>${quoteDate(n.createdAt)?.toLocaleDateString('ko-KR') || '-'}</small>
+                </div>
+                <div class="row-actions">
+                    <button type="button" class="btn btn-secondary btn-sm edit-notice-btn" data-id="${n.id}">수정</button>
+                    <button type="button" class="icon-button delete-notice-btn" data-id="${n.id}" title="공지 삭제" aria-label="공지 삭제"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                </div>`;
             list.appendChild(div);
         });
     }
@@ -2815,91 +2578,35 @@ async function handleNoticeSave(e) {
                 }
             });
 
-            const headerInfo = (t) => {
-                if (t === 'coverPaper') return { title: '표지 이미지', hint: '견적페이지의 “표지 용지 미리보기”와 연동됩니다.', icon: 'fa-book', bg: 'bg-sky-50', border: 'border-sky-200', text: 'text-sky-700' };
-                if (t === 'innerPaper') return { title: '내지 이미지', hint: '견적페이지의 “내지 용지 미리보기”와 연동됩니다.', icon: 'fa-layer-group', bg: 'bg-amber-50', border: 'border-amber-200', text: 'text-amber-700' };
-                return { title: '제본 이미지', hint: '견적페이지의 제본 미리보기(아이콘)과 연동됩니다.', icon: 'fa-book-medical', bg: 'bg-emerald-50', border: 'border-emerald-200', text: 'text-emerald-700' };
+            const hints = {
+                coverPaper: '견적 페이지의 표지 용지 "미리보기"에 나오는 사진입니다.',
+                innerPaper: '견적 페이지의 내지 용지 "미리보기"에 나오는 사진입니다.',
+                binding: '견적 페이지에서 제본 방법을 고를 때 나오는 사진입니다.',
             };
-            const hi = headerInfo(type);
-
-            // 해당 타입에 실제 등록된 이미지가 하나도 없으면 “준비중” 안내를 표시
-            const hasAnyRealImage = keys.some(it => !!(imagePreviewsCache?.[type]?.[it.key]));
-
-            let html = `
-                <div class="p-4 rounded-2xl border ${hi.border} ${hi.bg} mb-5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <div class="flex items-center gap-2 font-extrabold ${hi.text}">
-                                <i class="fas ${hi.icon}"></i>
-                                <span>${hi.title}</span>
-                            </div>
-                            <div class="text-xs text-slate-500 mt-1">${hi.hint}</div>
-                            <div class="text-[11px] text-slate-400 mt-1">※ 등록된 것만 견적페이지 미리보기에서 보입니다.</div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                        ${type === 'innerPaper' ? `
-                        <button type="button" class="cleanup-legacy-inner-btn btn btn-warning btn-sm" data-type="${type}">
-                            <i class="fas fa-broom mr-1"></i>레거시 정리
-                        </button>
-                        ` : ''}
-                        <button type="button" class="add-image-item-btn btn btn-secondary btn-sm" data-type="${type}">
-                            <i class="fas fa-plus mr-1"></i>항목 추가
-                        </button>
+            const s = value => sanitizeHTML(plainText(value));
+            const html = `
+                <div class="image-toolbar">
+                    <p class="admin-note">${hints[type] || ''} 사진이 없는 항목은 고객 화면에 미리보기가 나오지 않습니다.</p>
+                    <div class="row-actions">
+                        ${type === 'innerPaper' ? `<button type="button" class="cleanup-legacy-inner-btn btn btn-secondary btn-sm" data-type="${type}" title="더 쓰지 않는 내지(스노우 200·250g, 아르떼 190g)의 사진과 단가를 지웁니다">안 쓰는 용지 정리</button>` : ''}
+                        <button type="button" class="add-image-item-btn btn btn-secondary btn-sm" data-type="${type}">항목 추가</button>
                     </div>
                 </div>
-                ${hasAnyRealImage ? '' : `
-                    <div class="mb-5 p-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-slate-600 flex items-center gap-3">
-                        <i class="fas fa-hourglass-half text-slate-400"></i>
-                        <div class="text-sm">
-                            <div class="font-extrabold">준비중</div>
-                            <div class="text-xs text-slate-500 mt-0.5">아직 등록된 이미지가 없습니다. 이미지를 등록하면 견적페이지 미리보기에서 보여요.</div>
+                <div class="image-grid">${keys.map(item => {
+                    const url = getPreviewUrl(imagePreviewsCache[type]?.[item.key]);
+                    const data = `data-type="${type}" data-key="${s(item.key)}"`;
+                    return `
+                    <div class="image-preview-card group ${url ? 'has-image' : ''}">
+                        <div class="image-preview-card__photo"><img ${url ? `src="${s(url)}"` : ''} alt="" id="preview-${type}-${s(item.key)}"><span>사진 없음</span></div>
+                        <strong>${s(item.text)}</strong>
+                        <div class="row-actions">
+                            <button type="button" class="image-upload-btn btn btn-secondary btn-sm">${url ? '사진 변경' : '사진 등록'}</button>
+                            ${url ? `<button type="button" class="delete-image-btn link-danger" ${data}>사진 삭제</button>` : ''}
+                            ${customKeySet.has(item.key) ? `<button type="button" class="delete-item-btn link-danger" ${data}>항목 삭제</button>` : ''}
                         </div>
-                    </div>
-                `}
-                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
-            `;
-
-            
-            keys.forEach(item => {
-                const key = item.key;
-                const label = item.text;
-                const _val = imagePreviewsCache[type]?.[key];
-                const url = getPreviewUrl(_val) || 'https://placehold.co/300x200/f1f5f9/94a3b8?text=No+Image';
-                const isCustom = customKeySet.has(key);
-                
-                const badge = (type === 'coverPaper') ? {txt:'표지', cls:'bg-sky-600'} : (type === 'innerPaper') ? {txt:'내지', cls:'bg-amber-600'} : {txt:'제본', cls:'bg-emerald-600'};
-                html += `
-                    <div class="image-preview-card group relative bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer">
-                        <div class="aspect-[4/3] bg-slate-100 relative overflow-hidden">
-                            <div class="absolute top-2 left-2 z-10 px-2 py-1 rounded-full text-[10px] font-extrabold text-white ${badge.cls} shadow">${badge.txt}</div>
-                            <div class="absolute top-2 right-2 z-20 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button type="button" class="delete-image-btn w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center" title="이미지 삭제" data-type="${type}" data-key="${key}">
-                                    <i class="fas fa-eraser text-xs"></i>
-                                </button>
-                                ${isCustom ? `
-                                <button type="button" class="delete-item-btn w-8 h-8 rounded-full bg-red-500/80 hover:bg-red-600 text-white flex items-center justify-center" title="항목 삭제" data-type="${type}" data-key="${key}">
-                                    <i class="fas fa-trash text-xs"></i>
-                                </button>
-                                ` : ''}
-                            </div>
-                            <img src="${url}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" id="preview-${type}-${key}">
-                            
-                            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center backdrop-blur-[2px]">
-                                <button class="image-upload-btn pointer-events-none px-4 py-2 rounded-full bg-white/20 border border-white/50 text-white text-sm font-bold backdrop-blur-md flex items-center">
-                                    <i class="fas fa-camera mr-2"></i>사진 변경
-                                </button>
-                            </div>
-                        </div>
-                        
-                        <div class="p-4 text-center bg-white relative z-10">
-                            <p class="text-sm font-bold text-slate-700 group-hover:text-brand-600 transition-colors">${label}</p>
-                            <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-wider font-medium">${key}</p>
-                        </div>
-
-                        <input type="file" class="hidden image-upload-input" data-type="${type}" data-key="${key}" accept="image/png,image/jpeg,image/jpg,image/webp" onclick="event.stopPropagation()">
+                        <input type="file" class="hidden image-upload-input" ${data} accept="image/png,image/jpeg,image/jpg,image/webp" aria-label="${s(item.text)} 사진 파일" onclick="event.stopPropagation()">
                     </div>`;
-            });
-            html += '</div>';
+                }).join('')}</div>`;
             container.innerHTML = html;
         }
 
@@ -2953,8 +2660,8 @@ async function handleNoticeSave(e) {
 
                 const legacyKeys = ['snow200', 'snow250', 'arte190'];
                 const ok = await showConfirmation(
-                    '레거시 정리',
-                    `삭제된 내지 용지(스노우200/250, 아르떼190) 데이터를 정리할까요?\n\n- Firestore: settings/imagePreviews.innerPaper 에서 제거\n- Storage: 등록된 파일이 있으면 삭제(가능한 범위에서)\n- 단가관리: book.inner.upcharges 에서 제거`
+                    '안 쓰는 용지 정리',
+                    `더 쓰지 않는 내지(스노우지 200g·250g, 아르떼 190g)의 사진과 추가 단가를 지울까요?`
                 );
                 if (!ok) return;
 
@@ -3011,10 +2718,10 @@ async function handleNoticeSave(e) {
                     });
 
                     renderImagePreviews('innerPaper');
-                    showToast('레거시 내지 용지 정리가 완료되었습니다.', 'success');
+                    showToast('안 쓰는 용지를 정리했습니다.', 'success');
                 } catch (err) {
                     logger.error(err);
-                    showToast('레거시 정리에 실패했습니다.', 'error');
+                    showToast('용지를 정리하지 못했습니다.', 'error');
                 }
                 return;
             }
@@ -3136,9 +2843,9 @@ async function handleNoticeSave(e) {
             const addBtn = e.target.closest?.('.add-image-item-btn');
             if (addBtn) {
                 const type = addBtn.dataset.type;
-                const key = (prompt('추가할 항목 KEY를 입력하세요.\n예) snow300 / artpaper210', '') || '').trim();
+                const key = (prompt('항목 코드를 영문·숫자로 입력하세요. (고객에게는 보이지 않습니다)\n예) snow300', '') || '').trim();
                 if (!key) return;
-                const textLabel = (prompt('표시될 이름(라벨)을 입력하세요.\n예) 스노우지 300g', '') || '').trim();
+                const textLabel = (prompt('고객에게 보일 이름을 입력하세요.\n예) 스노우지 300g', '') || '').trim();
                 if (!textLabel) return;
 
                 // 내지 용지는 단가관리/견적서 연동을 위해 그룹을 저장(일반/고급)
@@ -3153,7 +2860,7 @@ async function handleNoticeSave(e) {
                 const arr = Array.isArray(imagePreviewsCache._meta.items[type]) ? [...imagePreviewsCache._meta.items[type]] : [];
 
                 if (arr.some(x => x && x.key === key)) {
-                    showToast('이미 존재하는 KEY입니다.', 'error');
+                    showToast('이미 있는 항목 코드입니다.', 'error');
                     return;
                 }
 
@@ -3198,8 +2905,8 @@ async function handleNoticeSave(e) {
                 const card = e.target.closest?.('.group');
                 const visualBtn = card?.querySelector?.('.image-upload-btn');
                 if (visualBtn) {
-                    visualBtn.classList.add('pointer-events-none');
-                    visualBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>업로드중…';
+                    visualBtn.disabled = true;
+                    visualBtn.textContent = '올리는 중…';
                 }
 
                 // 업로드 완료까지 기다렸다가 URL을 Firestore에 저장해야 새로고침 후에도 유지됩니다.
@@ -3251,19 +2958,15 @@ async function handleNoticeSave(e) {
                         if (!imagePreviewsCache.paper) imagePreviewsCache.paper = {};
                         imagePreviewsCache.paper[key] = url;
                     }
-                    const img = document.getElementById(`preview-${type}-${key}`);
-                    if (img) img.src = url;
-
-                    if (visualBtn) {
-                        visualBtn.innerHTML = '<i class="fas fa-camera mr-2"></i>사진 변경';
-                    }
+                    renderImagePreviews(type);
                     showToast('이미지가 등록되었습니다.', 'success');
                 } catch(err) {
                     logger.error(err);
                     if (visualBtn) {
-                        visualBtn.innerHTML = '<i class="fas fa-triangle-exclamation mr-2"></i>업로드 실패';
+                        visualBtn.textContent = '다시 시도';
+                        visualBtn.disabled = false;
                     }
-                    showToast('이미지 업로드에 실패했습니다. 콘솔 오류를 확인하세요.', 'error');
+                    showToast('사진을 올리지 못했습니다. 잠시 후 다시 시도해 주세요.', 'error');
                 } finally {
                     // 같은 파일을 다시 선택할 수 있도록 value 초기화
                     e.target.value = '';
@@ -3277,7 +2980,7 @@ async function handleNoticeSave(e) {
         if (!editor) return;
 
         // toolbar actions (execCommand is deprecated but works broadly)
-        const toolbar = editor.closest('.border')?.querySelectorAll('.editor-btn') || [];
+        const toolbar = editor.closest('.notice-editor')?.querySelectorAll('.editor-btn') || [];
         toolbar.forEach(btn => {
             btn.addEventListener('click', () => {
                 editor.focus();
@@ -3569,13 +3272,14 @@ async function handleNoticeSave(e) {
                 currentPage = 1;
                 renderQuotes();
             });
-            document.getElementById('pending-cancel-filter-btn')?.addEventListener('click', () => {
+            // 위쪽 숫자 카드: 누르면 그 주문만, 다시 누르면 전체를 보여 줍니다.
+            document.querySelectorAll('[data-quick-filter]').forEach(button => button.addEventListener('click', () => {
                 const filter = document.getElementById('statusFilter');
-                if (!filter) return;
-                filter.value = filter.value === '취소요청' ? 'all' : '취소요청';
+                filter.value = filter.value === button.dataset.quickFilter ? 'all' : button.dataset.quickFilter;
+                document.getElementById('searchInput').value = '';
                 currentPage = 1;
                 renderQuotes();
-            });
+            }));
 
             // 모달 닫기 버튼들
             document.getElementById('closeModalBtn').onclick = () => {
@@ -3584,6 +3288,7 @@ async function handleNoticeSave(e) {
                 if (unsubscribeMessages) unsubscribeMessages(); unsubscribeMessages = null;
                 if (unsubscribeFiles) unsubscribeFiles(); unsubscribeFiles = null;
                 currentQuoteId = null; resetAdminChatUpload(); syncChatImageViewer([]);
+                memoOpenedFor = null; setMemoPanel(false); toggleCannedResponses(false); renderDetailControls();
                 document.getElementById('chat-input').value = '';
             };
             document.getElementById('closeCompanyInfoModalBtn').onclick = () => DOMElements.companyInfoModal.classList.add('hidden');
@@ -3591,9 +3296,10 @@ async function handleNoticeSave(e) {
             document.getElementById('close-inquiry-modal-btn').onclick = () => DOMElements.inquiryDetailsModal.classList.add('hidden');
 
             // 파일 패널 토글
-            document.getElementById('toggle-files-panel-btn')?.addEventListener('click', () => {
+            document.getElementById('toggle-files-panel-btn')?.addEventListener('click', event => {
                 const panel = document.getElementById('files-panel');
-                if (panel) panel.classList.toggle('hidden');
+                const hidden = panel.classList.toggle('hidden');
+                event.currentTarget.setAttribute('aria-expanded', String(!hidden));
             });
 
             bindMemoEditor('memo-list','memo-form','memo-input',()=>currentQuoteId);
@@ -3602,18 +3308,11 @@ async function handleNoticeSave(e) {
             document.getElementById('list-memo-close')?.addEventListener('click',()=>document.getElementById('list-memo-dialog').close());
             document.getElementById('list-memo-dialog')?.addEventListener('close',()=>{listMemoQuoteId=null;listMemoEdit=null;memoViews.delete(document.getElementById('list-memo-items'));});
             // 메모 패널 토글
-            document.getElementById('toggle-memo-btn')?.addEventListener('click', () => {
-                const body = document.getElementById('memo-body');
-                const chevron = document.getElementById('memo-chevron');
-                if (body) body.classList.toggle('hidden');
-                if (chevron) {
-                    chevron.classList.toggle('fa-chevron-up');
-                    chevron.classList.toggle('fa-chevron-down');
-                }
-            });
+            document.getElementById('toggle-memo-btn')?.addEventListener('click', event => setMemoPanel(event.currentTarget.getAttribute('aria-expanded') !== 'true'));
 
             // 리스트 이벤트 위임
-            DOMElements.quoteListBody.addEventListener('change', (e) => {
+            const detailControls = document.getElementById('detail-controls');
+            const onStatusChange = (e) => {
                 if (e.target.classList.contains('status-select')) {
                     updateStatus(e.target.dataset.id, e.target.value);
                 }
@@ -3621,9 +3320,11 @@ async function handleNoticeSave(e) {
                     if (e.target.value === '보류') updateStatus(e.target.dataset.id, '보류');
                     else updateEstimateStatus(e.target.dataset.id, e.target.value);
                 }
-            });
+            };
+            DOMElements.quoteListBody.addEventListener('change', onStatusChange);
+            detailControls.addEventListener('change', onStatusChange);
 
-                        async function startAdminEdit(quoteId){
+            async function startAdminEdit(quoteId){
                 try {
                     const qRef = doc(db, "quotes", quoteId);
                     const snap = await getDoc(qRef);
@@ -3663,9 +3364,8 @@ async function handleNoticeSave(e) {
                     showToast('견적 수정 화면으로 이동하지 못했습니다.', 'error');
                 }
             }
-    
 
-DOMElements.quoteListBody.addEventListener('click', (e) => {
+            const onOrderAction = (e) => {
                 const contactAction = e.target.closest('.mobile-contact-action');
                 const memoBtn = e.target.closest('.quote-list-memo-btn');
                 if (memoBtn) { openListMemo(memoBtn.dataset.id); return; }
@@ -3688,7 +3388,9 @@ DOMElements.quoteListBody.addEventListener('click', (e) => {
 
                 const row = e.target.closest('tr[data-quote-id]');
                 if (row) showDetailsModal(row.dataset.quoteId);
-            });
+            };
+            DOMElements.quoteListBody.addEventListener('click', onOrderAction);
+            detailControls.addEventListener('click', onOrderAction);
 
             DOMElements.quoteListBody.addEventListener('keydown', (e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -3703,13 +3405,6 @@ DOMElements.quoteListBody.addEventListener('click', (e) => {
             document.getElementById('company-info-btn').onclick = openCompanyInfoModal;
             document.getElementById('maintenance-mode-btn')?.addEventListener('click', openMaintenanceModal);
 
-            // 3. [모바일 메뉴 버튼 연결]
-            document.getElementById('m-book-price-btn')?.addEventListener('click', () => document.getElementById('book-price-management-btn')?.click());
-            document.getElementById('m-print-price-btn')?.addEventListener('click', () => document.getElementById('price-management-btn')?.click());
-            document.getElementById('m-company-btn')?.addEventListener('click', openCompanyInfoModal);
-            document.getElementById('m-image-btn')?.addEventListener('click', () => document.getElementById('image-management-btn')?.click());
-            document.getElementById('m-home-btn')?.addEventListener('click', () => document.getElementById('homepage-management-btn')?.click());
-
             // Maintenance settings use the same save handler in the workspace.
             const maintenanceToggle = document.getElementById('maintenanceToggle');
             const maintenanceMessageInput = document.getElementById('maintenanceMessageInput');
@@ -3722,9 +3417,7 @@ DOMElements.quoteListBody.addEventListener('click', (e) => {
                 [pcStatusPill, mobileStatusPill].forEach((pill) => {
                     if (!pill) return;
                     pill.textContent = isOn ? 'ON' : 'OFF';
-                    pill.classList.remove('bg-slate-100', 'text-slate-500', 'bg-emerald-100', 'text-emerald-700');
-                    if (isOn) pill.classList.add('bg-emerald-100', 'text-emerald-700');
-                    else pill.classList.add('bg-slate-100', 'text-slate-500');
+                    pill.classList.toggle('is-on', !!isOn);
                 });
             }
 

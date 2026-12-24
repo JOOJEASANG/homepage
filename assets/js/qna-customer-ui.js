@@ -1,20 +1,19 @@
+// 고객센터는 세 칸 중 하나만 보여 줍니다: 문의하기, 답변 확인, 자주 묻는 질문.
+const PANELS = { compose: 'qna-compose', answers: 'qna-answers', faq: 'content-faq' };
+const FIRST_FIELD = { compose: 'qnaName', answers: 'searchName', faq: 'faqSearch' };
+
 function selectTab(tab) {
-  const inquiry = tab !== 'faq';
-  for (const name of ['inquiry', 'faq']) {
-    const selected = inquiry === (name === 'inquiry');
-    const button = document.getElementById(`tab-${name}`);
-    button?.classList.toggle('active', selected);
-    button?.setAttribute('aria-selected', String(selected));
-    document.getElementById(`content-${name}`)?.classList.toggle('hidden', !selected);
+  const current = PANELS[tab] ? tab : 'compose';
+  for (const [name, panelId] of Object.entries(PANELS)) {
+    document.getElementById(`tab-${name}`)?.setAttribute('aria-selected', String(name === current));
+    document.getElementById(panelId)?.classList.toggle('hidden', name !== current);
   }
   document.dispatchEvent(new CustomEvent('qna:section-changed'));
 }
 
 function goToSection(section, focus = true) {
-  selectTab(section === 'faq' ? 'faq' : 'inquiry');
-  const target = document.getElementById(section === 'faq' ? 'content-faq' : `qna-${section}`);
-  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (focus) document.getElementById(section === 'answers' ? 'searchName' : section === 'compose' ? 'qnaName' : 'faqSearch')?.focus({ preventScroll: true });
+  selectTab(section);
+  if (focus) document.getElementById(FIRST_FIELD[section])?.focus({ preventScroll: true });
 }
 
 export function showQnaSubmission({ name, password, isSecret }) {
@@ -22,8 +21,8 @@ export function showQnaSubmission({ name, password, isSecret }) {
   if (message) {
     message.hidden = false;
     message.textContent = isSecret
-      ? '문의가 접수되었습니다. 아래 답변 확인 버튼에서 진행 상황을 확인하세요.'
-      : '문의가 접수되었습니다. 공개 문의 목록에서 답변을 확인하세요.';
+      ? '문의가 접수되었습니다. 답변은 "답변 확인"에서 볼 수 있습니다.'
+      : '문의가 접수되었습니다. 답변은 "답변 확인"의 공개 문의에서 볼 수 있습니다.';
   }
   if (isSecret) {
     document.getElementById('searchName').dataset.keepValue = '1';
@@ -48,7 +47,6 @@ function boot() {
     }
   };
   [50, 250, 800].forEach(delay => setTimeout(clearBrowserAutofill, delay));
-  window.switchTab = selectTab;
   document.querySelectorAll('[data-qna-section]').forEach(button => button.addEventListener('click', () => {
     const section = button.dataset.qnaSection;
     history.replaceState(history.state, '', `#${section}`);

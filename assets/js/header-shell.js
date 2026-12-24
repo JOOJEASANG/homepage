@@ -5,9 +5,9 @@
 
   const MENU = [
     ['quote-book.html', '책자/제본'],
-    ['quote-print.html', '디지털인쇄'],
-    ['qna.html', '고객센터'],
+    ['quote-print.html', '디지털출력'],
     ['work-guide.html', '작업가이드'],
+    ['qna.html', '고객센터'],
   ];
 
   function ensureCriticalStyle() {
@@ -81,35 +81,34 @@
     }
 
     const current = currentFile();
-    const links = MENU.map(([href, label]) => {
-      const active = href === current;
-      const cls = active
-        ? 'text-brand-700 font-bold border-b-2 border-brand-600'
-        : 'text-slate-600 font-medium hover:text-brand-600 hover:bg-slate-50';
-      return `<a href="${href}" class="h-16 px-4 flex items-center transition-colors text-[15px] ${cls}">${label}</a>`;
-    }).join('');
+    const mark = href => href === current ? ' aria-current="page"' : '';
+    const links = MENU.map(([href, label]) =>
+      `<a href="${href}" class="site-nav-link"${mark(href)}>${label}</a>`
+    ).join('');
 
     const mobileLinks = MENU.map(([href, label]) =>
-      `<a href="${href}" class="w-full px-6 py-4 border-b border-slate-50 font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700">${label}</a>`
+      `<a href="${href}" class="site-mobile-link"${mark(href)}>${label}<i class="fas fa-chevron-right" aria-hidden="true"></i></a>`
     ).join('');
 
     mount.innerHTML = `
-      <header class="fixed w-full top-0 z-[150] bg-white border-b border-slate-200 shadow-sm h-16" id="main-header" data-header-shell="fallback">
-        <nav class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between">
-          <a class="flex items-center gap-2 group mr-2 lg:mr-8 shrink-0" href="index.html" aria-label="그린오피스 홈">
-            <div class="w-8 h-8 bg-brand-600 rounded flex items-center justify-center text-white shadow-sm"><i class="fas fa-print"></i></div>
-            <span class="text-lg font-extrabold text-slate-800 tracking-tight leading-none">그린오피스</span>
+      <header class="fixed w-full top-0 z-[150] bg-white h-16" id="main-header" data-header-shell="fallback">
+        <nav class="w-full max-w-[1180px] mx-auto px-4 sm:px-8 h-full flex items-center justify-between" aria-label="주요 메뉴">
+          <a class="flex items-center gap-2 mr-2 lg:mr-6 shrink-0" href="index.html" aria-label="그린오피스 홈">
+            <div class="w-8 h-8 bg-brand-600 rounded flex items-center justify-center text-white"><i class="fas fa-print"></i></div>
+            <span class="text-xl font-extrabold text-slate-800 tracking-tight leading-none">그린오피스</span>
           </a>
-          <div class="hidden lg:flex items-center gap-1 h-full flex-grow">${links}</div>
+          <div class="hidden lg:flex items-center h-full flex-grow">${links}</div>
           <div class="flex items-center gap-1">
-            <button id="btn-mobile-menu-shell" type="button" class="lg:hidden p-2 text-slate-600 hover:text-brand-600 transition" aria-label="메뉴 열기" aria-expanded="false">
-              <i class="fa-solid fa-bars text-lg"></i>
+            <a href="tel:041-571-4370" class="site-phone"><i class="fas fa-phone" aria-hidden="true"></i>041-571-4370</a>
+            <a href="login.html" data-order-lookup-control="1">주문조회</a>
+            <button id="btn-mobile-menu-shell" type="button" class="site-menu-button" aria-label="메뉴 열기" aria-expanded="false">
+              <i class="fa-solid fa-bars" aria-hidden="true"></i>
             </button>
-            <a href="login.html" data-order-lookup-control="1" class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 text-[14px] sm:text-[15px] font-bold rounded-lg bg-brand-600 hover:bg-brand-700 text-white border border-brand-600 shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-200 transition"><i class="fas fa-magnifying-glass text-[13px]"></i><span class="hidden sm:inline">주문조회</span><span class="sm:hidden text-[13px]">조회</span></a>
           </div>
         </nav>
-        <div id="mobile-menu-shell" class="lg:hidden hidden absolute top-16 left-0 w-full bg-white border-b border-slate-200 shadow-xl">
-          <div class="flex flex-col">${mobileLinks}</div>
+        <div id="mobile-menu-shell" class="lg:hidden hidden absolute top-16 left-0 w-full bg-white">
+          ${mobileLinks}
+          <a href="tel:041-571-4370" class="site-mobile-link site-mobile-phone">전화 문의 041-571-4370<i class="fas fa-phone" aria-hidden="true"></i></a>
         </div>
       </header>`;
 

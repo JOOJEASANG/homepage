@@ -2,8 +2,8 @@ import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteField, serverTimestamp, writeBatch, deleteDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getBytes } from 'firebase/storage';
+import { doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, deleteField, serverTimestamp, writeBatch, deleteDoc, Timestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage';
 
 // Never run these write tests against production services.
 for (const key of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_STORAGE_EMULATOR_HOST']) {
@@ -125,6 +125,28 @@ test('quote attachment MIME types permit design files only for the quote owner',
   await assertFails(getBytes(ref(env.authenticatedContext('stranger').storage(), 'quotes/order/attachments/design.ai')));
 });
 
+test('customers can add files but only admins can replace or remove submitted artwork', async () => {
+  const bytes = new Uint8Array([1, 2, 3]);
+  const file = (uid, path) => ref(env.authenticatedContext(uid).storage(), path);
+  const artwork = 'quotes/order/attachments/submitted.pdf', chat = 'quotes/order/chat.pdf';
+  await assertSucceeds(uploadBytes(file('customer', artwork), bytes, { contentType: 'application/pdf' }));
+  await assertFails(uploadBytes(file('customer', artwork), bytes, { contentType: 'application/pdf' }));
+  await assertFails(deleteObject(file('customer', artwork)));
+  await assertSucceeds(uploadBytes(file('admin', artwork), bytes, { contentType: 'application/pdf' }));
+  await assertSucceeds(deleteObject(file('admin', artwork)));
+  await assertSucceeds(uploadBytes(file('customer', chat), bytes, { contentType: 'application/pdf' }));
+  await assertFails(uploadBytes(file('customer', chat), bytes, { contentType: 'application/pdf' }));
+  await assertSucceeds(deleteObject(file('customer', chat)));
+});
+
+test('orders and public questions reject oversized text', async () => {
+  await assertSucceeds(setDoc(doc(db('customer'), 'quotes/normal'), quote({ orderName: '가'.repeat(300) })));
+  await assertFails(setDoc(doc(db('customer'), 'quotes/large'), quote({ orderName: '가'.repeat(501) })));
+  const question = { name: '고객', title: '문의', body: '내용', isSecret: false, status: 'open', answer: '', answeredAt: null, createdAt: serverTimestamp(), ownerUid: 'customer' };
+  await assertSucceeds(setDoc(doc(db('customer'), 'qna/normal'), question));
+  await assertFails(setDoc(doc(db('customer'), 'qna/large'), { ...question, body: '가'.repeat(10001) }));
+});
+
 test('owners can hold before production and release only their own hold; admins can manage holds', async () => {
   const hold = {status:'보류',holdBy:'customer',holdPreviousStatus:'접수완료',holdAt:serverTimestamp(),updatedAt:serverTimestamp(),hasUnreadAdminMessage:true};
   const resume = {status:'접수완료',holdBy:null,holdPreviousStatus:null,holdAt:null,updatedAt:serverTimestamp(),hasUnreadAdminMessage:true};
@@ -223,4 +245,46 @@ test('private admin memos cannot be read, listed or changed by customers', async
   const publicOrder=(await getDoc(doc(customer,'quotes/order'))).data();
   assert.equal(publicOrder.adminMemos,undefined);
   await assertFails(setDoc(doc(admin,'quote_admin_memos/missing'),notes));
+});
+
+test('finished-order owners can request a tax invoice once, without changing anything else', async () => {
+  const taxInvoiceInfo = {
+    bizNum: '123-45-67890', companyName: '테스트상사', ceoName: '홍길동', address: '서울', email: 'tax@example.com',
+    bizCategory: '도소매', bizType: '', requestedAt: Timestamp.now(),
+  };
+  const guest = { userId: 'guest', isGuest: true, guestUid: 'guest-owner', guestLookupKey: 'lookup-key', guestName: '홍길동', guestContact: '01012345678', guestPwLast4: '5678' };
+  const owners = [
+    [db('customer'), {}],
+    [db('guest-owner'), guest],
+    [db('other-device', { guestLookupKey: 'lookup-key' }), guest],
+  ];
+  for (const status of ['작업완료', '결제완료']) {
+    for (const [owner, ownership] of owners) {
+      await seed({ 'quotes/order': quote({ ...ownership, status }) });
+      const order = doc(owner, 'quotes/order');
+      await assertFails(updateDoc(order, { taxInvoiceInfo, finalPrice: 1 }));
+      await assertFails(updateDoc(order, { taxInvoiceInfo, status: '접수완료' }));
+      await assertFails(updateDoc(order, { taxInvoiceInfo: { ...taxInvoiceInfo, companyName: { html: 'x' } } }));
+      await assertFails(updateDoc(order, { taxInvoiceInfo: { ...taxInvoiceInfo, note: 'x' } }));
+      await assertFails(updateDoc(doc(db('stranger'), 'quotes/order'), { taxInvoiceInfo }));
+      await assertSucceeds(updateDoc(order, { taxInvoiceInfo }));
+      await assertFails(updateDoc(order, { taxInvoiceInfo: { ...taxInvoiceInfo, companyName: '다른상사' } }));
+    }
+  }
+  await seed({ 'quotes/order': quote({ status: '작업중' }) });
+  await assertFails(updateDoc(doc(db('customer'), 'quotes/order'), { taxInvoiceInfo }));
+});
+
+test('new orders and questions accept only plain values and generated-style IDs', async () => {
+  const guest = quote({ userId: 'guest', isGuest: true, guestUid: 'visitor', guestLookupKey: 'key', guestName: '손님', guestContact: '01012345678', guestContactRaw: '010-1234-5678', orderName: '전단지', finalPrice: 1000 });
+  const visitor = db('visitor');
+  await assertSucceeds(setDoc(doc(visitor, 'quotes/normal'), guest));
+  for (const field of ['guestContactRaw', 'orderName', 'receiptNo', 'ordererCompany', 'finalPrice']) {
+    await assertFails(setDoc(doc(visitor, 'quotes/broken'), { ...guest, [field]: { unexpected: true } }));
+    await assertFails(setDoc(doc(visitor, 'quotes/broken'), { ...guest, [field]: ['unexpected'] }));
+  }
+  await assertFails(setDoc(doc(visitor, 'quotes', 'not a generated id'), guest));
+  const question = { name: '손님', title: '문의', body: '내용', isSecret: false, createdAt: 1, status: 'open', answer: '', answeredAt: null, ownerUid: 'visitor' };
+  await assertSucceeds(setDoc(doc(visitor, 'qna/normal'), question));
+  await assertFails(setDoc(doc(visitor, 'qna', 'not a generated id'), question));
 });

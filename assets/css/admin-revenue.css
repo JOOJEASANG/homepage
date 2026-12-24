@@ -1,17 +1,17 @@
 /* Admin monthly revenue: self-contained chart, no third-party scripts. */
 #revenue-stats-content .revenue-panel { padding: 18px 22px 20px; }
 #revenue-stats-content .revenue-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0 18px; }
-#revenue-stats-content .revenue-metric { min-width:0; border:1px solid #dce7e2; background:#f7faf8; border-radius:12px; padding:12px 15px; }
-#revenue-stats-content .revenue-metric span { display:block; font-size:12px; font-weight:600; color:#52665f; }
-#revenue-stats-content .revenue-metric strong { display:block; font-size:clamp(16px,2vw,23px); font-weight:800; margin-top:5px; color:#173c32; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
-#revenue-stats-content .revenue-legend { display:flex; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:8px; font-size:12px; color:#42556a; }
+#revenue-stats-content .revenue-metric { min-width:0; border:1px solid #e2e7eb; background:#f5f7f8; border-radius:12px; padding:12px 15px; }
+#revenue-stats-content .revenue-metric span { display:block; font-size:13px; font-weight:600; color:#55616e; }
+#revenue-stats-content .revenue-metric strong { display:block; font-size:clamp(16px,2vw,23px); font-weight:800; margin-top:5px; color:#1c2733; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#revenue-stats-content .revenue-legend { display:flex; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:8px; font-size:13px; color:#42556a; }
 #revenue-stats-content .revenue-legend span { display:inline-flex; align-items:center; gap:6px; }
 #revenue-stats-content .revenue-swatch { width:12px;height:12px;border-radius:3px;display:inline-block; }
 #revenue-stats-content .revenue-bar-total { background:#9bb4cb; }
 #revenue-stats-content .revenue-bar-confirmed { background:#16805e; }
 #revenue-stats-content .revenue-chart-scroll { overflow-x:auto; max-width:100%; }
 #revenue-stats-content .revenue-chart { display:grid; grid-template-columns:64px minmax(0,1fr); min-width:680px; padding:10px 4px 0; }
-#revenue-stats-content .revenue-axis { height:226px; display:flex; flex-direction:column; justify-content:space-between; padding-right:9px; text-align:right; font-size:11px; color:#637585; font-variant-numeric:tabular-nums; transform:translateY(-6px); }
+#revenue-stats-content .revenue-axis { height:226px; display:flex; flex-direction:column; justify-content:space-between; padding-right:9px; text-align:right; font-size:13px; color:#637585; font-variant-numeric:tabular-nums; transform:translateY(-6px); }
 #revenue-stats-content .revenue-plot { position:relative; min-width:0; }
 #revenue-stats-content .revenue-grid { position:absolute; inset:0 0 auto; height:226px; display:flex; flex-direction:column; justify-content:space-between; pointer-events:none; }
 #revenue-stats-content .revenue-grid i { display:block; border-top:1px dashed #e0e7e9; }
@@ -20,7 +20,7 @@
 #revenue-stats-content .revenue-bar-pair { height:226px; width:100%; display:flex; justify-content:center; align-items:flex-end; gap:3px; padding:0 5px; border-bottom:1px solid #dbe5e7; }
 #revenue-stats-content .revenue-bar { width:38%; max-width:25px; border-radius:4px 4px 0 0; display:block; }
 #revenue-stats-content .revenue-month[aria-pressed="true"] .revenue-bar-pair { background:rgba(16,128,94,.06); }
-#revenue-stats-content .revenue-month-label { display:block; margin-top:7px; padding:4px 2px; color:#536778; font-size:11px; white-space:nowrap; }
+#revenue-stats-content .revenue-month-label { display:block; margin-top:7px; padding:4px 2px; color:#536778; font-size:13px; white-space:nowrap; }
 #revenue-stats-content .revenue-month[aria-pressed="true"] .revenue-month-label { color:#0e7457; font-weight:800; }
 #revenue-stats-content .revenue-month:focus-visible { outline:2px solid #16805e; outline-offset:2px; border-radius:4px; }
 #revenue-stats-content .revenue-month-detail { margin:12px 0; padding:10px 12px; background:#f1f7f4; border-radius:8px; color:#244c40; font-size:13px; font-weight:600; line-height:1.65; overflow-wrap:anywhere; }
@@ -36,23 +36,22 @@
 
 /* Exact won amounts remain visible without selecting a bar. */
 #revenue-stats-content .revenue-chart { min-width:1000px; }
-#revenue-stats-content .revenue-month-amount { display:block; margin:0 0 6px; font-size:11px; font-weight:800; color:#146447; text-align:center; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#revenue-stats-content .revenue-month-amount { display:block; margin:0 0 6px; font-size:13px; font-weight:800; color:#146447; text-align:center; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 #revenue-stats-content .revenue-metric-confirmed { border-color:#9acfb8; background:#eaf7ef; }
 #revenue-stats-content .revenue-metric-confirmed strong { color:#136a47; font-size:clamp(19px,2.4vw,28px); }
 #revenue-stats-content .revenue-confirmed-cell { color:#146447; font-weight:800; }
-#revenue-stats-content .revenue-total-row { background:#eaf7ef; font-weight:800; border-top:2px solid #9acfb8; color:#173c32; }
+#revenue-stats-content .revenue-total-row { background:#eaf7ef; font-weight:800; border-top:2px solid #9acfb8; color:#1c2733; }
 #revenue-stats-content #revenue-stats-total td { text-align:right; }
 #revenue-stats-content #revenue-stats-body th,#revenue-stats-content #revenue-stats-total th { text-align:left; font-weight:700; }
 #revenue-stats-content .revenue-details .order-table { font-variant-numeric:tabular-nums; }
 
 /* Revenue layer is independent of the admin workspace layout. */
-.admin-heading .revenue-open-btn { flex:none; gap:8px; white-space:nowrap; }
 body.revenue-modal-open { overflow:hidden; }
-#revenue-dialog { position:fixed; inset:0; margin:auto; padding:0; border:1px solid #dce7e2; border-radius:16px; width:min(1280px,calc(100% - 40px)); max-width:none; height:min(920px,calc(100dvh - 40px)); max-height:none; background:#fff; color:#173c32; box-shadow:0 24px 70px rgba(15,23,42,.25); overflow:hidden; }
+#revenue-dialog { position:fixed; inset:0; margin:auto; padding:0; border:1px solid #e2e7eb; border-radius:16px; width:min(1280px,calc(100% - 40px)); max-width:none; height:min(920px,calc(100dvh - 40px)); max-height:none; background:#fff; color:#1c2733; box-shadow:0 24px 70px rgba(15,23,42,.25); overflow:hidden; }
 #revenue-dialog:not([open]) { display:none; }
 #revenue-dialog::backdrop { background:rgba(15,23,42,.58); }
 #revenue-dialog .revenue-dialog-shell { display:flex; flex-direction:column; height:100%; min-height:0; }
-#revenue-dialog .revenue-dialog-header { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 22px; background:#f7faf8; border-bottom:1px solid #dce7e2; }
+#revenue-dialog .revenue-dialog-header { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 22px; background:#f5f7f8; border-bottom:1px solid #e2e7eb; }
 #revenue-dialog .revenue-dialog-heading { min-width:0; }
 #revenue-dialog #revenue-title { font-size:20px; font-weight:800; line-height:1.35; }
 #revenue-dialog #revenue-period { margin-top:4px; color:#64748b; font-size:13px; }
@@ -60,8 +59,9 @@ body.revenue-modal-open { overflow:hidden; }
 #revenue-dialog .revenue-close-btn:hover { background:#eef4f0; }
 #revenue-dialog .revenue-dialog-content { flex:1 1 auto; min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; }
 @media(max-width:767px) {
-  .admin-heading .revenue-open-btn { font-size:12px; gap:5px; padding:9px 10px; }
   #revenue-dialog { width:calc(100% - 16px); height:calc(100dvh - 16px); border-radius:12px; }
   #revenue-dialog .revenue-dialog-header { padding:12px; }
   #revenue-dialog #revenue-title { font-size:17px; }
 }
+#revenue-dialog .revenue-table thead th:not(:first-child) { text-align:right; }
+#revenue-dialog .revenue-help { margin-bottom:10px; font-size:14px; color:#55616e; word-break:keep-all; }

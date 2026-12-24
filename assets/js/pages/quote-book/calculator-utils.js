@@ -14,29 +14,38 @@ export function findPriceTier(tiers = [], value) {
   for (const tier of sortedTiers) {
     if (value >= tier.threshold) return tier.price;
   }
-  // 기존 quote-book.js의 하위호환 동작을 그대로 유지합니다.
-  return tiers.length > 0 ? tiers[tiers.length - 1].price : 0;
+  // 가장 작은 구간보다 적은 수량은 가장 작은 구간의 단가를 씁니다. (저장 순서와 무관)
+  return sortedTiers[sortedTiers.length - 1].price;
+}
+
+/**
+ * 제본 단가표에서 페이지 수와 주문 수량에 맞는 구간을 찾습니다.
+ * 여러 구간이 함께 맞으면 기준값이 가장 가까운(가장 구체적인) 구간을 씁니다.
+ * 예) 1p 이상 2,000원 / 100p 이상 3,000원에서 150p는 3,000원입니다.
+ * 맞는 구간이 없으면 null을 돌려주어 0원과 구분합니다.
+ */
+export function matchBindingPriceTier(tiers = [], quantity, totalPages) {
+  if (!Array.isArray(tiers)) return null;
+  let best = null;
+  for (const tier of tiers) {
+    const pageGap = tier.pageOperator === 'lte'
+      ? tier.pageThreshold - totalPages
+      : totalPages - tier.pageThreshold;
+    // 저장값에 수량 조건이 없으면 기존처럼 "이하"로 봅니다.
+    const qtyGap = tier.qtyOperator === 'gte'
+      ? quantity - tier.qtyThreshold
+      : tier.qtyThreshold - quantity;
+    if (!(pageGap >= 0 && qtyGap >= 0)) continue;
+    if (!best || pageGap < best.pageGap || (pageGap === best.pageGap && qtyGap < best.qtyGap)) {
+      best = { tier, pageGap, qtyGap };
+    }
+  }
+  return best?.tier || null;
 }
 
 /** 제본 단가표에서 페이지수 + 주문수량 조건에 맞는 단가를 찾습니다. */
 export function findBindingPriceTier(tiers = [], quantity, totalPages) {
-  if (!Array.isArray(tiers) || tiers.length === 0) return 0;
-  const sortedTiers = [...tiers].sort((a, b) =>
-    (a.pageThreshold !== b.pageThreshold)
-      ? a.pageThreshold - b.pageThreshold
-      : b.qtyThreshold - a.qtyThreshold
-  );
-
-  for (const tier of sortedTiers) {
-    const pageCondition = tier.pageOperator === 'lte'
-      ? totalPages <= tier.pageThreshold
-      : totalPages >= tier.pageThreshold;
-    const qtyCondition = tier.qtyOperator === 'gte'
-      ? quantity >= tier.qtyThreshold
-      : quantity <= tier.qtyThreshold;
-    if (pageCondition && qtyCondition) return tier.price;
-  }
-  return 0;
+  return matchBindingPriceTier(tiers, quantity, totalPages)?.price ?? 0;
 }
 
 /** 간지 포함 정책을 반영한 제본 단가표 조회용 실제 페이지 수입니다. */
