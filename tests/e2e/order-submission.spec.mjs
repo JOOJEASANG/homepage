@@ -89,6 +89,26 @@ for (const kind of ['book', 'print']) {
     expect(backend.list('quotes')).toHaveLength(1);
   });
 
+  test(`${kind}: 접수 버튼 옆과 주문자 정보 창에서 첨부 상태를 알려 준다`, async ({ page }) => {
+    await open(page);
+    const wide = await page.evaluate(() => matchMedia('(min-width: 1024px)').matches);
+    const status = page.locator('.order-file-status');
+    const note = page.locator('#signup-form .order-file-note');
+    if (wide) {
+      await expect(status).toContainText('첨부한 파일 없음');
+      await status.click();
+      await expect(page.locator('[data-quote-file-card]')).toBeInViewport();
+    } else await expect(status).toBeHidden();
+    await press(page, button);
+    await expect(note).toContainText('첨부한 파일이 없습니다');
+    await page.locator('#closeSignupModalBtn').click();
+
+    await page.locator(input).setInputFiles([pdf, { ...pdf, name: '표지.pdf' }]);
+    if (wide) await expect(status).toContainText('파일 2개 첨부됨');
+    await press(page, button);
+    await expect(note).toHaveText('파일 2개를 함께 보냅니다.');
+  });
+
   test(`${kind}: 저장된 비회원 정보는 확인한 뒤에만 사용한다`, async ({ page }) => {
     const backend = await open(page, { storage: savedGuest });
     await press(page, button);

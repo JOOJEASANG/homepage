@@ -255,6 +255,13 @@ body[data-page="quote-book"] .option-card .description { font-size: 14px; }
 .order-actions .btn-secondary { min-height: 50px; border: 1px solid #cdd5db; background: #fff; font-size: 16px; color: var(--ux-ink); }
 .order-actions .order-reset { justify-self: center; min-height: 40px; padding: 6px 12px; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--ux-muted); text-decoration: underline; text-underline-offset: 4px; }
 .order-actions .order-reset i { display: none; }
+.order-file-status { display: none; }
+.order-file-note { padding: 11px 14px; border-radius: 10px; background: var(--ux-bg); font-size: 15px; line-height: 1.55; color: var(--ux-ink); word-break: keep-all; }
+@media (min-width: 1024px) {
+  .order-file-status:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 10px 16px; border: 1px dashed #b9c4cc; border-radius: 10px; background: #fff; font-size: 15px; color: var(--ux-ink); cursor: pointer; }
+  .order-file-status.has-files { border-style: solid; border-color: var(--ux-brand); background: var(--ux-brand-soft); }
+  .order-file-status strong { font-weight: 700; color: var(--ux-brand); }
+}
 .order-note { font-size: 15px; line-height: 1.65; color: var(--ux-muted); word-break: keep-all; }
 
 /* 제작 안내: 관리자가 등록한 글이 있을 때만 보입니다. */
