@@ -37,6 +37,29 @@ async function exposeFixture(page, kind) {
 
 test.describe('responsive renewal', () => {
   test.beforeEach(async ({ page }) => { await isolateApp(page); });
+  for (const width of [1366, 1920, 2300, 2560]) {
+    test(`${width}px admin order list keeps its columns balanced`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/admin.html', { waitUntil: 'domcontentloaded' });
+      await exposeFixture(page, 'admin');
+      await overflow(page);
+      const box = await page.evaluate(() => {
+        const rect = element => element.getBoundingClientRect();
+        const table = rect(document.querySelector('.reception-order-table'));
+        const receipt = document.querySelector('.row-receipt');
+        return {
+          left: table.left - rect(document.getElementById('top-nav-bar')).right,
+          right: document.documentElement.clientWidth - table.right,
+          order: rect(document.querySelector('.reception-order-table thead th:nth-child(2)')).width / table.width,
+          receiptLines: Math.round(rect(receipt).height / parseFloat(getComputedStyle(receipt).lineHeight)),
+        };
+      });
+      expect(Math.abs(box.left - box.right)).toBeLessThanOrEqual(4);
+      expect(box.order).toBeGreaterThan(0.18);
+      expect(box.order).toBeLessThan(0.36);
+      expect(box.receiptLines).toBe(1);
+    });
+  }
   for (const width of [360, 390, 768, 1024, 1440]) {
     test(`${width}px homepage, order and account layouts fit`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
