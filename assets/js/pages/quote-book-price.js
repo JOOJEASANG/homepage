@@ -7,16 +7,18 @@ await setPersistence(auth, browserLocalPersistence);
 let unitPriceConfig = {};
 let priceUnlocked = false;
 let priceSaving = false;
+let priceReady = false;
+let priceLoading = false;
 function syncPriceLock() {
-  const locked = !priceUnlocked || priceSaving;
+  const locked = !priceUnlocked || priceSaving || !priceReady;
   document.querySelectorAll('[id^="price-panel-"] input, [id^="price-panel-"] select, [id^="price-panel-"] button').forEach(el => { el.disabled = locked; });
   document.querySelectorAll('.tier-rows-container').forEach(el => window.Sortable?.get(el)?.option('disabled', locked));
   const save = document.getElementById('saveUnitPriceBtn');
   const toggle = document.getElementById('priceLockBtn');
   if (save) save.disabled = locked;
-  if (toggle) { toggle.disabled = priceSaving; toggle.textContent = priceUnlocked ? '수정 취소 및 잠금' : '🔒 잠금 해제 (단가 수정)'; }
+  if (toggle) { toggle.disabled = priceSaving || priceLoading; toggle.textContent = !priceReady && !priceLoading ? '단가 다시 불러오기' : priceUnlocked ? '수정 취소 및 잠금' : '🔒 잠금 해제 (단가 수정)'; }
   const status = document.getElementById('priceLockStatus');
-  if (status) status.textContent = priceUnlocked ? '수정 모드 · 저장하면 자동 잠금' : '잠금 상태 · 단가 변경 불가';
+  if (status) status.textContent = !priceReady ? (priceLoading ? '단가를 불러오는 중입니다.' : '단가를 불러오지 못해 수정할 수 없습니다.') : priceUnlocked ? '수정 모드 · 저장하면 자동 잠금' : '잠금 상태 · 단가 변경 불가';
 }
 
         
@@ -218,7 +220,11 @@ function syncPriceLock() {
         }
 
         async function loadUnitPriceConfig() {
+            if (priceLoading) return;
             const defaultConfig = getDefaultPriceConfig();
+            priceReady = false;
+            priceLoading = true;
+            syncPriceLock();
             try {
                 // 용지 메타(표지/내지 종류) 먼저 로딩
                 await loadPaperMeta();
@@ -230,17 +236,21 @@ function syncPriceLock() {
                 } else {
                     unitPriceConfig = defaultConfig;
                 }
+                priceReady = true;
             } catch (e) {
+                // 기본값을 보여주면 실제 단가 위에 그대로 저장될 수 있으므로 편집을 막습니다.
                 console.error("Error loading unit price config:", e);
-                unitPriceConfig = defaultConfig;
-                showToast('단가 정보를 불러오는 중 오류가 발생했습니다. 기본값으로 표시합니다.', 'error');
+                showToast('단가를 불러오지 못했습니다. 단가 다시 불러오기를 눌러 주세요.', 'error');
+            } finally {
+                priceLoading = false;
             }
 
-            populatePriceEditor();
+            if (priceReady) populatePriceEditor();
+            else syncPriceLock();
         }
         
         async function saveUnitPriceConfig() {
-            if (!priceUnlocked || priceSaving) return;
+            if (!priceUnlocked || priceSaving || !priceReady) return;
             const btn = document.getElementById('saveUnitPriceBtn');
             btn.disabled = true;
             btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i>저장 중...`;
@@ -554,7 +564,8 @@ function syncPriceLock() {
                 }
 
                 if (e.target.closest('#priceLockBtn')) {
-                    if (priceSaving) return;
+                    if (priceSaving || priceLoading) return;
+                    if (!priceReady) { loadUnitPriceConfig(); return; }
                     if (priceUnlocked) {
                         if (!confirm('저장하지 않은 변경사항을 취소하고 잠글까요?')) return;
                         priceUnlocked = false;

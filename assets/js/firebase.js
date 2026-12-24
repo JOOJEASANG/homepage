@@ -239,7 +239,7 @@ function __isAdminPageForContactUnmask() {
 }
 
 function __formatAdminPhone(phone) {
-  if (!phone) return '';
+  if (typeof phone !== 'string' && typeof phone !== 'number') return '';
   const raw = String(phone).trim();
   const numbers = raw.replace(/[^0-9]/g, '');
   if (numbers.length === 11) return numbers.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');

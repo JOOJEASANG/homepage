@@ -654,9 +654,9 @@
         if (key === 'binding' || key === 'bindingType') return bindingMap[value] || value;
         if (key === 'size' || key === 'paperSize') return sizeMap[value] || value;
         if (key === 'color' || key === 'interleafColor') return colorMap[value] || value;
-        return value ? value.replace(/_/g, ' ') : '-';
+        return value ? String(value).replace(/_/g, ' ') : '-';
     }
-    function sanitizeHTML(str) { if (!str) return ''; return str.replace(/[&<>"']/g, (m) => ({'&': '&amp;','<': '&lt;','>': '&gt;','"': '&quot;',"'": '&#039;'})[m]); }
+    function sanitizeHTML(str) { if (typeof str !== 'string' && typeof str !== 'number') return ''; return String(str).replace(/[&<>"']/g, (m) => ({'&': '&amp;','<': '&lt;','>': '&gt;','"': '&quot;',"'": '&#039;'})[m]); }
     
 function numberToKorean(input) {
   // Robust: accept number or formatted string like "1,234,000"
@@ -752,8 +752,8 @@ function generateDetailedSpecsHtml(quote) {
                             <div class="flex flex-col border-l-4 border-brand-500 pl-4 bg-brand-50/50 py-2 rounded-r-lg">
                                 <h5 class="font-bold text-brand-700 mb-2 flex items-center"><i class="fas fa-book-cover mr-2"></i>표지 사양</h5>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm text-slate-700">
-                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>용지</span><span class="font-medium">${getSpecText('paper', item.coverPaperType)}</span></div>
-                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>인쇄</span><span class="font-medium">${getSpecText('print', item.coverPrintType)}</span></div>
+                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>용지</span><span class="font-medium">${s(getSpecText('paper', item.coverPaperType))}</span></div>
+                                    <div class="flex justify-between border-b border-slate-200 pb-1"><span>인쇄</span><span class="font-medium">${s(getSpecText('print', item.coverPrintType))}</span></div>
                                     <div class="flex justify-between border-b border-slate-200 pb-1"><span>코팅</span><span class="font-medium">${item.coverCoating ? '있음' : '없음'}</span></div>
                                     <div class="flex justify-between border-b border-slate-200 pb-1"><span>오시</span><span class="font-medium">${item.coverOshi ? '신청함' : '신청안함'}</span></div>
                                 </div>
@@ -766,18 +766,18 @@ function generateDetailedSpecsHtml(quote) {
                                 html += `<div class="bg-white border border-blue-200 rounded p-3 mb-2 shadow-sm text-sm">
                                     <div class="font-bold text-xs text-blue-600 mb-1">내지 #${i + 1}</div>
                                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                        <div><span class="text-slate-400 text-xs block">사이즈</span>${getSpecText('size', inner.paperSize)}</div>
-                                        <div><span class="text-slate-400 text-xs block">용지</span>${getSpecText('paper', inner.innerPaperType)}</div>
-                                        <div><span class="text-slate-400 text-xs block">인쇄</span>${getSpecText('print', inner.innerPrintType)}</div>
-                                        <div><span class="text-slate-400 text-xs block">페이지</span><span class="font-bold">${inner.innerPages}p</span></div>
+                                        <div><span class="text-slate-400 text-xs block">사이즈</span>${s(getSpecText('size', inner.paperSize))}</div>
+                                        <div><span class="text-slate-400 text-xs block">용지</span>${s(getSpecText('paper', inner.innerPaperType))}</div>
+                                        <div><span class="text-slate-400 text-xs block">인쇄</span>${s(getSpecText('print', inner.innerPrintType))}</div>
+                                        <div><span class="text-slate-400 text-xs block">페이지</span><span class="font-bold">${s(inner.innerPages)}p</span></div>
                                     </div>
                                 </div>`;
                             });
                             html += `</div>`;
                         }
                         html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                            ${item.interleafSheets > 0 ? `<div class="bg-yellow-50 p-3 rounded-lg border border-yellow-200"><h5 class="font-bold text-yellow-700 text-sm mb-1">🎨 간지</h5><p class="text-sm"><span class="font-semibold">${getSpecText('color', item.interleafColor)}</span> / <span class="font-bold">${item.interleafSheets}장</span></p></div>` : ''}
-                            <div class="bg-slate-100 p-3 rounded-lg border border-slate-200"><h5 class="font-bold text-slate-700 text-sm mb-1">📚 제본</h5><p class="text-sm font-medium text-slate-900">${getSpecText('binding', item.bindingType)}</p></div>
+                            ${item.interleafSheets > 0 ? `<div class="bg-yellow-50 p-3 rounded-lg border border-yellow-200"><h5 class="font-bold text-yellow-700 text-sm mb-1">🎨 간지</h5><p class="text-sm"><span class="font-semibold">${s(getSpecText('color', item.interleafColor))}</span> / <span class="font-bold">${s(item.interleafSheets)}장</span></p></div>` : ''}
+                            <div class="bg-slate-100 p-3 rounded-lg border border-slate-200"><h5 class="font-bold text-slate-700 text-sm mb-1">📚 제본</h5><p class="text-sm font-medium text-slate-900">${s(getSpecText('binding', item.bindingType))}</p></div>
                         </div>`;
                     
                     } else {
@@ -844,7 +844,7 @@ function generateDetailedSpecsHtml(quote) {
                             const r = (n) => Math.round(Number(n || 0)).toLocaleString();
                             const hasMoney = (v) => v !== undefined && v !== null && Number(v) !== 0;
                             const sidesText = (dp.sides === 2 || String(dp.sides).includes('양면')) ? '양면(2면)' : '단면(1면)';
-                            const mulText = (dp.mul != null && !isNaN(dp.mul)) ? Number(dp.mul).toFixed(3) : (dp.mul != null ? String(dp.mul) : '-');
+                            const mulText = (dp.mul != null && !isNaN(dp.mul)) ? Number(dp.mul).toFixed(3) : (dp.mul != null ? s(dp.mul) : '-');
                             const qtyText = (item.quantity != null) ? `${Number(item.quantity).toLocaleString()}매` : '-';
                             const unitPriceText = (dp.unitPrice != null) ? `${r(dp.unitPrice)}원` : '-';
                             const sheetQty = Number(item.quantity);
@@ -892,7 +892,7 @@ function generateDetailedSpecsHtml(quote) {
                                                 ${row('수량', qtyText, '')}
 
                                                 ${groupHeader('후가공 / 옵션', '🛠️', 'bg-amber-50/70')}
-                                                ${hasMoney(dp.oshiCost) ? row('오시비', `${r(dp.oshiCost)}원`, (dp.oshiLines ? `${dp.oshiLines}줄` : '')) : row('오시', '없음', '')}
+                                                ${hasMoney(dp.oshiCost) ? row('오시비', `${r(dp.oshiCost)}원`, (dp.oshiLines ? `${s(dp.oshiLines)}줄` : '')) : row('오시', '없음', '')}
 
                                                 ${groupHeader('합계', '🧮', 'bg-slate-50')}
                                                 ${hasMoney(dp.basePrint) ? row('출력비', `${r(dp.basePrint)}원`, '') : ''}
@@ -923,10 +923,10 @@ function generateDetailedSpecsHtml(quote) {
                                 <thead class="bg-slate-100 text-slate-700 border-b"><tr><th class="py-2 px-2">항목</th><th class="py-2 px-2 text-right">계산식</th><th class="py-2 px-2 text-right">금액</th></tr></thead>
                                 <tbody class="divide-y divide-slate-100">`;
                         
-                        if (breakdown.cover) html += `<tr><td class="py-2 px-2">표지</td><td class="py-2 px-2 text-right">${r(breakdown.cover.unitPrice)}원 × ${item.quantity}</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.cover.amount)}원</td></tr>`;
-                        if (Array.isArray(breakdown.inners)) breakdown.inners.forEach(inn => html += `<tr><td class="py-2 px-2">내지 #${inn.index}</td><td class="py-2 px-2 text-right">${r(inn.unitPricePerPage)}원 × ${inn.pages}p × ${item.quantity}</td><td class="py-2 px-2 text-right font-medium">${r(inn.amount)}원</td></tr>`);
+                        if (breakdown.cover) html += `<tr><td class="py-2 px-2">표지</td><td class="py-2 px-2 text-right">${r(breakdown.cover.unitPrice)}원 × ${s(item.quantity)}</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.cover.amount)}원</td></tr>`;
+                        if (Array.isArray(breakdown.inners)) breakdown.inners.forEach(inn => html += `<tr><td class="py-2 px-2">내지 #${s(inn.index)}</td><td class="py-2 px-2 text-right">${r(inn.unitPricePerPage)}원 × ${s(inn.pages)}p × ${s(item.quantity)}</td><td class="py-2 px-2 text-right font-medium">${r(inn.amount)}원</td></tr>`);
                         if (breakdown.interleaf) html += `<tr><td class="py-2 px-2">간지</td><td class="py-2 px-2 text-right">${r(breakdown.interleaf.unitPrice)}원 × ${(breakdown.interleaf.sheets * item.quantity).toLocaleString()}장</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.interleaf.amount)}원</td></tr>`;
-                        if (breakdown.binding) html += `<tr><td class="py-2 px-2">제본</td><td class="py-2 px-2 text-right">${r(breakdown.binding.unitPrice)}원 × ${item.quantity}</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.binding.amount)}원</td></tr>`;
+                        if (breakdown.binding) html += `<tr><td class="py-2 px-2">제본</td><td class="py-2 px-2 text-right">${r(breakdown.binding.unitPrice)}원 × ${s(item.quantity)}</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.binding.amount)}원</td></tr>`;
                         if (breakdown.etc) {
                             if (breakdown.etc.coverDesign) html += `<tr><td class="py-2 px-2">디자인</td><td class="py-2 px-2 text-right">고정비</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.etc.coverDesign)}원</td></tr>`;
                             if (breakdown.etc.coverOshi) html += `<tr><td class="py-2 px-2">오시</td><td class="py-2 px-2 text-right">후가공</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.etc.coverOshi)}원</td></tr>`;
@@ -1410,7 +1410,7 @@ function buildItemDetailsHtml(it, productType, showDetailsFlag){
     <audio id="edit-sound-print" src="./mp3/edit.mp3" preload="none"></audio>
 
 <script type="module" src="assets/js/maintenance-check.js"></script>
-<script type="module" src="assets/js/pages/mypage.js?v=20261222-cancel-reason"></script>
+<script type="module" src="assets/js/pages/mypage.js?v=20261224-order-safety"></script>
 <script>
 /* ===== Mobile Bottom Sheet (상담) ===== */
 (function(){

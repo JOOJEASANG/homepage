@@ -115,6 +115,29 @@ service cloud.firestore {
         && request.resource.data.productType == resource.data.productType;
     }
 
+    // 관리자·고객 화면에서 글자나 금액으로 쓰는 항목의 형식을 맞춥니다.
+    function isTextOrEmpty(value) {
+      return value == null || value is string || value is number;
+    }
+
+    // 화면은 addDoc 자동 생성 ID만 사용합니다.
+    function isPlainDocId(id) {
+      return id.matches('[A-Za-z0-9_-]{1,64}');
+    }
+
+    function quoteTextFieldsAreSafe(quote) {
+      return isTextOrEmpty(quote.get('orderName', null))
+        && isTextOrEmpty(quote.get('receiptNo', null))
+        && isTextOrEmpty(quote.get('ordererName', null))
+        && isTextOrEmpty(quote.get('ordererContact', null))
+        && isTextOrEmpty(quote.get('ordererCompany', null))
+        && isTextOrEmpty(quote.get('guestName', null))
+        && isTextOrEmpty(quote.get('guestContact', null))
+        && isTextOrEmpty(quote.get('guestContactRaw', null))
+        && isTextOrEmpty(quote.get('finalPrice', null))
+        && isTextOrEmpty(quote.get('totalPrice', null));
+    }
+
     function quoteCreateHasSafeServerFields() {
       return request.resource.data.status == '접수완료'
         && !request.resource.data.keys().hasAny([
@@ -173,6 +196,22 @@ service cloud.firestore {
     }
 
 
+    // 세금계산서는 작업이 끝난 뒤 본인 접수 건에 한 번만 신청할 수 있습니다.
+    function customerTaxInvoiceIsSafe() {
+      let info = request.resource.data.taxInvoiceInfo;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['taxInvoiceInfo'])
+        && resource.data.get('taxInvoiceInfo', null) == null
+        && info.keys().hasOnly(['bizNum', 'companyName', 'ceoName', 'address', 'email', 'bizCategory', 'bizType', 'requestedAt'])
+        && info.bizNum is string && info.bizNum.size() > 0 && info.bizNum.size() <= 50
+        && info.companyName is string && info.companyName.size() > 0 && info.companyName.size() <= 200
+        && info.ceoName is string && info.ceoName.size() > 0 && info.ceoName.size() <= 100
+        && info.address is string && info.address.size() > 0 && info.address.size() <= 500
+        && info.email is string && info.email.size() > 0 && info.email.size() <= 200
+        && info.get('bizCategory', '') is string && info.get('bizCategory', '').size() <= 200
+        && info.get('bizType', '') is string && info.get('bizType', '').size() <= 200
+        && info.requestedAt is timestamp;
+    }
+
     function isChatMetaOnlyUpdate() {
       return request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.status == resource.data.status
@@ -219,7 +258,9 @@ service cloud.firestore {
       allow read: if isAdmin() || isMemberQuoteOwner(resource) || canReadGuestQuote(resource);
 
       allow create: if signedIn()
+        && isPlainDocId(quoteId)
         && quoteCreateHasSafeServerFields()
+        && quoteTextFieldsAreSafe(request.resource.data)
         && (
           (
             request.resource.data.isGuest == true
@@ -252,7 +293,9 @@ service cloud.firestore {
             && !existsAfter(/databases/$(database)/documents/quote_trash/$(quoteId)))
         ))
         || isGuestClaimToMember()
-        || ((isMemberQuoteOwner(resource) || isGuestOwnerUpdate()) && customerHoldIsSafe())
+        || (resource.data.status in ['작업완료', '결제완료'] && customerTaxInvoiceIsSafe() && (isMemberQuoteOwner(resource) || isGuestQuoteOwnerStrict(resource)))
+        || (request.resource.data.status != resource.data.status
+          && (isMemberQuoteOwner(resource) || isGuestOwnerUpdate()) && customerHoldIsSafe())
 
         || (
           isMemberQuoteOwner(resource)
@@ -363,6 +406,7 @@ service cloud.firestore {
       allow read: if isAdmin() || isPublicQna(resource)
         || (signedIn() && ('ownerUid' in resource.data) && resource.data.ownerUid == request.auth.uid);
       allow create: if signedIn()
+        && isPlainDocId(id)
         && request.resource.data.keys().hasOnly(['name', 'pwHash', 'title', 'body', 'isSecret', 'createdAt', 'status', 'answer', 'answeredAt', 'ownerUid'])
         && request.resource.data.name is string
         && request.resource.data.title is string

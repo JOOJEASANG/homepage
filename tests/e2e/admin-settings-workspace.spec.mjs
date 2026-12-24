@@ -33,7 +33,7 @@ async function fixture(page, role = 'admin', realSession = true) {
     }, signInWithEmailAndPassword = signInAnonymously;
     export const createUserWithEmailAndPassword = signInAnonymously, updateProfile = signInAnonymously;
     export const sendPasswordResetEmail = signInAnonymously, deleteUser = signInAnonymously;
-    export const Timestamp = {};
+    export const Timestamp = { now: () => 'fixture-time' };
     export const runTransaction = async (_, callback) => {
       const updates = [];
       const tx = {
@@ -1525,4 +1525,59 @@ test('admin memo icon opens a layer, reopens saved text, edits and deletes', asy
   const data=await page.evaluate(()=>({memo:window.__fixturePrivateMemos['memo-order'],quote:window.__fixtureQuotes[0]}));
   expect(data.memo.memos).toHaveLength(0);
   expect(data.quote.adminMemos).toBeUndefined();
+});
+
+test('order values and document IDs are rendered as plain text in the admin page', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    const markup = '<b data-probe>값</b>';
+    const base = { isGuest:true, userId:'guest', guestName:'손님', guestContact:'01012345678', status:'접수완료', productType:'book', totalPrice:1000, finalPrice:1000 };
+    const book = { productType:'book', orderName:markup, quantity:markup, bindingType:markup, coverPaperType:markup, coverPrintType:markup, interleafSheets:'1', interleafColor:markup,
+      innerSections:[{ paperSize:markup, innerPaperType:markup, innerPrintType:markup, innerPages:markup }] };
+    const breakdown = { cover:{ unitPrice:1, amount:1 }, inners:[{ index:markup, pages:markup, unitPricePerPage:1, amount:1 }], binding:{ unitPrice:1, amount:1 } };
+    window.__fixtureQuotes = [
+      { id:'markup-order', orderName:'값 확인', formData:JSON.stringify([book]), breakdownData:JSON.stringify([breakdown]) },
+      { id:'"><b data-probe>', orderName:'문서번호 확인' },
+    ].map((q,i) => ({ ...base, ...q, createdAt:{ toDate:() => new Date(2026,0,i+1) } }));
+  });
+  await page.goto('/admin.html', { waitUntil:'domcontentloaded' });
+  await expect(page.locator('#quote-list-body tr[data-quote-id]')).toHaveCount(2);
+  await expect(page.locator('#quote-list-body [data-probe]')).toHaveCount(0);
+  await page.locator('#quote-list-body tr[data-quote-id="markup-order"] td').first().click();
+  await expect(page.locator('#modalContent')).toContainText('제본');
+  await expect(page.locator('#modalContent')).toContainText('<b data-probe>');
+  await expect(page.locator('#modalContent [data-probe]')).toHaveCount(0);
+});
+
+test('a malformed order does not hide other orders in the admin list', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    const base = { isGuest:true, userId:'guest', guestName:'손님', guestContact:'01012345678', status:'접수완료', productType:'print', totalPrice:1000, finalPrice:1000 };
+    window.__fixtureQuotes = [
+      { id:'normal', orderName:'정상 주문' },
+      { id:'broken-contact', orderName:'깨진 연락처', guestContactRaw:{ x:1 } },
+      { id:'broken-name', orderName:{ toString:1 }, receiptNo:{ toString:1 }, ordererCompany:5, status:{ x:1 } },
+      { id:'broken-items', orderName:'깨진 사양', formData:'[null]', breakdownData:'null', finalPrice:{ x:1 } },
+    ].map((q,i) => ({ ...base, ...q, createdAt:{ toDate:() => new Date(2026,0,i+1) } }));
+  });
+  await page.goto('/admin.html', { waitUntil:'domcontentloaded' });
+  await expect(page.locator('#quote-list-body tr[data-quote-id]')).toHaveCount(4);
+  await expect(page.locator('#quote-list-body tr[data-quote-id="normal"]')).toContainText('정상 주문');
+  await page.locator('#quote-list-body tr[data-quote-id="broken-items"] td').first().click();
+  await expect(page.locator('#modal-title')).toContainText('깨진 사양');
+});
+
+test('customer tax invoice request saves every form field for a finished order', async ({ page }) => {
+  await fixture(page, 'user', false);
+  await page.addInitScript(() => {
+    localStorage.removeItem('userRole'); sessionStorage.removeItem('userRole');
+    window.__fixtureQuotes = [{ id:'finished', userId:'fixture-admin', isGuest:false, orderName:'완료 주문', productType:'print', status:'작업완료', finalPrice:12000, createdAt:{ seconds:1, toDate:() => new Date() } }];
+  });
+  await page.goto('/mypage.html', { waitUntil:'domcontentloaded' });
+  await page.locator('.more-actions-btn[data-id="finished"]:visible').first().click();
+  await page.locator('.request-tax-invoice-btn[data-id="finished"]:visible').first().click();
+  const values = { bizNum:'123-45-67890', companyName:'테스트상사', ceoName:'홍길동', address:'서울', bizCategory:'도소매', bizType:'인쇄물', email:'tax@example.com' };
+  for (const [name, value] of Object.entries(values)) await page.locator('#tax-' + name).fill(value);
+  await page.locator('#tax-email').press('Enter');
+  await expect.poll(() => page.evaluate(() => (window.__fixtureWrites || []).find(w => w.path === 'quotes/finished')?.data)).toEqual({ taxInvoiceInfo:{ ...values, requestedAt:'fixture-time' } });
 });

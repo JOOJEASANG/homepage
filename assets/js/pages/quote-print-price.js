@@ -752,7 +752,8 @@ try{
     syncPriceLock();
     try {
       const payload = buildPayload();
-      await setDoc(doc(db, 'settings', 'unitPriceConfig'), payload, { merge: true });
+      // 같은 문서에 있는 책자 단가는 이 화면을 연 시점의 값이므로 함께 저장하지 않습니다.
+      await setDoc(doc(db, 'settings', 'unitPriceConfig'), { digital_print: payload.digital_print }, { merge: true });
       priceUnlocked = false;
       render(payload);
       alert('저장 완료!');
