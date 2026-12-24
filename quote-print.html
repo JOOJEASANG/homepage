@@ -292,7 +292,7 @@ function __displayNameForHeader(currentUser) {
                 </div>
             </div>
         </div>
-        <form class="grid grid-cols-1 lg:grid-cols-12 gap-6" id="quoteForm">
+        <form class="grid grid-cols-1 lg:grid-cols-12 gap-6" id="quoteForm" novalidate>
             <section class="lg:col-span-8 space-y-6">
                 <div class="card p-6 order-stage" data-order-stage="basics">
                     <div class="flex items-center justify-between mb-4">
@@ -302,7 +302,7 @@ function __displayNameForHeader(currentUser) {
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-extrabold text-slate-500 mb-1">품명</label>
-                            <input class="form-input w-full font-semibold" id="orderName" placeholder="예: A4 홍보물 1,000매" required="" type="text" />
+                            <input class="form-input w-full font-semibold" id="orderName" maxlength="100" placeholder="예: A4 홍보물 1,000매" required="" type="text" />
                         </div>
                         <div>
                             <label class="block text-xs font-extrabold text-slate-500 mb-1">수량(매)</label>
@@ -336,6 +336,7 @@ function __displayNameForHeader(currentUser) {
                                 <input class="form-input w-full" id="customW" min="10" placeholder="가로(mm)" type="number" />
                                 <input class="form-input w-full" id="customH" min="10" placeholder="세로(mm)" type="number" />
                             </div>
+                            <p class="mt-2 text-sm font-bold text-red-700 hidden" id="sizeHint" role="status"></p>
                         </div>
                         <div>
                             <label class="block text-xs font-extrabold text-slate-500 mb-1">용지</label>
@@ -481,11 +482,11 @@ function __displayNameForHeader(currentUser) {
                 <form class="space-y-4" id="signup-form">
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">이름 <span class="text-red-400">*</span></label>
-                        <input class="form-input w-full" id="signup-name" autocomplete="name" placeholder="주문자명" required="" type="text" />
+                        <input class="form-input w-full" id="signup-name" maxlength="50" autocomplete="name" placeholder="주문자명" required="" type="text" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">연락처 <span class="text-red-400">*</span></label>
-                        <input class="form-input w-full" id="signup-contact" autocomplete="tel" inputmode="tel" placeholder="010-1234-5678" required="" type="tel" />
+                        <input class="form-input w-full" id="signup-contact" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="010-1234-5678" required="" type="tel" />
                     </div>
                     <input type="hidden" id="signup-password">
                     
@@ -854,7 +855,7 @@ try { window.hardLogout = hardLogout; } catch (e) {}
 <script src="assets/js/header-shell.js"></script>
 <script type="module" src="assets/js/maintenance-check.js"></script>
 <script defer src="assets/js/quote-print-reset.js?v=20261028-default-price"></script>
-<script type="module" src="assets/js/pages/quote-print.js?v=20261127-no-email"></script>
+<script type="module" src="assets/js/pages/quote-print.js?v=20261224-order-safety"></script>
 <!-- 도움말 모달 -->
 <div id="helpModalPrint" class="fixed inset-0 z-[9999] hidden" aria-hidden="true">
   <div class="absolute inset-0 bg-black/40" data-help-backdrop="1"></div>

@@ -353,6 +353,8 @@ function initChatReadReceipts() {
   }
 
   function decorate(messages) {
+    // 관리자 화면의 읽음 표시는 chat-read-receipts.js가 맡습니다.
+    if (side === 'admin') return;
     const rows = messageRows();
     if (!rows.length) return;
     const vis = visibleMessages(messages);
@@ -373,7 +375,8 @@ function initChatReadReceipts() {
   }
 
   async function markRead(messages, quoteId) {
-    if (!isModalOpen()) return;
+    // 고객 화면의 읽음 기록은 chat-read-receipts.js가 맡습니다.
+    if (side === 'customer' || !isModalOpen()) return;
     const api = await getFirebase();
     messages.forEach(msg => {
       if (!msg?.id || msg.sender !== other || msg[readFlagForOtherMessages] === true) return;

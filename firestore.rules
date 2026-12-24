@@ -117,7 +117,7 @@ service cloud.firestore {
 
     // 관리자·고객 화면에서 글자나 금액으로 쓰는 항목의 형식을 맞춥니다.
     function isTextOrEmpty(value) {
-      return value == null || value is string || value is number;
+      return value == null || value is number || (value is string && value.size() <= 500);
     }
 
     // 화면은 addDoc 자동 생성 ID만 사용합니다.
@@ -408,9 +408,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && isPlainDocId(id)
         && request.resource.data.keys().hasOnly(['name', 'pwHash', 'title', 'body', 'isSecret', 'createdAt', 'status', 'answer', 'answeredAt', 'ownerUid'])
-        && request.resource.data.name is string
-        && request.resource.data.title is string
-        && request.resource.data.body is string
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.title is string && request.resource.data.title.size() <= 300
+        && request.resource.data.body is string && request.resource.data.body.size() <= 10000
         && request.resource.data.isSecret is bool
         && request.resource.data.status == 'open'
         && request.resource.data.answer == ''

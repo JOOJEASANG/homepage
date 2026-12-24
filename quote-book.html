@@ -320,11 +320,11 @@ function __displayNameForHeader(currentUser) {
                 <form id="signup-form" class="space-y-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">이름 <span class="text-red-400">*</span></label>
-                        <input type="text" id="signup-name" autocomplete="name" class="form-input w-full" required placeholder="주문자명">
+                        <input type="text" id="signup-name" maxlength="50" autocomplete="name" class="form-input w-full" required placeholder="주문자명">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-500 mb-1">연락처 <span class="text-red-400">*</span></label>
-                        <input type="tel" id="signup-contact" autocomplete="tel" inputmode="tel" class="form-input w-full" placeholder="010-1234-5678" required>
+                        <input type="tel" id="signup-contact" maxlength="20" autocomplete="tel" inputmode="tel" class="form-input w-full" placeholder="010-1234-5678" required>
                     </div>
                     <input type="hidden" id="signup-password">
                     
@@ -927,7 +927,7 @@ function __displayNameForHeader(currentUser) {
 
 <script src="assets/js/header-shell.js"></script>
 <script type="module" src="assets/js/maintenance-check.js"></script>
-<script type="module" src="assets/js/pages/quote-book.js?v=20261127-no-email"></script>
+<script type="module" src="assets/js/pages/quote-book.js?v=20261224-order-safety"></script>
 <script>
   // bfcache(뒤로가기 캐시)로 복원되면 JS 초기화가 꼬일 수 있어 강제 새로고침
   window.addEventListener('pageshow', function (e) {

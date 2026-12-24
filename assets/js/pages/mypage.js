@@ -7,15 +7,13 @@
 //   - 견적 상세 보기 / 취소 요청
 //   - 관리자 메시지 실시간 수신 + 알림음
 //   - 파일 업로드/다운로드 (Firebase Storage)
-//   - 회원 전용: 프로필 수정 / 비밀번호 재설정 / 탈퇴
 // ============================================================
 
 import { app, auth, db, storage,
-         signOut, onAuthStateChanged, sendPasswordResetEmail,
-         deleteUser, updateProfile, signInAnonymously,
+         signOut, onAuthStateChanged, signInAnonymously,
          setPersistence, browserSessionPersistence, browserLocalPersistence,
          collection, onSnapshot, query, where, doc, getDoc, updateDoc,
-         addDoc, serverTimestamp, orderBy, deleteDoc, setDoc, writeBatch, runTransaction,
+         addDoc, serverTimestamp, orderBy, deleteDoc,
          Timestamp, getDocs, limit, ref, uploadBytesResumable,
          getDownloadURL, deleteObject,
 } from "../firebase.js";
@@ -397,7 +395,6 @@ try { window.auth = auth; } catch(e) {}
             welcomeDetailMsg: document.getElementById('welcome-detail-msg'),
             userTypeBadge: document.getElementById('user-type-badge'),
             guestEmptyBanner: document.getElementById('guest-empty-banner'),
-            logoutBtn: document.getElementById('userMenuLogoutBtn'),
             searchInput: document.getElementById('searchInput'),
             statusFilter: document.getElementById('statusFilter'),
             quoteListBody: document.getElementById('quote-list-body'),
@@ -442,14 +439,6 @@ try { window.auth = auth; } catch(e) {}
             previewImage: document.getElementById('previewImage'),
             closePreviewModalBtn: document.getElementById('closePreviewModalBtn'),
             previewModalTitle: document.getElementById('preview-modal-title'),
-            passwordResetBtn: document.getElementById('password-reset-btn'),
-            deleteAccountBtn: document.getElementById('delete-account-btn'),
-            // Profile edit (member only)
-            profileEmail: document.getElementById('profile-email'),
-            profileName: document.getElementById('profile-name'),
-            profileContact: document.getElementById('profile-contact'),
-            profileSaveBtn: document.getElementById('profile-save-btn'),
-            profileResetBtn: document.getElementById('profile-reset-btn'),
         };
 
         // 문서(견적서/거래명세서) 세부내역 표시 토글 상태
@@ -1285,111 +1274,10 @@ const cancelState = quote.cancelRequestState || (quote.status === '취소요청'
             } catch (error) { showToast('파일 삭제 중 오류가 발생했습니다.', 'error'); }
         }
 
-        async function handlePasswordReset() {
-            if (!currentUser || !currentUser.email) { showToast('사용자 정보를 찾을 수 없습니다.', 'error'); return; }
-            if (await showConfirmation('비밀번호 재설정', `${currentUser.email} 주소로 비밀번호 재설정 메일을 보내시겠습니까?`)) {
-                try { await sendPasswordResetEmail(auth, currentUser.email); showToast('비밀번호 재설정 이메일을 보냈습니다.', 'success'); } catch (error) { showToast('이메일 전송에 실패했습니다.', 'error'); }
-            }
-        }
-        async function handleDeleteAccount() {
-            if(currentUser.isGuest) { showToast('비회원은 탈퇴 기능이 없습니다. 로그아웃 하시면 정보가 남지 않습니다.', 'info'); return; }
-            if (await showConfirmation( '회원 탈퇴', '정말로 회원 탈퇴를 진행하시겠습니까? 모든 정보가 영구적으로 삭제됩니다.')) {
-                try {
-                    const user = auth.currentUser;
-                    const batch = writeBatch(db);
-                    const quotesQ = query(collection(db, "quotes"), where("userId", "==", user.uid));
-                    const qSnap = await getDocs(quotesQ);
-                    for(const qDoc of qSnap.docs) batch.delete(qDoc.ref);
-                    batch.delete(doc(db, "users", user.uid));
-                    await batch.commit();
-                    await deleteUser(user);
-                    showToast('회원 탈퇴 완료', 'success');
-                    setTimeout(() => window.location.href = 'index.html', 2000);
-                } catch (error) { showToast('오류 발생: 다시 로그인 후 시도해주세요.', 'error'); }
-            }
-        }
-        
         function setupEventListeners() {
-            // 1. [헤더] 데스크탑 로그아웃 버튼
-            if (DOMElements.logoutBtn) {
-                DOMElements.logoutBtn.addEventListener('click', async () => {
-                    await window.hardLogout('index.html');
-                });
-            }
-
-            // 2. [헤더] 데스크탑 상단 아이콘 (로그인/사람 모양)
-            const authActionBtn = document.getElementById('auth-action-btn');
-            if (authActionBtn) {
-                authActionBtn.addEventListener('click', () => {
-                    // 로그인 상태가 아니라면 로그인 페이지로 이동
-                    if (!currentUser || currentUser.isGuest) {
-                        location.href = 'index.html';
-                    }
-                });
-            }
-
-            // 3. [모바일] 메뉴 로그인/로그아웃 버튼 (추가된 부분)
-            const mobileAuthBtn = document.getElementById('mobile-auth-btn');
-            if (mobileAuthBtn) {
-                mobileAuthBtn.addEventListener('click', async () => {
-                    // 회원(Member)이거나 비회원(Guest) 조회 세션이 있는 경우 -> 로그아웃 실행
-                    const isGuestSession = sessionStorage.getItem('guestLookupKey') || localStorage.getItem('guestLookupKey');
-                    const isLoggedIn = (currentUser && !currentUser.isAnonymous) || isGuestSession;
-
-                    if (isLoggedIn) {
-                        await window.hardLogout('index.html');
-                    } else {
-                        // 로그인되어 있지 않다면 -> 로그인 페이지로 이동
-                        location.href = 'index.html';
-                    }
-                });
-            }
-
             // 4. 검색 및 필터
             if (DOMElements.searchInput) DOMElements.searchInput.addEventListener('input', renderQuoteList);
             if (DOMElements.statusFilter) DOMElements.statusFilter.addEventListener('change', renderQuoteList);
-
-            // 5. 프로필 수정 (회원 전용)
-            if (currentUser && !currentUser.isGuest) {
-                if (DOMElements.profileContact) {
-                    DOMElements.profileContact.addEventListener('input', (e) => {
-                        const digits = e.target.value.replace(/\D/g, "");
-                        e.target.value = formatPhoneHyphen(digits);
-                    });
-                }
-                if (DOMElements.profileResetBtn) {
-                    DOMElements.profileResetBtn.addEventListener('click', () => fillProfileFormFromCurrentUser());
-                }
-                if (DOMElements.profileSaveBtn) {
-                    DOMElements.profileSaveBtn.addEventListener('click', async () => {
-                        try {
-                            if (!currentUser || currentUser.isGuest) return;
-
-                            const name = (DOMElements.profileName?.value || '').trim();
-                            const contactRaw = (DOMElements.profileContact?.value || '').trim();
-                            const contactDigits = contactRaw.replace(/\D/g, "");
-
-                            if (!name) { showToast('이름을 입력해주세요.', 'error'); DOMElements.profileName?.focus(); return; }
-                            if (contactDigits && (contactDigits.length < 9 || contactDigits.length > 11)) { showToast('연락처 형식이 올바르지 않습니다.', 'error'); DOMElements.profileContact?.focus(); return; }
-
-                            DOMElements.profileSaveBtn.disabled = true;
-                            DOMElements.profileSaveBtn.innerHTML = '<i class="fas fa-spinner fa-spin "></i>저장 중...';
-
-                            const updates = { name, contact: contactDigits || '', updatedAt: serverTimestamp() };
-                            await updateDoc(doc(db, "users", currentUser.uid), updates);
-                            try { await updateProfile(auth.currentUser, { displayName: name }); } catch (e) {}
-                            currentUser.name = name;
-                            currentUser.contact = contactDigits || '';
-
-                            const displayName = currentUser.name || '고객';
-                            if (DOMElements.welcomeMessage) DOMElements.welcomeMessage.textContent = `${displayName}님의 주문 현황`;
-                            showToast('내 정보가 저장되었습니다.', 'success');
-                        } catch (e) { console.error(e); showToast('저장 중 오류가 발생했습니다.', 'error'); } finally {
-                            if (DOMElements.profileSaveBtn) { DOMElements.profileSaveBtn.disabled = false; DOMElements.profileSaveBtn.innerHTML = '<i class="fas fa-save "></i>저장하기'; }
-                        }
-                    });
-                }
-            }
 
             // 6. 리스트 클릭 이벤트 처리 (테이블 뷰 & 모바일 카드 뷰 공통 로직)
             const handleQuoteAction = (e) => {
@@ -1730,9 +1618,6 @@ if (__activeMoreMenu === menu) __activeMoreMenu = null;
                 } catch (err) { showToast('오류 발생', 'error'); }
             });
 
-            // 비밀번호 재설정 및 회원 탈퇴
-            if (DOMElements.passwordResetBtn) DOMElements.passwordResetBtn.addEventListener('click', handlePasswordReset);
-            if (DOMElements.deleteAccountBtn) DOMElements.deleteAccountBtn.addEventListener('click', handleDeleteAccount);
         }
 
        
@@ -1829,20 +1714,8 @@ if (__activeMoreMenu === menu) __activeMoreMenu = null;
                 
                 DOMElements.userTypeBadge.textContent = '';
                 DOMElements.userTypeBadge.className = 'hidden';
-                // account-section removed from UI; guard against null
-                const accountSectionEl = document.getElementById('account-section');
-                if (currentUser.isGuest) {
-                    if (accountSectionEl) accountSectionEl.classList.add('hidden');
-                } else {
-                    if (accountSectionEl) accountSectionEl.classList.remove('hidden');
-                    fillProfileFormFromCurrentUser();
-                }
-
                 DOMElements.loadingOverlay.classList.add('hidden');
                 DOMElements.mainContent.classList.remove('hidden');
-
-                // 헤더 상태 업데이트 호출
-                renderUserMenu();
 
                 listenToMyQuotes();
                 setupEventListeners();
@@ -1855,105 +1728,6 @@ if (__activeMoreMenu === menu) __activeMoreMenu = null;
             }
         }
         
-        function fillProfileFormFromCurrentUser() {
-            if (!currentUser || currentUser.isGuest) return;
-            if (DOMElements.profileEmail) DOMElements.profileEmail.value = currentUser.email || auth.currentUser?.email || '';
-            if (DOMElements.profileName) DOMElements.profileName.value = currentUser.name || auth.currentUser?.displayName || '';
-            if (DOMElements.profileContact) {
-                const digits = getUserContactValue(currentUser) || '';
-                DOMElements.profileContact.value = digits ? formatPhoneHyphen(digits) : '';
-            }
-        }
-
-        // --- Header User Menu Logic ---
-        const userMenuBtn = document.getElementById('user-menu-btn');
-        const userMenuModal = document.getElementById('userMenuModal');
-        const closeUserMenuBtn = document.getElementById('closeUserMenuBtn');
-        const userMenuStatus = document.getElementById('userMenuStatus');
-        const userMenuGoMyPageBtn = document.getElementById('userMenuGoMyPageBtn');
-        const userMenuGoLoginBtn = document.getElementById('userMenuGoLoginBtn');
-        const userMenuLogoutBtn = document.getElementById('userMenuLogoutBtn');
-
-       // [수정] 헤더 아이콘 및 모바일 메뉴 버튼 상태 동기화
-        function renderUserMenu() {
-            const authActionBtn = document.getElementById('auth-action-btn'); 
-            const headerUserMenuBtn = document.getElementById('user-menu-btn');
-            const welcomeMsg = document.getElementById('welcome-message');
-            const mobileAuthBtn = document.getElementById('mobile-auth-btn'); // 모바일 로그인/로그아웃 버튼
-
-            // 모바일 버튼 스타일 변경 헬퍼 함수
-            const setMobileBtnState = (isLoginState) => {
-                if (!mobileAuthBtn) return;
-                if (isLoginState) {
-                    // 로그아웃 상태로 변경 (회색 버튼)
-                    mobileAuthBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> 로그아웃';
-                    mobileAuthBtn.classList.remove('bg-brand-600', 'hover:bg-brand-700', 'text-white');
-                    mobileAuthBtn.classList.add('bg-slate-200', 'hover:bg-slate-300', 'text-slate-700');
-                } else {
-                    // 로그인 상태로 변경 (초록색 버튼)
-                    mobileAuthBtn.innerHTML = '로그인';
-                    mobileAuthBtn.classList.add('bg-brand-600', 'hover:bg-brand-700', 'text-white');
-                    mobileAuthBtn.classList.remove('bg-slate-200', 'hover:bg-slate-300', 'text-slate-700');
-                }
-            };
-
-            if (!userMenuStatus) return;
-
-            // 1. 회원 로그인 상태
-            if (currentUser && !currentUser.isGuest && !currentUser.isAnonymous) {
-                userMenuStatus.textContent = `${currentUser.name || currentUser.email || '회원'}님으로 이용 중입니다.`;
-                
-                userMenuGoMyPageBtn?.classList.remove('hidden');
-                userMenuLogoutBtn?.classList.remove('hidden');
-                userMenuGoLoginBtn?.classList.add('hidden');
-
-                // 헤더 UI 업데이트
-                authActionBtn?.classList.add('hidden');
-                headerUserMenuBtn?.classList.remove('hidden');
-                welcomeMsg?.classList.remove('hidden');
-                
-                // [추가] 모바일 버튼 -> 로그아웃
-                setMobileBtnState(true);
-                return;
-            }
-
-            // 2. 비회원/미로그인 상태
-            const guestName = (currentUser && (currentUser.name || currentUser.email)) || sessionStorage.getItem('guestName') || '비회원';
-            userMenuStatus.textContent = `${guestName}님(비회원)으로 이용 중입니다.`;
-            
-            userMenuGoMyPageBtn?.classList.add('hidden');
-            userMenuLogoutBtn?.classList.remove('hidden'); 
-            userMenuGoLoginBtn?.classList.remove('hidden');
-
-            // 헤더 UI 업데이트
-            if (currentUser && currentUser.isGuest) {
-                 // 비회원 조회 중
-                 authActionBtn?.classList.add('hidden'); 
-                 headerUserMenuBtn?.classList.remove('hidden');
-                 // [추가] 모바일 버튼 -> 로그아웃
-                 setMobileBtnState(true);
-            } else {
-                 // 완전 비로그인
-                 authActionBtn?.classList.remove('hidden');
-                 headerUserMenuBtn?.classList.add('hidden'); 
-                 welcomeMsg?.classList.add('hidden');
-                 // [추가] 모바일 버튼 -> 로그인
-                 setMobileBtnState(false);
-            }
-        }
-
-        function openUserMenu() { renderUserMenu(); userMenuModal?.classList.remove('hidden'); userMenuModal?.classList.add('flex'); }
-        function closeUserMenu() { userMenuModal?.classList.add('hidden'); userMenuModal?.classList.remove('flex'); }
-
-        userMenuBtn?.addEventListener('click', openUserMenu);
-        closeUserMenuBtn?.addEventListener('click', closeUserMenu);
-        userMenuModal?.addEventListener('click', (e) => { if (e.target === userMenuModal) closeUserMenu(); });
-        userMenuGoMyPageBtn?.addEventListener('click', () => { const _k = localStorage.getItem('guestLookupKey') || sessionStorage.getItem('guestLookupKey') || localStorage.getItem('guestLookupKeyLegacy') || ''; location.href = _k ? 'mypage.html?guest=1' : 'mypage.html'; });
-        userMenuGoLoginBtn?.addEventListener('click', () => { location.href = 'index.html'; });
-        userMenuLogoutBtn?.addEventListener('click', async () => {
-	            await window.hardLogout('index.html');
-        });
-
 	    onAuthStateChanged(auth, (user) => { try { window.__currentFirebaseUser = user; } catch(e) {}
             try { window.__currentUser = user || null; } catch(e) {}
             try { window.currentUser = user || null; } catch(e) {}
@@ -2069,20 +1843,3 @@ Firebase 콘솔 → Authentication → Sign-in method에서 Anonymous를 활성�
 	    window.showDetailsModal = showDetailsModal;
 	    window.closeDetailsModal = closeDetailsModal;
 
-// ✅ 사용자 메뉴(모달) 내 로그아웃 버튼 바인딩 (누락 방지)
-(() => {
-  const btn = document.getElementById('userMenuLogoutBtn');
-  if (!btn) return;
-  // 중복 바인딩 방지
-  if (btn.dataset.bound === '1') return;
-  btn.dataset.bound = '1';
-  btn.addEventListener('click', (e) => {
-    e.preventDefault();
-    try {
-      // 모달 닫기
-      const modal = document.getElementById('userMenuModal');
-      if (modal) modal.classList.add('hidden');
-    } catch (err) {}
-    window.hardLogout(); // 공통 로그아웃
-  });
-})();

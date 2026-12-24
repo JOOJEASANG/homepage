@@ -773,6 +773,7 @@ const printOptionMaps = {
                 'mimoon80': '미색모조 80g (일반)', 'mimoon100': '미색모조 100g (일반)',
                 'baek80': '백색모조 80g (일반)', 'baek100': '백색모조 100g (일반)',
                 'snow120': '스노우지 120g (고급)', 'snow150': '스노우지 150g (고급)',
+                'snow200': '스노우지 200g', 'snow250': '스노우지 250g', 'arte190': '아르떼 190g',
                 'none': '없음'
             };
             const printMap = {
@@ -783,7 +784,7 @@ const printOptionMaps = {
                 'perfect': '무선 제본 (책자)', 'wire': '와이어 제본 (스프링)',
                 'saddle': '중철 제본 (스테이플러)', 'none': '제본 안함 (낱장)'
             };
-            const sizeMap = { '1': 'A4', '0.9': 'B5', '1.8': 'B4', '2': 'A3' };
+            const sizeMap = { '1': 'A4', '0.9': 'B5', '1.8': 'B4', '2': 'A3', 'a5': 'A5' };
             const colorMap = { 'sky': '하늘색', 'green': '연두색', 'pink': '분홍색', 'yellow': '노란색' };
 
 if ((printOptionMaps.leaflet && printOptionMaps.leaflet[key]) || 
@@ -1995,9 +1996,9 @@ try {
 
                                                 ${groupHeader('합계', '🧮', 'bg-slate-50')}
                                                 ${hasMoney(dp.basePrint) ? row('출력비', `${r(dp.basePrint)}원`, '') : ''}
-                                                ${hasMoney(dp.totalRaw) ? row('반올림 전 합계', `${r(dp.totalRaw)}원`, '') : ''}
-                                                ${(dp.totalRaw != null && dp.totalRounded != null) ? row('천원단위 반올림', `${r(dp.totalRounded)}원`, `${r(dp.totalRaw)}원 → ${r(dp.totalRounded)}원`) : ''}
-                                                ${(dp.roundingDiff != null && Number(dp.roundingDiff) !== 0) ? row('반올림 차이', `${r(dp.roundingDiff)}원`, '') : ''}
+                                                ${hasMoney(dp.totalRaw) ? row('절삭 전 합계', `${r(dp.totalRaw)}원`, '') : ''}
+                                                ${(dp.totalRaw != null && dp.totalRounded != null) ? row('10원 단위 절삭', `${r(dp.totalRounded)}원`, `${r(dp.totalRaw)}원 → ${r(dp.totalRounded)}원`) : ''}
+                                                ${(dp.roundingDiff != null && Number(dp.roundingDiff) !== 0) ? row('절삭 금액', `${r(dp.roundingDiff)}원`, '') : ''}
                                                 ${(pricingObj && pricingObj.supply != null) ? row('공급가액', `${r(pricingObj.supply)}원`, '') : ''}
                                                 ${(pricingObj && pricingObj.vat != null) ? row('부가세(10%)', `${r(pricingObj.vat)}원`, '') : ''}
                                                 ${perSheetPrice !== null ? row('장당 평균 단가', `${perSheetPrice}원/장`, '부가세·후가공 포함') : ''}
@@ -2033,7 +2034,7 @@ try {
                             if (breakdown.etc.coverOshi) html += `<tr><td class="py-2 px-2">오시</td><td class="py-2 px-2 text-right">후가공</td><td class="py-2 px-2 text-right font-medium">${r(breakdown.etc.coverOshi)}원</td></tr>`;
                         }
                         
-                        const itemTotal = item.itemTotal || breakdown.itemTotal || (item.unitPrice * item.quantity);
+                        const itemTotal = Number(item.itemTotal || breakdown.itemTotal || item.unitPrice * item.quantity) || 0;
                         html += `<tr class="bg-slate-50 font-bold text-slate-900 border-t border-slate-300"><td class="py-2 px-2" colspan="2">항목 소계</td><td class="py-2 px-2 text-right text-brand-600">${r(itemTotal)}원</td></tr></tbody></table></div>`;
                     }
                     html += `</div></div>`;

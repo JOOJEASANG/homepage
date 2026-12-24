@@ -44,6 +44,25 @@ assert.equal(utils.findBindingPriceTier(bindingTiers, 10, 30), 500, '40p 이하 
 assert.equal(utils.findBindingPriceTier(bindingTiers, 10, 80), 700, '100p 이하 구간');
 assert.equal(utils.findBindingPriceTier([], 10, 80), 0, '빈 제본 단가표는 0');
 
+// "이상" 구간이 겹치면 가장 가까운 기준을, "이하" 구간이 겹치면 가장 작은 기준을 씁니다.
+const overlappingTiers = [
+  { pageThreshold: 1, pageOperator: 'gte', qtyThreshold: 1, qtyOperator: 'gte', price: 2000 },
+  { pageThreshold: 100, pageOperator: 'gte', qtyThreshold: 1, qtyOperator: 'gte', price: 3000 },
+  { pageThreshold: 200, pageOperator: 'gte', qtyThreshold: 1, qtyOperator: 'gte', price: 4000 },
+];
+assert.equal(utils.findBindingPriceTier(overlappingTiers, 10, 50), 2000, '1p 이상 구간');
+assert.equal(utils.findBindingPriceTier(overlappingTiers, 10, 100), 3000, '100p부터 100p 이상 구간');
+assert.equal(utils.findBindingPriceTier([...overlappingTiers].reverse(), 10, 250), 4000, '저장 순서와 무관하게 200p 이상 구간');
+const quantityLimitTiers = [
+  { pageThreshold: 1, pageOperator: 'gte', qtyThreshold: 100, qtyOperator: 'lte', price: 1500 },
+  { pageThreshold: 1, pageOperator: 'gte', qtyThreshold: 10, qtyOperator: 'lte', price: 3000 },
+];
+assert.equal(utils.findBindingPriceTier(quantityLimitTiers, 5, 50), 3000, '5부는 10부 이하 구간');
+assert.equal(utils.findBindingPriceTier(quantityLimitTiers, 50, 50), 1500, '50부는 100부 이하 구간');
+assert.equal(utils.matchBindingPriceTier(quantityLimitTiers, 500, 50), null, '맞는 구간이 없으면 0원이 아니라 없음으로 구분');
+assert.equal(utils.matchBindingPriceTier(overlappingTiers, 10, 50).price, 2000, '맞는 구간을 그대로 돌려줌');
+assert.equal(utils.findPriceTier([{ threshold: 100, price: 70 }, { threshold: 10, price: 90 }], 3), 90, '최소 구간보다 적으면 가장 작은 구간 단가');
+
 assert.equal(
   utils.getBindingPageCount({ totalInnerPagesSpecified: 80, interleafSheets: 4, includeInterleafInTotal: true }),
   80,
@@ -106,7 +125,7 @@ const quoteBookSource = fs.readFileSync(quoteBookPath, 'utf8');
 
 assert.match(
   quoteBookSource,
-  /import \{ findPriceTier, findBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics \} from "\.\/quote-book\/calculator-utils\.js\?v=20261030-a5-impressions";/,
+  /import \{ findPriceTier, matchBindingPriceTier, floorToHundred, getLargeSizeMultiplier, getInnerSheetsPerCopy, getBookSizeMultiplier, getBookInnerPrintMetrics \} from "\.\/quote-book\/calculator-utils\.js\?v=20261030-a5-impressions";/,
   'quote-book.js가 공통 계산 유틸을 import해야 함'
 );
 assert.doesNotMatch(quoteBookSource, /function findPriceTier\(/, 'findPriceTier 로컬 구현은 제거되어야 함');
