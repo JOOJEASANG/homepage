@@ -1,3 +1,4 @@
+import {designThumbnail} from './cover-designs.js';
 import {auth,db,storage,onAuthStateChanged,doc,getDoc,runTransaction,ref,uploadBytes,getDownloadURL,deleteObject} from '../../firebase.js';
 import {BUILTIN_NAMES,normalizeStudioSettings,publicStudioSettings,validatePresetRows,validTemplatePath} from './settings-model.js';
 const $=id=>document.getElementById(id),form=$('studio-settings-form'),button=$('studio-save');
@@ -39,7 +40,7 @@ function fill(raw){
   s.papers.forEach(x=>addPreset('paper',x));s.sheets.forEach(x=>addPreset('sheet',x));
   for(const x of designs)if(x.localUrl)URL.revokeObjectURL(x.localUrl);designs=[];$('design-rows').replaceChildren();s.templates.forEach(addDesign);
   $('builtin-toggles').replaceChildren();
-  for(const [id,name] of Object.entries(BUILTIN_NAMES)){const label=control('label',{'class':'check'}),input=control('input',{type:'checkbox','data-builtin':id});input.checked=!s.hiddenBuiltins.includes(id);label.append(input,document.createTextNode(name));$('builtin-toggles').append(label);}
+  for(const [id,name] of Object.entries(BUILTIN_NAMES)){const label=control('label',{'class':'check'}),input=control('input',{type:'checkbox','data-builtin':id});input.checked=!s.hiddenBuiltins.includes(id);const img=control('img',{src:designThumbnail(id),alt:''});label.append(input,img,document.createTextNode(name));$('builtin-toggles').append(label);}
   originalPaths=s.templates.map(t=>t.path);pending=(Array.isArray(raw.pendingCleanup)?raw.pendingCleanup:[]).filter(validTemplatePath);revision=Number(raw.revision)||0;
   $('cleanup-status').textContent=pending.length?'삭제 재시도 대기: '+pending.length+'개. 설정 저장 시 다시 정리합니다.':'';
 }

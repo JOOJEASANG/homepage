@@ -4,7 +4,7 @@ import {loadCoverFont,loadedFont,missingGlyphs} from './cover-fonts.js';
 import {createCoverPDF,orderedLayers} from './cover-export.js';
 import {readCoverImage,toBase64,fromBase64} from './cover-image.js';
 import {readOwnCover} from './cover-own.js';
-import {DESIGN_NAMES,designShapes,designThumbnail} from './cover-designs.js';
+import {DESIGN_NAMES,DESIGN_GROUPS,designShapes,designThumbnail} from './cover-designs.js';
 import {loadStudioSettings} from './settings-client.js';
 import {sendStudioFile} from './handoff.js';
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
@@ -12,7 +12,7 @@ const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.p
 const names={plain:'무늬 없음 (흰색)',...DESIGN_NAMES},faces={front:'앞표지',back:'뒷표지',spine:'책등',all:'앞뒤 전체'};
 let state=defaultCover(),selected='title',g=null,history=[],future=[],drag=null,busy=false,touched=false;
 let papers=mergePapers(),catalog=[],hiddenBuiltins=[],spec=null,specNote='';
-let typing=false;
+let typing=false,group='전체';
 const assets=new Map(),images=new Map(),fontErrors=new Set();
 const fields=['size','width','height','mode','pages','sides','paper','caliper','adjust','spineMode','manualSpine','bleed','margin','frontTemplate','backTemplate','spineColor'];
 const textFields=['text','font','size','color','align','bold','lineHeight','writing'],placeFields=['x','y'];
@@ -146,10 +146,15 @@ function scheduleRender(){if(scheduled)return;scheduled=true;requestAnimationFra
 function rebuildGallery(){
  const entries=[...TEMPLATES.filter(id=>!hiddenBuiltins.includes(id)||[state.frontTemplate,state.backTemplate].includes(id)).map(id=>({id,name:names[id],url:designThumbnail(id),hidden:hiddenBuiltins.includes(id)})),...catalog];
  for(const key of ['frontTemplate','backTemplate'])$(key).replaceChildren(...entries.map(entry=>{const o=new Option(entry.name+(entry.hidden?' (기존 선택)':''),entry.id);o.disabled=!!entry.hidden&&state[key]!==entry.id;return o;}));
- $('template-gallery').replaceChildren(...entries.filter(x=>!x.hidden&&x.id!=='plain').map(entry=>{
+ const shown=entries.filter(x=>!x.hidden&&x.id!=='plain'),kind=id=>Object.keys(DESIGN_GROUPS).find(k=>Object.hasOwn(DESIGN_GROUPS[k],id))||'등록 디자인';
+ const kinds=['전체',...new Set(shown.map(x=>kind(x.id)))];if(!kinds.includes(group))group='전체';
+ const filter=()=>{for(const b of $('template-gallery').children)b.hidden=group!=='전체'&&kind(b.dataset.template)!==group;for(const b of $('template-groups').children)b.setAttribute('aria-pressed',String(b.dataset.group===group));$('template-gallery').scrollTop=0;};
+ $('template-groups').replaceChildren(...kinds.map(k=>{const b=document.createElement('button');b.type='button';b.dataset.group=k;b.textContent=`${k} ${k==='전체'?shown.length:shown.filter(x=>kind(x.id)===k).length}`;b.onclick=()=>{group=k;filter();};return b;}));
+ $('template-gallery').replaceChildren(...shown.map(entry=>{
   const b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span');b.type='button';b.dataset.template=entry.id;img.src=entry.url;img.alt='';name.textContent=entry.name;b.title=entry.category||entry.name;b.append(img,name);
   b.onclick=()=>change(()=>{for(const k of templateKeys())state[k]=entry.id;state.spineColor='#ffffff';});return b;
  }));
+ filter();
 }
 function rebuildPapers(){$('paper').replaceChildren(...papers.map(p=>new Option(`${p.name} (${p.caliper}mm)`,p.key)),new Option('직접 입력',''));}
 

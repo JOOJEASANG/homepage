@@ -95,3 +95,8 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 .own-cover{word-break:keep-all;margin:12px 0;padding:14px;border:1px solid #cfe0d7;border-radius:10px;background:#f3f8f5}.own-cover strong{font-size:16px}.own-cover p{margin:6px 0 10px;font-size:14px;line-height:1.55;color:#55616e;word-break:keep-all}.own-cover .button{display:flex;align-items:center;justify-content:center;min-height:46px;margin-top:10px;border-color:#147d54;color:#147d54;font-weight:700}.own-cover .button:focus-within{outline:3px solid #6fb596;outline-offset:2px}.own-cover .copyright-note{margin:10px 0 0;color:#3b4754;font-weight:600}
 /* PC에서는 설정을 내려도 미리보기가 계속 보이게 합니다. */
 @media (min-width:1101px){.cover-app .studio-workspace{position:sticky;top:12px;align-self:start}.studio-embedded .cover-app .studio-workspace{top:72px}}
+
+/* 디자인이 많아도 목록 안에서만 스크롤합니다. */
+.template-groups{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.template-groups button{min-height:38px;padding:6px 11px;border-radius:99px;font-size:14px}.template-groups button[aria-pressed=true]{border-color:#147d54;background:#147d54;color:#fff}
+.cover-app .template-gallery{max-height:440px;overflow-y:auto;overscroll-behavior:contain;padding:2px;align-content:start}.cover-app .template-gallery button{word-break:keep-all}
+.builtin-toggles{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}.builtin-toggles label{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;border:1px solid #dfe5e9;border-radius:8px;word-break:keep-all}.builtin-toggles input{flex:none}.builtin-toggles img{flex:none;width:32px;aspect-ratio:210/297;border:1px solid #dfe5e9;background:#fff}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261225-owncover"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261225-designs"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
 <body>
 <header class="studio-header"><a href="index.html" class="brand">그린오피스</a><nav><a href="quote-book.html">책자·제본 견적</a><a href="index.html">홈으로</a></nav></header>
 <main id="cover-app" class="studio-app cover-app">
@@ -32,7 +32,8 @@
         </details>
       </section>
       <h2><span id="design-step">3</span>. 표지 디자인</h2>
-      <div id="template-gallery" class="template-gallery"></div>
+      <div id="template-groups" class="template-groups" role="group" aria-label="디자인 종류"></div>
+      <div id="template-gallery" class="template-gallery" tabindex="0" role="group" aria-label="표지 디자인 목록"></div>
       <div class="own-cover"><strong>직접 만든 표지가 있으세요?</strong><p>PDF나 사진 파일을 올리면 크기를 보고 앞표지, 뒷표지, 펼친 표지 자리에 맞춰 놓습니다. 앞뒤 파일이 따로면 놓을 위치를 골라 하나씩 올려 주세요.</p>
         <label id="own-face-label">놓을 위치<select id="own-face"><option value="auto">자동</option><option value="front">앞표지</option><option value="back">뒷표지</option><option value="all">앞뒤 전체 (펼친 표지)</option></select></label>
         <label class="button">내 표지 파일 올리기<input id="own-cover" class="visually-hidden" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"></label>
@@ -73,4 +74,4 @@
       <p class="muted">올린 사진은 이 브라우저 안에서만 쓰이며, 주문을 접수할 때 표지 PDF로 전달됩니다.</p>
     </aside>
   </div>
-</main><script type="module" src="assets/js/pages/print-studio/cover.js?v=8"></script></body></html>
+</main><script type="module" src="assets/js/pages/print-studio/cover.js?v=9"></script></body></html>

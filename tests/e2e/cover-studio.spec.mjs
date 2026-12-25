@@ -172,15 +172,20 @@ test('wire binding passes the chosen faces to the cover maker',async({page})=>{
  }
 });
 
-test('ten clean designs share a white background and the thesis-free wording is shown',async({page})=>{
+test('fifty clean designs share a white background and the thesis-free wording is shown',async({page})=>{
  await open(page);
- const cards=page.locator('#template-gallery button');await expect(cards).toHaveCount(10);
- for(const id of ['band','corner','wedge','rings','circles','dots','wave','blocks','cross','line']){
-  await page.locator(`#template-gallery [data-template="${id}"]`).click();
-  await expect(page.locator(`#template-gallery [data-template="${id}"]`)).toHaveAttribute('aria-pressed','true');
-  expect(await page.locator('#cover-svg>.art-design>path').count()).toBeGreaterThan(1);
-  expect(await page.locator('#cover-svg>.art-design>rect:first-child').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#ffffff','#ffffff']);
+ const cards=page.locator('#template-gallery button'),groups=page.locator('#template-groups button');await expect(cards).toHaveCount(50);
+ // 종류별로 나눠 보고, 고른 디자인이 앞뒤에 함께 들어갑니다.
+ await expect(groups).toHaveText(['전체 50','선 16','도형 23','무늬 11']);
+ for(const [name,count,ids] of [['선',16,['band','arc']],['도형',23,['moon','arch']],['무늬',11,['checker','dots']]]){
+  await groups.filter({hasText:name}).click();await expect(cards.filter({visible:true})).toHaveCount(count);
+  for(const id of ids){
+   const card=page.locator(`#template-gallery [data-template="${id}"]`);await card.click();await expect(card).toHaveAttribute('aria-pressed','true');
+   for(const face of [0,1])expect(await page.locator('#cover-svg>.art-design').nth(face).locator('path').count()).toBeGreaterThan(0);
+   expect(await page.locator('#cover-svg>.art-design>rect:first-child').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#ffffff','#ffffff']);
+  }
  }
+ await groups.filter({hasText:'전체'}).click();await expect(cards.filter({visible:true})).toHaveCount(50);
  for(const path of ['/index.html','/quote-book.html']){await page.goto(path,{waitUntil:'domcontentloaded'});expect(await page.locator('body').innerText()).not.toContain('논문');}
 });
 
