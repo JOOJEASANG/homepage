@@ -39,8 +39,9 @@ import { buildQuoteRequestData, buildQuoteUpdatePayload } from "./quote-book/quo
 import { isAdminEditSearch, parseQuoteReloadPayload } from "./quote-book/page-state.js";
 import { readGuestSubmitSession, readGuestMenuSession, getGuestMyPageLookupKey, restoreGuestSessionFromReload, persistGuestSessionAfterSubmit } from "./quote-book/guest-session.js";
 import { acquireBookSubmitLock, releaseBookSubmitLock } from "./quote-book/submit-lock.js";
-import { renderQuoteItemTemplate, renderInnerSectionTemplate } from "./quote-book/quote-item-template.js?v=20261125-remove-cover-extras";
+import { renderQuoteItemTemplate, renderInnerSectionTemplate } from "./quote-book/quote-item-template.js?v=20261225-color-only";
 import { syncNoBindingCoverState } from "./quote-book/no-binding-cover.js?v=20261125-remove-cover-extras";
+import { mountPdfAuto } from "./quote-book/pdf-auto.js";
 import "../session.js?v=20261102-wire-cover-paper";
 
 // 페이지 로드 시 공통 헤더 렌더링
@@ -791,7 +792,51 @@ function applyImagePreviewsToUI(root=document) {
         if (data.innerPaperType) paperSelect.value = data.innerPaperType;
         if (data.innerPrintType) newSection.querySelector('.innerPrintType').value = data.innerPrintType;
         if (data.innerPages) newSection.querySelector('.innerPages').value = data.innerPages;
+        // 이미 접수된 주문의 흑백 고급용지는 금액이 몰래 바뀌지 않게 용지나 인쇄를 다시 고를 때까지 둡니다.
+        if (editState.enabled && isColorOnlyPaper(paperSelect.value) && data.innerPrintType?.startsWith('bw_')) newSection.dataset.legacyPrint = '1';
         container.appendChild(newSection);
+        syncColorOnlyPrint(newSection);
+    }
+
+    // 고급 용지는 컬러 인쇄만 받습니다. 흑백이 골라져 있으면 같은 면수의 컬러로 바꿉니다.
+    function isColorOnlyPaper(value) {
+        return premiumInnerPapers.some(paper => paper?.value === value);
+    }
+    function syncColorOnlyPrint(section) {
+        const print = section.querySelector('.innerPrintType');
+        const colorOnly = isColorOnlyPaper(section.querySelector('.innerPaperType').value);
+        const keepLegacy = section.dataset.legacyPrint === '1';
+        for (const option of print.options) {
+            if (option.value.startsWith('bw_')) option.disabled = option.hidden = colorOnly && !(keepLegacy && option.selected);
+        }
+        section.querySelector('.color-only-note').hidden = !colorOnly;
+        if (colorOnly && !keepLegacy && print.value.startsWith('bw_')) print.value = print.value.replace('bw_', 'color_');
+    }
+
+    // PDF 자동 견적 결과로 내지 구간을 바꿉니다. 이미 고른 용지·부수·제본은 유지합니다.
+    function applyPdfPlan(itemEl, plan) {
+        const container = itemEl.querySelector('.inner-sections-container');
+        const innerPaperType = container.querySelector('.innerPaperType')?.value;
+        container.innerHTML = '';
+        // 고급 용지는 컬러만 되므로 흑백·컬러로 나누지 않고 한 구간으로 합쳐 단가 구간도 함께 적용합니다.
+        const forcedColor = isColorOnlyPaper(innerPaperType) && plan.sections.some(section => section.innerPrintType.startsWith('bw_'));
+        const sections = forcedColor ? [{
+            ...plan.sections[0],
+            innerPrintType: plan.sections[0].innerPrintType.replace('bw_', 'color_'),
+            innerPages: String(plan.sections.reduce((sum, section) => sum + Number(section.innerPages), 0)),
+        }] : plan.sections;
+        sections.forEach(section => addInnerSection(container, { ...section, innerPaperType }));
+        const nameInput = itemEl.querySelector('.orderName');
+        if (!nameInput.value.trim()) nameInput.value = plan.name;
+        const direction = itemEl.querySelector('.bindingDirection');
+        if (direction.value.startsWith('landscape') !== plan.landscape) {
+            direction.value = plan.landscape ? 'landscape-left' : 'portrait-left';
+            itemEl.querySelectorAll('.binding-direction-options .option-card').forEach(card => {
+                card.classList.toggle('selected', card.dataset.value === direction.value);
+            });
+        }
+        calculateAndSave();
+        return { forcedColor };
     }
 
     function setupItemEventListeners(itemEl) {
@@ -887,6 +932,8 @@ function applyImagePreviewsToUI(root=document) {
             lastCalculatedQuote = {};
             return;
         }
+
+        document.querySelectorAll('.inner-section').forEach(syncColorOnlyPrint);
 
         let grandTotalPrice = 0;
         let finalBreakdownHtml = '';
@@ -1874,9 +1921,21 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
             closeBtn.addEventListener('click', closeImagePreview);
             modal.addEventListener('click', (e) => { if (e.target === modal) closeImagePreview(); });
         }
+        DOMElements.form.addEventListener('input', event => {
+            const section = event.target.closest?.('.inner-section');
+            if (section && event.target.matches('.innerPaperType, .innerPrintType')) delete section.dataset.legacyPrint;
+        });
         DOMElements.form.addEventListener('input', calculateAndSave);
         if (DOMElements.attachmentsInput) {
             DOMElements.attachmentsInput.addEventListener('change', renderAttachmentsList);
+        }
+        if (!editState.enabled && !new URLSearchParams(location.search).has('edit')) {
+            mountPdfAuto({
+                root: document.getElementById('pdf-auto'),
+                attachments: DOMElements.attachmentsInput,
+                getItems: () => Array.from(document.querySelectorAll('.quote-item')),
+                apply: applyPdfPlan,
+            });
         }
         DOMElements.addQuoteItemBtn.addEventListener('click', () => createNewQuoteItem());
         DOMElements.submitQuoteBtn.addEventListener('click', () => handleQuoteSubmit('order'));
@@ -2135,6 +2194,7 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
                     if (reloadState.editEnabled && reloadState.quoteId) {
                         editState.enabled = true;
                         editState.quoteId = reloadState.quoteId;
+                        document.getElementById('pdf-auto').hidden = true;
                         if (DOMElements.quoteOnlyBtn) DOMElements.quoteOnlyBtn.hidden = true;
                         if (DOMElements.submitQuoteBtn) {
                             DOMElements.submitQuoteBtn.innerHTML = editState.adminEdit ? '<i class="fas fa-pen-to-square mr-2"></i>관리자 수정 저장' : '<i class="fas fa-pen-to-square mr-2"></i>견적 수정';

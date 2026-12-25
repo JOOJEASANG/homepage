@@ -230,6 +230,7 @@ export function renderInnerSectionTemplate({ sectionCount }) {
                         <option value="color_simplex">컬러 단면</option>
                         <option value="color_duplex">컬러 양면</option>
                     </select>
+                    <p class="color-only-note mt-2 text-sm text-slate-600" role="status" hidden>고급 용지는 컬러로만 인쇄합니다.</p>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-500 mb-1">페이지 수</label>

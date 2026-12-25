@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { hasColor, innerSectionsFor, matchBookSize, pageRanges, summarizePdf } from '../assets/js/pages/quote-book/pdf-auto-model.js';
+const name = (w, h) => { const m = matchBookSize(w, h); return `${m.size.name}:${m.kind}`; };
+assert.equal(name(210, 297), 'A4:exact'); assert.equal(name(297, 210), 'A4:exact');
+assert.equal(name(216, 303), 'A4:bleed'); assert.equal(name(154, 216), 'A5:bleed'); assert.equal(name(188, 263), 'B5:bleed');
+assert.equal(name(254, 190.5), 'A4:near');
+assert.equal(name(500, 700), 'A3:large');
+assert.equal(pageRanges([1, 2, 3, 7, 9, 10]), '1~3, 7, 9~10');
+const px = (n, rgb) => Array.from({ length: n }, () => [...rgb, 255]).flat();
+assert.equal(hasColor(px(500, [90, 90, 90])), false);
+assert.equal(hasColor([...px(500, [255, 255, 255]), ...px(9, [255, 0, 0])]), false);
+assert.equal(hasColor([...px(500, [255, 255, 255]), ...px(10, [255, 0, 0])]), true);
+const a4 = color => ({ w: 210, h: 297, color });
+const mixed = summarizePdf([a4(true), a4(false), a4(false), a4(true), a4(false), a4(true)]);
+assert.deepEqual([mixed.inner, mixed.color, mixed.mono], [6, 3, 3]);
+assert.match(mixed.warnings.join(), /빈 쪽 2쪽/);
+const covered = summarizePdf([a4(true), a4(false), a4(false), a4(true), a4(false), a4(true)], 'both');
+assert.deepEqual([covered.inner, covered.color, covered.mono, covered.warnings.length], [4, 1, 3, 0]);
+assert.deepEqual(innerSectionsFor(covered), [
+  { paperSize: '1', innerPrintType: 'bw_duplex', innerPages: '3' }, { paperSize: '1', innerPrintType: 'color_duplex', innerPages: '1' }]);
+assert.deepEqual(innerSectionsFor(covered, { mode: 'color', sides: 'simplex' }), [{ paperSize: '1', innerPrintType: 'color_simplex', innerPages: '4' }]);
+assert.equal(summarizePdf([a4(true)], 'both').inner, 0);
+assert.match(summarizePdf([a4(false), a4(false), { w: 420, h: 297, color: false }]).warnings.join(), /크기가 다른 쪽.*3쪽/);
+console.log('PDF 자동 견적 규칙 확인 완료');
