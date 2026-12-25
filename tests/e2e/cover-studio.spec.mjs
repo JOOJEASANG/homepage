@@ -83,6 +83,33 @@ test('dragging moves text and one undo puts it back',async({page})=>{
  await expect(page.locator('#undo')).toBeDisabled();
 });
 
+test('align buttons and centre magnet place text exactly within each face',async({page})=>{
+ await open(page);
+ const align=name=>page.locator('#layer-align').getByRole('button',{name,exact:true}),x=page.locator('#layer-x'),y=page.locator('#layer-y');
+ const pick=name=>page.locator('.layer-select').filter({hasText:name}).click();
+ // 앞표지: 오른쪽·아래에 맞춘 뒤 내용을 고쳐도 오른쪽 안전선을 지키고, 가운데로 되돌아온다
+ await pick('앞표지 · 제목');await expect(page.locator('#align-title')).toHaveText('앞표지 안에서 맞추기');await expect(align('가운데')).toHaveAttribute('aria-pressed','true');
+ await align('오른쪽').click();await expect(align('오른쪽')).toHaveAttribute('aria-pressed','true');await expect(x).toHaveValue('95.24'); // 210mm 가운데 안전선 200mm 자리
+ await page.locator('#layer-text').fill('훨씬 더 긴 제목입니다');await page.locator('#layer-text').blur();await expect(x).toHaveValue('95.24');await expect(align('오른쪽')).toHaveAttribute('aria-pressed','true');
+ await align('아래').click();expect(Number(await y.inputValue())).toBeGreaterThan(90);
+ // 안전선에 딱 맞춘 글자는 경고하지 않고, 넘어가면 경고한다
+ const warning=page.locator('#cover-warning');await expect(warning).not.toContainText('안전선');await page.getByRole('button',{name:'아래쪽 이동',exact:true}).click();await expect(warning).toContainText('앞표지 글자가 안전선');
+ await align('가운데').click();await align('중간').click();await expect(x).toHaveValue('50');await expect(align('중간')).toHaveAttribute('aria-pressed','true');
+ await page.locator('#undo').click();expect(Number(await y.inputValue())).toBeGreaterThan(90);
+ // 여러 글자를 한 번에 가운데로
+ await align('왼쪽').click();await page.getByRole('button',{name:'앞표지 글자 모두 가운데로'}).click();await expect(x).toHaveValue('50');
+ // 책등: 좌우는 가운데만 되고, 눕혀 써도 책등 한가운데에 있다
+ await pick('책등 ·');await expect(page.locator('#align-title')).toHaveText('책등 안에서 맞추기');await expect(align('왼쪽')).toBeDisabled();await expect(align('위')).toBeEnabled();
+ await page.locator('#layer-writing').selectOption('rotated');await expect(align('가운데')).toHaveAttribute('aria-pressed','true');expect(Number(await x.inputValue())).toBeLessThan(45);
+ await align('위').click();await expect(align('위')).toHaveAttribute('aria-pressed','true');await align('중간').click();await expect(y).toHaveValue('50');
+ // 자석: 가운데 가까이 끌면 붙고 안내선이 보이며, 끄면 붙지 않는다
+ await pick('부제목');await align('위').click();await page.locator('#cover-svg').scrollIntoViewIfNeeded();
+ const drag=async(dx,dy)=>{const b=await page.locator('#cover-svg [data-layer="subtitle"]').boundingBox(),px=b.x+b.width/2,py=b.y+b.height/2;await page.mouse.move(px,py);await page.mouse.down();await page.mouse.move(px+dx/2,py+dy/2);await page.mouse.move(px+dx,py+dy);};
+ await drag(4,12);await expect(page.locator('#cover-svg .snap-line[data-axis="x"]')).toHaveCount(1);await expect(x).toHaveValue('50');await page.mouse.up();await expect(page.locator('#cover-svg .snap-line')).toHaveCount(0);await expect(align('가운데')).toHaveAttribute('aria-pressed','true');
+ await drag(20,0);await expect(page.locator('#cover-svg .snap-line[data-axis="x"]')).toHaveCount(0);await page.mouse.up();expect(Number(await x.inputValue())).toBeGreaterThan(50.5);
+ await align('가운데').click();await page.locator('#snap-center').uncheck();await page.locator('#cover-svg').scrollIntoViewIfNeeded();await drag(4,0);await page.mouse.up();expect(Number(await x.inputValue())).toBeGreaterThan(50);
+});
+
 test('spine upright writing, nudge, delete and standalone covers',async({page})=>{
  await open(page);
  await page.locator('.layer-select').filter({hasText:'책등 ·'}).click();
@@ -172,14 +199,20 @@ test('wire binding passes the chosen faces to the cover maker',async({page})=>{
  }
 });
 
-test('five clean designs share a white background and the thesis-free wording is shown',async({page})=>{
+test('fifty clean designs share a white background and the thesis-free wording is shown',async({page})=>{
  await open(page);
- const cards=page.locator('#template-gallery button');await expect(cards).toHaveCount(5);
- for(const id of ['band','corner','frame','wedge','line']){
-  await page.locator(`#template-gallery [data-template="${id}"]`).click();
-  await expect(page.locator(`#template-gallery [data-template="${id}"]`)).toHaveAttribute('aria-pressed','true');
-  expect(await page.locator('#cover-svg>svg>rect:first-child').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#ffffff','#ffffff']);
+ const cards=page.locator('#template-gallery button'),groups=page.locator('#template-groups button');await expect(cards).toHaveCount(50);
+ // 종류별로 나눠 보고, 고른 디자인이 앞뒤에 함께 들어갑니다.
+ await expect(groups).toHaveText(['전체 50','선 16','도형 23','무늬 11']);
+ for(const [name,count,ids] of [['선',16,['band','arc']],['도형',23,['moon','arch']],['무늬',11,['checker','dots']]]){
+  await groups.filter({hasText:name}).click();await expect(cards.filter({visible:true})).toHaveCount(count);
+  for(const id of ids){
+   const card=page.locator(`#template-gallery [data-template="${id}"]`);await card.click();await expect(card).toHaveAttribute('aria-pressed','true');
+   for(const face of [0,1])expect(await page.locator('#cover-svg>.art-design').nth(face).locator('path').count()).toBeGreaterThan(0);
+   expect(await page.locator('#cover-svg>.art-design>rect:first-child').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#ffffff','#ffffff']);
+  }
  }
+ await groups.filter({hasText:'전체'}).click();await expect(cards.filter({visible:true})).toHaveCount(50);
  for(const path of ['/index.html','/quote-book.html']){await page.goto(path,{waitUntil:'domcontentloaded'});expect(await page.locator('body').innerText()).not.toContain('논문');}
 });
 

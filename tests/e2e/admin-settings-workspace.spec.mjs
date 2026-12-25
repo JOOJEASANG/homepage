@@ -1417,7 +1417,7 @@ test('customer studio receives published paper and layout defaults, not hidden t
   const id='01234567-1234-1234-1234-012345678901',path='public/print-studio/templates/'+id+'.png';
   const url='https://firebasestorage.googleapis.com/v0/b/worklist-1e83a.firebasestorage.app/o/'+encodeURIComponent(path)+'?alt=media&token=fixture';
   await page.route('https://firebasestorage.googleapis.com/v0/b/worklist-1e83a.firebasestorage.app/o/**',route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGO48/orAAVjAr1UswRTAAAAAElFTkSuQmCC','base64')}));
-  await page.addInitScript(({id,path,url})=>{window.__fixtureSettings={'settings/printStudio':{cover:{bleed:4,adjust:.5},layout:{bleed:5,gapX:6},papers:[{name:'실측 용지',caliper:.092}],sheets:[{name:'매장 규격',width:320,height:450}],hiddenBuiltins:['frame'],templates:[{id:'custom-'+id,path,url,name:'등록 디자인',width:1,height:1}]}};},{id,path,url});
+  await page.addInitScript(({id,path,url})=>{window.__fixtureSettings={'settings/printStudio':{cover:{bleed:4,adjust:.5},layout:{bleed:5,gapX:6},papers:[{name:'실측 용지',caliper:.092}],sheets:[{name:'매장 규격',width:320,height:450}],hiddenBuiltins:['corner'],templates:[{id:'custom-'+id,path,url,name:'등록 디자인',width:1,height:1}]}};},{id,path,url});
   await page.goto('/cover-studio.html',{waitUntil:'domcontentloaded'});
   await expect(page.locator('#paper option').filter({hasText:'실측 용지'})).toHaveCount(1);
   await expect(page.locator('#bleed')).toHaveValue('4');
@@ -1426,7 +1426,7 @@ test('customer studio receives published paper and layout defaults, not hidden t
   await page.locator('summary').filter({hasText:'앞뒤 다르게'}).click();
   await page.locator('#frontTemplate').selectOption('custom-'+id);
   await expect(page.locator('#cover-svg > image')).toHaveCount(1);
-  await expect(page.locator('#template-gallery [data-template="frame"]')).toHaveCount(0);
+  await expect(page.locator('#template-gallery [data-template="corner"]')).toHaveCount(0);
   await page.goto('/layout-studio.html',{waitUntil:'domcontentloaded'});
   await expect(page.locator('#bleed')).toHaveValue('5');
   await expect(page.locator('#margin')).toHaveValue('10');

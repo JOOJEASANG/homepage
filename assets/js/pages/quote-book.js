@@ -39,7 +39,7 @@ import { buildQuoteRequestData, buildQuoteUpdatePayload } from "./quote-book/quo
 import { isAdminEditSearch, parseQuoteReloadPayload } from "./quote-book/page-state.js";
 import { readGuestSubmitSession, readGuestMenuSession, getGuestMyPageLookupKey, restoreGuestSessionFromReload, persistGuestSessionAfterSubmit } from "./quote-book/guest-session.js";
 import { acquireBookSubmitLock, releaseBookSubmitLock } from "./quote-book/submit-lock.js";
-import { renderQuoteItemTemplate, renderInnerSectionTemplate } from "./quote-book/quote-item-template.js?v=20261225-owncover";
+import { renderQuoteItemTemplate, renderInnerSectionTemplate } from "./quote-book/quote-item-template.js?v=20261225-align";
 import { syncNoBindingCoverState } from "./quote-book/no-binding-cover.js?v=20261125-remove-cover-extras";
 import { mountPdfAuto } from "./quote-book/pdf-auto.js";
 import { mountCoverMaker } from "./quote-book/cover-maker.js";

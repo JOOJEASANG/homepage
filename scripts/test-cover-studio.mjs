@@ -56,10 +56,27 @@ const lay=(face,f)=>({face,ratio:f.ratio,...ownPlacement(g,face,f)});
 assert.equal(coversArea(lay('all',own(436,303)),g),true);assert.equal(coversArea(lay('all',own(430,297)),g),false);assert.equal(coversArea(lay('front',own(148,210)),g),true);
 assert.equal(ownSpineGap(g,{w:436,h:303}),0);assert.equal(ownSpineGap(g,{w:428,h:297}),-2);
 assert.equal(normalizeCover({...s,layers:[{...photo,own:true}]}).layers[0].own,true);
-// 기본 디자인: 다섯 가지 모두 흰 바탕이고 앞뒤 그림이 있다
-const {readFileSync}=await import('node:fs'),{TEMPLATES}=await import('../assets/js/pages/print-studio/cover-model.js'),{BUILTIN_NAMES}=await import('../assets/js/pages/print-studio/settings-model.js');
-assert.deepEqual(TEMPLATES,['plain',...Object.keys(BUILTIN_NAMES)]);assert.equal(TEMPLATES.length,6);
-for(const id of Object.keys(BUILTIN_NAMES))for(const side of ['','-back'])assert.match(readFileSync(new URL(`../assets/img/cover-templates/${id}${side}.svg`,import.meta.url),'utf8'),/^<svg[^>]+><rect x="-30" y="-30" width="270" height="357" fill="#ffffff"\/>/);
+// 면 안에서 맞추기: 보이는 글자 상자를 기준으로 하고, 눕혀 쓴 책등 글자도 책등 한가운데에 온다
+{
+ const {textBox}=await import('../assets/js/pages/print-studio/cover-text.js'),{alignShift,coverGeometry:geo,defaultCover:base}=await import('../assets/js/pages/print-studio/cover-model.js');
+ const g=geo(base()),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' ≠ '+b),box={x:g.front.x+5,y:g.b+5,w:60,h:10};
+ near(box.x+alignShift(g,'front',box,'x','start'),g.front.x+g.m);near(box.x+box.w+alignShift(g,'front',box,'x','end'),g.front.x+g.w-g.m);near(box.y+box.h/2+alignShift(g,'front',box,'y','center'),g.b+g.h/2);
+ for(const writing of ['vertical','rotated']){
+  const l={type:'text',face:'spine',text:'책등 제목',font:'sans',size:10,align:'center',lineHeight:1.25,writing,x:50,y:50},r=g.rects.spine,x0=r.x+r.w/2,b=textBox(l,r,20);
+  near(b.y+b.h/2,r.y+r.h/2);const move=alignShift(g,'spine',b,'x','center');near(b.x+b.w/2+move,x0);assert.equal(Math.abs(move)>1,writing==='rotated');
+ }
+}
+
+// 기본 디자인: 쉰 가지. 인쇄용으로 풀 수 있는 도형이고, 책 크기가 달라도 원은 원이다
+const {TEMPLATES}=await import('../assets/js/pages/print-studio/cover-model.js'),{BUILTIN_NAMES}=await import('../assets/js/pages/print-studio/settings-model.js'),{designShapes}=await import('../assets/js/pages/print-studio/cover-designs.js');
+assert.deepEqual(TEMPLATES,['plain',...Object.keys(BUILTIN_NAMES)]);assert.equal(TEMPLATES.length,51);assert.equal(TEMPLATES.includes('frame'),false);assert.deepEqual(designShapes('plain','front',210,297),[]);
+for(const id of Object.keys(BUILTIN_NAMES))for(const face of ['front','back'])for(const [w,h] of [[210,297],[297,210],[148,210],[30,482],[482,30]]){
+ const shapes=designShapes(id,face,w,h);assert.ok(shapes.length,id);
+ for(const shape of shapes){assert.match(shape.fill||shape.stroke,/^#[0-9a-f]{6}$/);assert.ok(parsePath(shape.d).every(c=>c.slice(1).every(Number.isFinite)),id);assert.doesNotMatch(shape.d,/e|NaN/);assert.ok(!shape.stroke||shape.width>0);}
+}
+assert.equal(new Set(Object.keys(BUILTIN_NAMES).map(id=>JSON.stringify(designShapes(id,'front',210,297)))).size,50);assert.equal(new Set(Object.values(BUILTIN_NAMES)).size,50);
+for(const [w,h] of [[210,297],[297,210]]){const p=parsePath(designShapes('rings','front',w,h)[0].d).slice(1,5).map(c=>c.slice(-2)),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);assert.ok(Math.abs((Math.max(...xs)-Math.min(...xs))-(Math.max(...ys)-Math.min(...ys)))<.01);}
+assert.equal(normalizeCover({...s,frontTemplate:'frame'}).frontTemplate,'plain');
 
 // 글자 배치
 const spine=textRuns({...s.layers[2],text:'가나 다'},g.spineRect);assert.deepEqual(spine.runs.map(r=>r.text),['가','나',' ','다']);assert.equal(spine.rotate,0);assert.ok(spine.runs.every(r=>r.x===218));

@@ -1,4 +1,5 @@
-export const BUILTIN_NAMES={line:'초록 선',band:'남색 띠',corner:'주황 코너',frame:'금테두리',wedge:'청록 사선'};
+import {DESIGN_NAMES} from './cover-designs.js';
+export const BUILTIN_NAMES=DESIGN_NAMES;
 export const DEFAULT_STUDIO_SETTINGS={cover:{bleed:3,margin:10,adjust:0,caliper:.1},layout:{bleed:3,margin:10,gapX:3,gapY:3,edge:3,compensation:3},papers:[],sheets:[],templates:[],hiddenBuiltins:[]};
 const bounded=(v,min,max,def)=>v!==''&&v!=null&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):def;
 const label=(v,max=80)=>String(v??'').trim().slice(0,max);

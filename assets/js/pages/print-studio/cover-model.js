@@ -1,6 +1,7 @@
+import {DESIGN_NAMES} from './cover-designs.js';
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
 // 흰 바탕에 포인트만 있는 디자인. plain(무늬 없음)은 직접 만든 표지를 올렸을 때의 바탕입니다.
-export const TEMPLATES=['plain','line','band','corner','frame','wedge'];
+export const TEMPLATES=['plain',...Object.keys(DESIGN_NAMES)];
 export const FONTS={sans:'"Cover Sans","Noto Sans KR","Malgun Gothic",sans-serif',serif:'"Cover Serif","Noto Serif KR","Batang",serif'};
 // 표지 구성. 와이어는 앞·뒤를 따로 인쇄하므로 '앞뒤 따로'는 PDF 두 쪽이 됩니다.
 export const MODES={
@@ -101,6 +102,12 @@ export function ownPlacement(g,face,{mm,ratio}){
   // 조금만 잘리면 꽉 채우고, 많이 잘리면 내용이 모두 보이게 넣습니다.
   const loss=Math.max(1-r.w/fill.width,1-r.h/(fill.width*ratio));
   return loss<=.09?{fit:'fill',...fill}:{fit:'contain',width:roundMm(Math.min(r.w,r.h/ratio)),x:50,y:50};
+}
+/** 면 안에서 맞출 자리까지 옮길 거리(mm). 앞뒤 표지는 안전선, 책등은 위아래만 안전선에 맞춥니다. */
+export function alignShift(g,face,box,axis,to){
+  const r=g.rects[face],size=axis==='x'?'w':'h',margin=face==='spine'&&axis==='x'?0:g.m;
+  const target=to==='start'?r[axis]+margin:to==='end'?r[axis]+r[size]-margin-box[size]:r[axis]+(r[size]-box[size])/2;
+  return target-box[axis];
 }
 export const coversArea=(layer,g)=>{const b=imageBox(layer,g.rects[layer.face]),a=g.areas[layer.face],t=.3;return b.x<=a.x+t&&b.y<=a.y+t&&b.x+b.w>=a.x+a.w-t&&b.y+b.h>=a.y+a.h-t;};
 /** 펼친 표지 파일에 들어 있는 책등과 계산한 책등의 차이(mm) */
