@@ -119,16 +119,18 @@ export function mountPdfAuto({ root, attachments, getItems, apply }) {
     $('apply').addEventListener('click', () => {
         const summary = draw(), items = getItems(), item = items[Number($('target').value)] || items[0];
         if (!item || !summary.inner) return;
-        apply(item, {
+        const applied = apply(item, {
             name: file.name.replace(/\.pdf$/i, ''),
             landscape: summary.landscape,
             sections: innerSectionsFor(summary, { mode: summary.color ? chosen('pdfMode') : 'bw', sides: chosen('pdfSides') }),
         });
         let attached = false;
         try { attached = attach(); } catch (error) { console.warn('PDF 자동 첨부 실패', error); }
-        say(attached ? '견적에 넣고 파일도 첨부했습니다. 부수, 표지, 제본방식을 골라 주세요.'
-            : '견적에 넣었습니다. 파일은 아래 "인쇄 파일 첨부"에서 직접 골라 주세요.', !attached);
-        result.hidden = true;
+        const done = attached ? '견적에 넣고 파일도 첨부했습니다. 부수, 표지, 제본방식을 골라 주세요.'
+            : '견적에 넣었습니다. 파일은 아래 "인쇄 파일 첨부"에서 직접 골라 주세요.';
+        // 고급 용지 때문에 흑백 쪽까지 컬러가 됐으면 결과를 남겨 두어 용지를 바꾼 뒤 다시 넣을 수 있게 합니다.
+        say(applied?.forcedColor ? `고급 용지는 컬러로만 인쇄해 모든 쪽을 컬러로 넣었습니다. 흑백으로 하려면 내지 용지를 일반 용지로 바꾸고 다시 넣어 주세요. ${done}` : done, !attached);
+        result.hidden = !applied?.forcedColor;
         item.querySelector('.quantity')?.focus({ preventScroll: true });
         item.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     });

@@ -78,3 +78,52 @@ test('주문 수정 화면에는 자동 견적을 띄우지 않고 가로 원고
   await page.goto('/quote-book.html?edit=1', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#pdf-auto')).toBeHidden();
 });
+
+const printState = page => page.locator('.inner-section').evaluateAll(list => list.map(s => {
+  const print = s.querySelector('.innerPrintType');
+  return [print.value, s.querySelector('.innerPages').value, [...print.options].filter(o => !o.disabled).map(o => o.value).join()];
+}));
+
+test('고급 용지는 컬러만 고를 수 있고 일반 용지로 돌리면 흑백이 다시 열린다', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.innerPrintType')).toHaveValue('bw_duplex');
+  for (const paper of ['snow120', 'snow150']) {
+    await page.locator('.innerPaperType').selectOption('baek80');
+    await page.locator('.innerPrintType').selectOption('bw_simplex');
+    await page.locator('.innerPaperType').selectOption(paper);
+    expect(await printState(page)).toEqual([['color_simplex', '50', 'color_simplex,color_duplex']]);
+    await expect(page.locator('.color-only-note')).toBeVisible();
+  }
+  await expect(page.locator('#priceBreakdown')).toContainText('컬러 단면');
+  await page.locator('.innerPaperType').selectOption('mimoon80');
+  await expect(page.locator('.color-only-note')).toBeHidden();
+  await page.locator('.innerPrintType').selectOption('bw_duplex');
+});
+
+test('PDF 자동 견적도 고급 용지에는 흑백을 넣지 않는다', async ({ page }) => {
+  await open(page);
+  await page.locator('.innerPaperType').selectOption('snow120');
+  await choose(page, await pdf(['k', 'c', 'k', 'k']));
+  await expect(page.locator('[data-pdf="result"]')).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-pdf="apply"]').click();
+  expect(await printState(page)).toEqual([['color_duplex', '4', 'color_simplex,color_duplex']]);
+  await expect(page.locator('[data-pdf="status"]')).toContainText('모든 쪽을 컬러로');
+  await page.locator('.innerPaperType').selectOption('baek80');
+  await page.locator('[data-pdf="apply"]').click();
+  expect((await printState(page)).map(r => r.slice(0, 2))).toEqual([['bw_duplex', '3'], ['color_duplex', '1']]);
+});
+
+test('접수된 흑백 고급 용지 주문은 용지나 인쇄를 다시 고르기 전까지 그대로 둔다', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => localStorage.setItem('quoteToReload', JSON.stringify({
+    mode: 'edit', quoteId: 'q1',
+    formData: [{ orderName: '기존 주문', quantity: '3', bindingType: 'none', innerSections: [{ paperSize: '1', innerPaperType: 'snow120', innerPrintType: 'bw_duplex', innerPages: '20' }] }],
+  })));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.orderName')).toHaveValue('기존 주문');
+  await expect(page.locator('#pdf-auto')).toBeHidden();
+  await page.locator('.quantity').fill('5');
+  await expect(page.locator('.innerPrintType')).toHaveValue('bw_duplex');
+  await page.locator('.innerPaperType').selectOption('snow150');
+  await expect(page.locator('.innerPrintType')).toHaveValue('color_duplex');
+});
