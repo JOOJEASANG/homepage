@@ -8,7 +8,8 @@ assert.equal(normalizeStudioSettings({cover:{bleed:99}}).cover.bleed,3);
 assert.equal(normalizeStudioSettings({papers:[{name:'모조',caliper:.092}]}).papers[0].caliper,.092);
 assert.equal(publicStudioSettings({templates:[{...t,enabled:false}]}).templates.length,0);
 assert.equal(publicStudioSettings({templates:[t]}).templates[0].id,t.id);
-assert.deepEqual(normalizeStudioSettings({hiddenBuiltins:['plain','report','bad']}).hiddenBuiltins,['report']);
+// 없어진 예전 디자인(report)의 숨김 설정은 무시합니다.
+assert.deepEqual(normalizeStudioSettings({hiddenBuiltins:['plain','report','line','bad']}).hiddenBuiltins,['line']);
 assert.throws(()=>validatePresetRows([{name:'모조',caliper:''}],'paper'),/입력 범위/);
 assert.equal(validatePresetRows([{name:'330 용지',width:330,height:480}],'sheet')[0].height,480);
 console.log('studio settings validation, public projection, URL checks passed');
