@@ -141,7 +141,7 @@ function __displayNameForHeader(currentUser) {
 
     </style>
     <script src="assets/js/naver-analytics.js" defer></script>
-    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261224-renewal">
+    <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261225-pdf-auto">
     <script src="assets/js/responsive-ui.js?v=20261126-attachment-design" defer></script>
 <style>
 #booklet-dialog{position:fixed;inset:0;margin:auto;padding:0;border:1px solid #dce7e1;border-radius:12px;width:min(1040px,calc(100vw - 32px));height:min(850px,calc(100dvh - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:hidden;background:#f3f6f5;color:#172b26;box-shadow:0 18px 60px #102b254d}
@@ -217,6 +217,44 @@ function __displayNameForHeader(currentUser) {
                 <button id="open-booklet-dialog" type="button" aria-haspopup="dialog" aria-controls="booklet-dialog"><i class="fas fa-book-open" aria-hidden="true"></i>소책자 배치 보기</button>
             </div>
         </header>
+
+        <section id="pdf-auto" class="pdf-auto" aria-labelledby="pdf-auto-title" hidden>
+            <h2 id="pdf-auto-title">PDF로 자동 견적 받기</h2>
+            <p class="pdf-auto-lead">PDF를 올리면 규격, 쪽수, 컬러·흑백을 대신 읽어 드립니다.</p>
+            <label class="pdf-auto-drop" data-pdf="drop">
+                <strong><i class="fas fa-file-pdf" aria-hidden="true"></i> PDF 파일 고르기</strong>
+                <span>100MB까지. 파일은 주문을 접수할 때만 전송됩니다.</span>
+                <input type="file" accept=".pdf,application/pdf" class="sr-only" data-pdf="file" aria-label="자동 견적용 PDF 선택">
+            </label>
+            <div class="pdf-auto-status"><p data-pdf="status" role="status"></p><button type="button" data-pdf="cancel" hidden>멈추기</button></div>
+            <progress data-pdf="progress" aria-label="PDF 확인 진행률" hidden></progress>
+            <div data-pdf="result" class="pdf-auto-result" hidden>
+                <dl data-pdf="summary"></dl>
+                <p data-pdf="colors" class="pdf-auto-note"></p>
+                <ul data-pdf="warnings"></ul>
+                <div class="pdf-auto-options">
+                    <label>파일 안의 표지
+                        <select data-pdf="cover">
+                            <option value="none">표지 없음 (전부 내지)</option>
+                            <option value="front">첫 쪽이 표지</option>
+                            <option value="both">첫 쪽과 마지막 쪽이 표지</option>
+                        </select>
+                    </label>
+                    <label data-pdf="target-box" hidden>넣을 곳 <select data-pdf="target"></select></label>
+                    <fieldset data-pdf="modes"><legend>인쇄 색상</legend>
+                        <label><input type="radio" name="pdfMode" value="mixed" checked> 컬러 쪽만 컬러로</label>
+                        <label><input type="radio" name="pdfMode" value="color"> 전부 컬러</label>
+                        <label><input type="radio" name="pdfMode" value="bw"> 전부 흑백</label>
+                    </fieldset>
+                    <fieldset><legend>인쇄 면</legend>
+                        <label><input type="radio" name="pdfSides" value="duplex" checked> 양면</label>
+                        <label><input type="radio" name="pdfSides" value="simplex"> 단면</label>
+                    </fieldset>
+                </div>
+                <button type="button" class="btn btn-primary" data-pdf="apply">이대로 견적에 넣기</button>
+                <p class="pdf-auto-note">컬러 판정은 자동이라 틀릴 수 있습니다. 넣은 뒤에도 아래에서 고칠 수 있어요.</p>
+            </div>
+        </section>
 
         <form id="quoteForm">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -852,7 +890,7 @@ function __displayNameForHeader(currentUser) {
 
 <script src="assets/js/header-shell.js"></script>
 <script type="module" src="assets/js/maintenance-check.js"></script>
-<script type="module" src="assets/js/pages/quote-book.js?v=20261224-order-safety"></script>
+<script type="module" src="assets/js/pages/quote-book.js?v=20261225-pdf-auto"></script>
 <script>
   // bfcache(뒤로가기 캐시)로 복원되면 JS 초기화가 꼬일 수 있어 강제 새로고침
   window.addEventListener('pageshow', function (e) {

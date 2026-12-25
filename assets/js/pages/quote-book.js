@@ -41,6 +41,7 @@ import { readGuestSubmitSession, readGuestMenuSession, getGuestMyPageLookupKey, 
 import { acquireBookSubmitLock, releaseBookSubmitLock } from "./quote-book/submit-lock.js";
 import { renderQuoteItemTemplate, renderInnerSectionTemplate } from "./quote-book/quote-item-template.js?v=20261125-remove-cover-extras";
 import { syncNoBindingCoverState } from "./quote-book/no-binding-cover.js?v=20261125-remove-cover-extras";
+import { mountPdfAuto } from "./quote-book/pdf-auto.js";
 import "../session.js?v=20261102-wire-cover-paper";
 
 // 페이지 로드 시 공통 헤더 렌더링
@@ -792,6 +793,24 @@ function applyImagePreviewsToUI(root=document) {
         if (data.innerPrintType) newSection.querySelector('.innerPrintType').value = data.innerPrintType;
         if (data.innerPages) newSection.querySelector('.innerPages').value = data.innerPages;
         container.appendChild(newSection);
+    }
+
+    // PDF 자동 견적 결과로 내지 구간을 바꿉니다. 이미 고른 용지·부수·제본은 유지합니다.
+    function applyPdfPlan(itemEl, plan) {
+        const container = itemEl.querySelector('.inner-sections-container');
+        const innerPaperType = container.querySelector('.innerPaperType')?.value;
+        container.innerHTML = '';
+        plan.sections.forEach(section => addInnerSection(container, { ...section, innerPaperType }));
+        const nameInput = itemEl.querySelector('.orderName');
+        if (!nameInput.value.trim()) nameInput.value = plan.name;
+        const direction = itemEl.querySelector('.bindingDirection');
+        if (direction.value.startsWith('landscape') !== plan.landscape) {
+            direction.value = plan.landscape ? 'landscape-left' : 'portrait-left';
+            itemEl.querySelectorAll('.binding-direction-options .option-card').forEach(card => {
+                card.classList.toggle('selected', card.dataset.value === direction.value);
+            });
+        }
+        calculateAndSave();
     }
 
     function setupItemEventListeners(itemEl) {
@@ -1877,6 +1896,14 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
         DOMElements.form.addEventListener('input', calculateAndSave);
         if (DOMElements.attachmentsInput) {
             DOMElements.attachmentsInput.addEventListener('change', renderAttachmentsList);
+        }
+        if (!new URLSearchParams(location.search).has('edit')) {
+            mountPdfAuto({
+                root: document.getElementById('pdf-auto'),
+                attachments: DOMElements.attachmentsInput,
+                getItems: () => Array.from(document.querySelectorAll('.quote-item')),
+                apply: applyPdfPlan,
+            });
         }
         DOMElements.addQuoteItemBtn.addEventListener('click', () => createNewQuoteItem());
         DOMElements.submitQuoteBtn.addEventListener('click', () => handleQuoteSubmit('order'));
