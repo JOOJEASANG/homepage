@@ -659,3 +659,10 @@ html[data-ui-refresh="1"] :is(button,a):focus-visible {outline-color:#147d54;}
   .cover-maker { flex-direction: column; align-items: stretch; }
   .studio-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
 }
+
+.saddle-helper { display: none; font-size: 15px; color: var(--ux-muted); word-break: keep-all; }
+.quote-item:has(.bindingType[value="saddle"]) .saddle-helper { display: block; }
+.saddle-helper button { min-height: 44px; font-weight: 700; color: var(--ux-brand); text-decoration: underline; text-underline-offset: 3px; }
+
+.print-check-line { margin-top: 10px; font-size: 15px; color: var(--ux-muted); word-break: keep-all; }
+.print-check-line button { min-height: 44px; font-weight: 700; color: var(--ux-brand); text-decoration: underline; text-underline-offset: 3px; }

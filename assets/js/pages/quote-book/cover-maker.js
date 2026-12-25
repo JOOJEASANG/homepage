@@ -1,7 +1,6 @@
 // 견적 화면을 떠나지 않고 표지를 만들어 바로 첨부합니다. 이미 고른 사양과 파일은 그대로 남습니다.
 import { coverSpecFor, coverSpecKey } from './cover-spec.js';
-
-const same = (a, b) => a && b && a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+import { attachFile, sameFile } from './attach-file.js';
 
 export function mountCoverMaker({ form, attachments, readItem }) {
     if (!form || !attachments) return;
@@ -39,13 +38,7 @@ export function mountCoverMaker({ form, attachments, readItem }) {
     }
 
     function attach(book, file) {
-        // 같은 책의 표지를 다시 만들면 이전 표지만 바꿉니다.
-        const transfer = new DataTransfer();
-        [...attachments.files].filter(f => !same(f, book.file)).forEach(f => transfer.items.add(f));
-        transfer.items.add(file);
-        attachments.files = transfer.files;
-        attachments.dispatchEvent(new Event('change', { bubbles: true }));
-        if (![...attachments.files].some(f => same(f, file))) throw Error('첨부 실패');
+        attachFile(attachments, file, book.file); // 같은 책의 표지를 다시 만들면 이전 표지만 바꿉니다.
         book.file = file;
         book.key = coverSpecKey(book.spec);
     }
@@ -53,7 +46,7 @@ export function mountCoverMaker({ form, attachments, readItem }) {
     function showState(book) {
         const { item, file } = book;
         if (!file || !item.isConnected) return;
-        if (![...attachments.files].some(f => same(f, file))) { book.file = null; return say(item, '표지 파일을 첨부에서 뺐습니다. 다시 넣으려면 표지 만들기를 눌러 주세요.'); }
+        if (![...attachments.files].some(f => sameFile(f, file))) { book.file = null; return say(item, '표지 파일을 첨부에서 뺐습니다. 다시 넣으려면 표지 만들기를 눌러 주세요.'); }
         const { spec } = coverSpecFor(readItem(item));
         if (!spec || coverSpecKey(spec) !== book.key) return say(item, '표지를 만든 뒤 제본이나 내지 사양이 바뀌었습니다. 표지 만들기를 다시 눌러 새로 첨부해 주세요.', true);
         const paper = item.querySelector('.coverPaperType').value;

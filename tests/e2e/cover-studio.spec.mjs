@@ -67,8 +67,11 @@ test('photos can be placed, filled, checked for resolution and kept in the saved
 
 test('dragging moves text and one undo puts it back',async({page})=>{
  await open(page);
- const title=page.locator('#cover-svg [data-layer="title"]');await title.scrollIntoViewIfNeeded();
- const box=await title.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+ const title=page.locator('#cover-svg [data-layer="title"]');
+ // 글꼴을 불러온 뒤 그림이 다시 그려지므로, 바뀌지 않는 바깥 틀로 화면을 옮깁니다.
+ await page.locator('#cover-svg').scrollIntoViewIfNeeded();await expect(title).toBeVisible();
+ let box;await expect.poll(async()=>(box=await title.boundingBox())?.width>0).toBe(true);
+ const x=box.x+box.width/2,y=box.y+box.height/2;
  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x,y+20);await page.mouse.move(x,y+40);await page.mouse.up();
  expect(Number(await page.locator('#layer-y').inputValue())).toBeGreaterThan(31);
  await page.locator('#undo').click();

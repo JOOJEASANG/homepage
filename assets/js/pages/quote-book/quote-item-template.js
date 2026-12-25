@@ -119,6 +119,7 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
                             </button>
                         </div>
                     </div>
+                    <p class="saddle-helper">쪽 순서가 궁금하시면 원고 PDF로 접힌 모습을 미리 볼 수 있습니다. <button type="button" data-open-booklet>소책자 배치 보기</button></p>
                     <div class="staple-section order-subpanel hidden space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">

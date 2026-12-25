@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {autoTrim,checkPages,mainSize} from '../assets/js/pages/print-studio/layout-check.js';
+const s=(w,h)=>({w,h}),n=(k,x)=>Array.from({length:k},()=>x);
+assert.deepEqual(autoTrim(s(210,297),3),s(210,297));assert.deepEqual(autoTrim(s(216,303),3),s(210,297));assert.deepEqual(autoTrim(s(303,216),3),s(297,210));
+assert.deepEqual(autoTrim(s(96,56),3),s(90,50));assert.equal(mainSize([]),null);assert.deepEqual(mainSize([s(1,2),s(210,297),s(210,297)]),s(210,297));
+assert.deepEqual(checkPages(n(4,s(216,303)),{trim:s(210,297),bleed:3}),[]);assert.deepEqual(checkPages(n(4,s(210,297)),{trim:s(210,297),bleed:0}),[]);
+assert.match(checkPages([s(210,297)],{trim:s(210,297),bleed:3})[0].text,/^파일에 도련 3mm/);
+assert.match(checkPages(n(2,s(216,303)),{trim:s(210,297),bleed:3,chosen:{name:'A3',w:297,h:420}})[0].text,/A3인데/);
+assert.deepEqual(checkPages(n(2,s(303,216)),{trim:s(297,210),bleed:3,chosen:{name:'A4',w:210,h:297}}),[]);
+assert.deepEqual(checkPages([...n(3,s(216,303)),s(148,210)],{trim:s(210,297),bleed:3}).map(x=>x.page),[4]);
+console.log('print check sizes, bleed and page reports passed');
