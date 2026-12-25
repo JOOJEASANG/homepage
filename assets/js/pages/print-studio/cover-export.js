@@ -2,7 +2,6 @@
 import {coverGeometry,imageBox} from './cover-model.js?v=4';
 import {textRuns} from './cover-text.js';
 import {PT,getEngine,embedPdfPage} from './pdf-embed.js';
-const K=.5522847498;
 const n=v=>Math.round(v*10000)/10000;
 /** SVG path의 절대 좌표 명령을 M/L/C/Z로 풉니다. 기본 디자인에서 쓰는 명령만 받습니다. */
 export function parsePath(d){
@@ -27,21 +26,6 @@ export function parsePath(d){
  return out;
 }
 const rectPath=(x,y,w,h)=>[['M',x,y],['L',x+w,y],['L',x+w,y+h],['L',x,y+h],['Z']];
-function roundRect(x,y,w,h,r){const c=r*(1-K);return [['M',x+r,y],['L',x+w-r,y],['C',x+w-c,y,x+w,y+c,x+w,y+r],['L',x+w,y+h-r],['C',x+w,y+h-c,x+w-c,y+h,x+w-r,y+h],['L',x+r,y+h],['C',x+c,y+h,x,y+h-c,x,y+h-r],['L',x,y+r],['C',x,y+c,x+c,y,x+r,y],['Z']];}
-const circle=(x,y,r)=>roundRect(x-r,y-r,2*r,2*r,r);
-/** 기본 디자인 SVG 요소 → 도형 목록 */
-export function templateShapes(root){
- return Array.from(root.children).map(el=>{
-  const a=k=>Number(el.getAttribute(k)||0),tag=el.localName;
-  let path;
-  if(tag==='rect')path=a('rx')?roundRect(a('x'),a('y'),a('width'),a('height'),a('rx')):rectPath(a('x'),a('y'),a('width'),a('height'));
-  else if(tag==='circle')path=circle(a('cx'),a('cy'),a('r'));
-  else if(tag==='path')path=parsePath(el.getAttribute('d'));
-  else throw Error('지원하지 않는 디자인 도형입니다.');
-  const fill=el.getAttribute('fill'),stroke=el.getAttribute('stroke');
-  return {path,fill:fill==='none'?null:fill||(stroke?null:'#000000'),stroke:stroke&&stroke!=='none'?stroke:null,width:a('stroke-width')||1};
- });
-}
 function glyphRun(font,run,size){
  const glyphs=Array.from(run.text).map(ch=>font.charToGlyph(ch)),scale=size/font.unitsPerEm,total=glyphs.reduce((sum,g)=>sum+(g.advanceWidth||0)*scale,0);
  let x=run.x-({left:0,center:total/2,right:total})[run.anchor];const out=[];
@@ -101,8 +85,8 @@ export async function createCoverPDF(state,resources,providedEngine){
    const t=resources.template(state[face+'Template'],face),r=g.rects[face];
    await clipped(area,async()=>{
     if(t.shapes){
-     op(lib.concatTransformationMatrix(r.w/210,0,0,r.h/297,r.x,r.y));
-     for(const s of t.shapes){if(s.fill)fill(s.path,s.fill);if(s.stroke){op(lib.setStrokingRgbColor(...color(s.stroke)),lib.setLineWidth(s.width));trace(s.path);op(lib.stroke());}}
+     op(lib.concatTransformationMatrix(1,0,0,1,r.x,r.y));
+     for(const s of t.shapes){const path=parsePath(s.d);if(s.fill)fill(path,s.fill);if(s.stroke){op(lib.setStrokingRgbColor(...color(s.stroke)),lib.setLineWidth(s.width));trace(path);op(lib.stroke());}}
     }else{const scale=Math.max(area.w/t.width,area.h/t.height),w=t.width*scale,h=t.height*scale;await picture(t,{x:area.x+(area.w-w)/2,y:area.y+(area.h-h)/2,w,h});}
    });
   }

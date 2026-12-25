@@ -1,6 +1,7 @@
+import {DESIGN_NAMES} from './cover-designs.js';
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
 // 흰 바탕에 포인트만 있는 디자인. plain(무늬 없음)은 직접 만든 표지를 올렸을 때의 바탕입니다.
-export const TEMPLATES=['plain','line','band','corner','frame','wedge'];
+export const TEMPLATES=['plain',...Object.keys(DESIGN_NAMES)];
 export const FONTS={sans:'"Cover Sans","Noto Sans KR","Malgun Gothic",sans-serif',serif:'"Cover Serif","Noto Serif KR","Batang",serif'};
 // 표지 구성. 와이어는 앞·뒤를 따로 인쇄하므로 '앞뒤 따로'는 PDF 두 쪽이 됩니다.
 export const MODES={

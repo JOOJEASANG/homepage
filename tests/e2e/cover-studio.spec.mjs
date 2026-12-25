@@ -172,13 +172,14 @@ test('wire binding passes the chosen faces to the cover maker',async({page})=>{
  }
 });
 
-test('five clean designs share a white background and the thesis-free wording is shown',async({page})=>{
+test('ten clean designs share a white background and the thesis-free wording is shown',async({page})=>{
  await open(page);
- const cards=page.locator('#template-gallery button');await expect(cards).toHaveCount(5);
- for(const id of ['band','corner','frame','wedge','line']){
+ const cards=page.locator('#template-gallery button');await expect(cards).toHaveCount(10);
+ for(const id of ['band','corner','wedge','rings','circles','dots','wave','blocks','cross','line']){
   await page.locator(`#template-gallery [data-template="${id}"]`).click();
   await expect(page.locator(`#template-gallery [data-template="${id}"]`)).toHaveAttribute('aria-pressed','true');
-  expect(await page.locator('#cover-svg>svg>rect:first-child').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#ffffff','#ffffff']);
+  expect(await page.locator('#cover-svg>.art-design>path').count()).toBeGreaterThan(1);
+  expect(await page.locator('#cover-svg>.art-design>rect:first-child').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#ffffff','#ffffff']);
  }
  for(const path of ['/index.html','/quote-book.html']){await page.goto(path,{waitUntil:'domcontentloaded'});expect(await page.locator('body').innerText()).not.toContain('논문');}
 });
