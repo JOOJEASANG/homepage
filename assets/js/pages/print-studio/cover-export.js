@@ -1,5 +1,5 @@
 // 표지를 인쇄용 PDF로 만듭니다. 글자는 윤곽선, 사진은 원본 화소 그대로 넣습니다.
-import {coverGeometry,imageBox} from './cover-model.js?v=4';
+import {coverGeometry,imageBox} from './cover-model.js?v=5';
 import {textRuns} from './cover-text.js';
 import {PT,getEngine,embedPdfPage} from './pdf-embed.js';
 const n=v=>Math.round(v*10000)/10000;

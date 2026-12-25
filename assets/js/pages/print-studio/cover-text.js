@@ -16,3 +16,13 @@ export function textRuns(layer,rect){
  });
  return {size,x,y,rotate:0,vertical,runs};
 }
+/**
+ * 글자가 실제로 보이는 상자(mm). 줄 간격이나 글꼴의 빈 공간은 빼고 잽니다.
+ * @param width 화면에서 잰 글자 폭 (눕혀쓰기는 돌리기 전 값)
+ */
+export function textBox(layer,rect,width){
+ const {size,x,y,rotate,vertical,runs}=textRuns(layer,rect),half=size*.46,ys=runs.map(r=>r.y-size*CENTER[layer.font]),top=Math.min(...ys)-half,h=Math.max(...ys)+half-top;
+ if(vertical){const xs=runs.map(r=>r.x),left=Math.min(...xs)-half;return {x:left,y:top,w:Math.max(...xs)+half-left,h};}
+ const lead=layer.align==='left'?0:layer.align==='right'?width:width/2;
+ return rotate?{x:x-(top+h-y),y:y-lead,w:h,h:width}:{x:x-lead,y:top,w:width,h};
+}

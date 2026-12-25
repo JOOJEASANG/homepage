@@ -100,3 +100,6 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 .template-groups{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.template-groups button{min-height:38px;padding:6px 11px;border-radius:99px;font-size:14px}.template-groups button[aria-pressed=true]{border-color:#147d54;background:#147d54;color:#fff}
 .cover-app .template-gallery{max-height:440px;overflow-y:auto;overscroll-behavior:contain;padding:2px;align-content:start}.cover-app .template-gallery button{word-break:keep-all}
 .builtin-toggles{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}.builtin-toggles label{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;border:1px solid #dfe5e9;border-radius:8px;word-break:keep-all}.builtin-toggles input{flex:none}.builtin-toggles img{flex:none;width:32px;aspect-ratio:210/297;border:1px solid #dfe5e9;background:#fff}
+
+/* 면 안에서 맞추기 */
+.layer-align{display:grid;gap:6px;margin:10px 0 8px}.layer-align-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.layer-align-buttons button{min-height:40px;padding:6px 4px;font-size:15px}.layer-align-buttons button[aria-pressed=true]{border-color:#147d54;background:#dff0e6;color:#0f6342}.align-all{width:100%;margin:0 0 10px}

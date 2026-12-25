@@ -56,6 +56,17 @@ const lay=(face,f)=>({face,ratio:f.ratio,...ownPlacement(g,face,f)});
 assert.equal(coversArea(lay('all',own(436,303)),g),true);assert.equal(coversArea(lay('all',own(430,297)),g),false);assert.equal(coversArea(lay('front',own(148,210)),g),true);
 assert.equal(ownSpineGap(g,{w:436,h:303}),0);assert.equal(ownSpineGap(g,{w:428,h:297}),-2);
 assert.equal(normalizeCover({...s,layers:[{...photo,own:true}]}).layers[0].own,true);
+// 면 안에서 맞추기: 보이는 글자 상자를 기준으로 하고, 눕혀 쓴 책등 글자도 책등 한가운데에 온다
+{
+ const {textBox}=await import('../assets/js/pages/print-studio/cover-text.js'),{alignShift,coverGeometry:geo,defaultCover:base}=await import('../assets/js/pages/print-studio/cover-model.js');
+ const g=geo(base()),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' ≠ '+b),box={x:g.front.x+5,y:g.b+5,w:60,h:10};
+ near(box.x+alignShift(g,'front',box,'x','start'),g.front.x+g.m);near(box.x+box.w+alignShift(g,'front',box,'x','end'),g.front.x+g.w-g.m);near(box.y+box.h/2+alignShift(g,'front',box,'y','center'),g.b+g.h/2);
+ for(const writing of ['vertical','rotated']){
+  const l={type:'text',face:'spine',text:'책등 제목',font:'sans',size:10,align:'center',lineHeight:1.25,writing,x:50,y:50},r=g.rects.spine,x0=r.x+r.w/2,b=textBox(l,r,20);
+  near(b.y+b.h/2,r.y+r.h/2);const move=alignShift(g,'spine',b,'x','center');near(b.x+b.w/2+move,x0);assert.equal(Math.abs(move)>1,writing==='rotated');
+ }
+}
+
 // 기본 디자인: 쉰 가지. 인쇄용으로 풀 수 있는 도형이고, 책 크기가 달라도 원은 원이다
 const {TEMPLATES}=await import('../assets/js/pages/print-studio/cover-model.js'),{BUILTIN_NAMES}=await import('../assets/js/pages/print-studio/settings-model.js'),{designShapes}=await import('../assets/js/pages/print-studio/cover-designs.js');
 assert.deepEqual(TEMPLATES,['plain',...Object.keys(BUILTIN_NAMES)]);assert.equal(TEMPLATES.length,51);assert.equal(TEMPLATES.includes('frame'),false);assert.deepEqual(designShapes('plain','front',210,297),[]);

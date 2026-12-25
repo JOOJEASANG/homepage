@@ -103,6 +103,12 @@ export function ownPlacement(g,face,{mm,ratio}){
   const loss=Math.max(1-r.w/fill.width,1-r.h/(fill.width*ratio));
   return loss<=.09?{fit:'fill',...fill}:{fit:'contain',width:roundMm(Math.min(r.w,r.h/ratio)),x:50,y:50};
 }
+/** 면 안에서 맞출 자리까지 옮길 거리(mm). 앞뒤 표지는 안전선, 책등은 위아래만 안전선에 맞춥니다. */
+export function alignShift(g,face,box,axis,to){
+  const r=g.rects[face],size=axis==='x'?'w':'h',margin=face==='spine'&&axis==='x'?0:g.m;
+  const target=to==='start'?r[axis]+margin:to==='end'?r[axis]+r[size]-margin-box[size]:r[axis]+(r[size]-box[size])/2;
+  return target-box[axis];
+}
 export const coversArea=(layer,g)=>{const b=imageBox(layer,g.rects[layer.face]),a=g.areas[layer.face],t=.3;return b.x<=a.x+t&&b.y<=a.y+t&&b.x+b.w>=a.x+a.w-t&&b.y+b.h>=a.y+a.h-t;};
 /** 펼친 표지 파일에 들어 있는 책등과 계산한 책등의 차이(mm) */
 export const ownSpineGap=(g,mm)=>roundMm(mm.w-(mm.h-g.h)-g.trimWidth);
