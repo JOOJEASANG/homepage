@@ -1,4 +1,4 @@
-export const BUILTIN_NAMES={plain:'흰색',report:'보고서',education:'교육',classic:'클래식',soft:'파스텔'};
+export const BUILTIN_NAMES={line:'초록 선',band:'남색 띠',corner:'주황 코너',frame:'금테두리',wedge:'청록 사선'};
 export const DEFAULT_STUDIO_SETTINGS={cover:{bleed:3,margin:10,adjust:0,caliper:.1},layout:{bleed:3,margin:10,gapX:3,gapY:3,edge:3,compensation:3},papers:[],sheets:[],templates:[],hiddenBuiltins:[]};
 const bounded=(v,min,max,def)=>v!==''&&v!=null&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):def;
 const label=(v,max=80)=>String(v??'').trim().slice(0,max);
@@ -19,7 +19,7 @@ export function normalizeStudioSettings(raw={}){
   const papers=(Array.isArray(raw.papers)?raw.papers:[]).slice(0,40).map(p=>({name:label(p?.name),caliper:bounded(p?.caliper,.03,1,0)})).filter(p=>p.name&&p.caliper);
   const sheets=(Array.isArray(raw.sheets)?raw.sheets:[]).slice(0,30).map(p=>({name:label(p?.name),width:bounded(p?.width,30,1500,0),height:bounded(p?.height,30,1500,0)})).filter(p=>p.name&&p.width&&p.height);
   const ids=new Set(),templates=(Array.isArray(raw.templates)?raw.templates:[]).slice(0,30).map(template).filter(t=>t&&!ids.has(t.id)&&ids.add(t.id));
-  return {cover:{bleed:bounded(c.bleed,0,10,d.cover.bleed),margin:bounded(c.margin,0,30,d.cover.margin),adjust:bounded(c.adjust,0,10,d.cover.adjust),caliper:bounded(c.caliper,.03,1,d.cover.caliper)},layout:{bleed:bounded(l.bleed,0,15,d.layout.bleed),margin:bounded(l.margin,0,50,d.layout.margin),gapX:bounded(l.gapX,0,100,d.layout.gapX),gapY:bounded(l.gapY,0,100,d.layout.gapY),edge:bounded(l.edge,0,100,d.layout.edge),compensation:bounded(l.compensation,0,10,d.layout.compensation)},papers,sheets,templates,hiddenBuiltins:[...new Set((Array.isArray(raw.hiddenBuiltins)?raw.hiddenBuiltins:[]).filter(k=>k!=='plain'&&Object.hasOwn(BUILTIN_NAMES,k)))]};
+  return {cover:{bleed:bounded(c.bleed,0,10,d.cover.bleed),margin:bounded(c.margin,0,30,d.cover.margin),adjust:bounded(c.adjust,0,10,d.cover.adjust),caliper:bounded(c.caliper,.03,1,d.cover.caliper)},layout:{bleed:bounded(l.bleed,0,15,d.layout.bleed),margin:bounded(l.margin,0,50,d.layout.margin),gapX:bounded(l.gapX,0,100,d.layout.gapX),gapY:bounded(l.gapY,0,100,d.layout.gapY),edge:bounded(l.edge,0,100,d.layout.edge),compensation:bounded(l.compensation,0,10,d.layout.compensation)},papers,sheets,templates,hiddenBuiltins:[...new Set((Array.isArray(raw.hiddenBuiltins)?raw.hiddenBuiltins:[]).filter(k=>Object.hasOwn(BUILTIN_NAMES,k)))]};
 }
 export function publicStudioSettings(raw){
   const s=normalizeStudioSettings(raw);

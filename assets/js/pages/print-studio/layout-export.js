@@ -1,34 +1,14 @@
 import {layoutGeometry,sourcePlacement} from './layout-model.js';
-const PT=72/25.4;
-const PDF_LIB='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.esm.min.js';
-let engine;
-async function getEngine(){
- if(!engine)engine=import(PDF_LIB).catch(()=>{engine=null;throw Error('PDF 저장 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');});
- return engine;
-}
-// SVG coordinates are top-down; PDF coordinates are bottom-up.
-export function centeredPlacement(cell,sheetHeight,placement,clockwise){
- const theta=-clockwise*Math.PI/180,turned=((clockwise%360+360)%360)%180!==0;
- const width=(turned?placement.h:placement.w)*PT,height=(turned?placement.w:placement.h)*PT;
- const cx=(cell.x+cell.w/2)*PT,cy=(sheetHeight-cell.y-cell.h/2)*PT;
- return {x:cx-(Math.cos(theta)*width-Math.sin(theta)*height)/2,y:cy-(Math.sin(theta)*width+Math.cos(theta)*height)/2,width,height,angle:-clockwise};
-}
+import {PT,getEngine,centeredPlacement,embedPdfPage} from './pdf-embed.js';
+export {centeredPlacement};
 async function embedSource(out,lib,slot,cache){
  const {source,page}=slot;const file=source.file;
  if(!file)throw Error('원본 파일을 다시 선택해 주세요.');
  if(source.kind==='pdf'){
   let doc=cache.get(file);
   if(!doc){doc=await lib.PDFDocument.load(await file.arrayBuffer(),{ignoreEncryption:false,updateMetadata:false});cache.set(file,doc);}
-  const original=doc.getPage(page-1),media=original.getMediaBox(),crop=original.getCropBox();
-  const left=Math.max(media.x,crop.x),bottom=Math.max(media.y,crop.y),right=Math.min(media.x+media.width,crop.x+crop.width),top=Math.min(media.y+media.height,crop.y+crop.height);
-  if(!(right>left&&top>bottom))throw Error('PDF 페이지 표시 영역이 올바르지 않습니다.');
-  const rotation=((original.getRotation().angle%360)+360)%360;
-  if(rotation%90)throw Error('지원하지 않는 PDF 페이지 회전입니다.');
-  const userUnit=original.node.get(lib.PDFName.of('UserUnit'));
-  if(userUnit&&Number(userUnit.asNumber?.())!==1)throw Error('특수 PDF 단위(UserUnit)는 아직 저장을 지원하지 않습니다.');
-  const expectedW=(rotation%180?top-bottom:right-left)/PT,expectedH=(rotation%180?right-left:top-bottom)/PT;
-  if(Math.abs(expectedW-slot.preview.w)>.1||Math.abs(expectedH-slot.preview.h)>.1)throw Error('PDF 원본과 미리보기의 표시 크기가 다릅니다. 저장을 중단했습니다.');
-  const embedded=await out.embedPage(original,{left,bottom,right,top});
+  const {embedded,rotation,w,h}=await embedPdfPage(out,lib,doc.getPage(page-1));
+  if(Math.abs(w-slot.preview.w)>.1||Math.abs(h-slot.preview.h)>.1)throw Error('PDF 원본과 미리보기의 표시 크기가 다릅니다. 저장을 중단했습니다.');
   return {embedded,rotation,kind:'pdf'};
  }
  const ext=file.name.split('.').pop().toLowerCase();

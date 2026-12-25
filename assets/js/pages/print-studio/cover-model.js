@@ -1,8 +1,32 @@
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
-export const TEMPLATES=['plain','report','education','classic','soft'];
-export const FONTS={sans:'"Noto Sans KR","Malgun Gothic",sans-serif',serif:'"Noto Serif KR","Batang",serif'};
+// 흰 바탕에 포인트만 있는 디자인. plain(무늬 없음)은 직접 만든 표지를 올렸을 때의 바탕입니다.
+export const TEMPLATES=['plain','line','band','corner','frame','wedge'];
+export const FONTS={sans:'"Cover Sans","Noto Sans KR","Malgun Gothic",sans-serif',serif:'"Cover Serif","Noto Serif KR","Batang",serif'};
+// 표지 구성. 와이어는 앞·뒤를 따로 인쇄하므로 '앞뒤 따로'는 PDF 두 쪽이 됩니다.
+export const MODES={
+  spread:{name:'무선제본',faces:['front','back','spine']},
+  fold:{name:'중철제본',faces:['front','back']},
+  front:{name:'와이어제본 앞표지',faces:['front']},
+  back:{name:'와이어제본 뒷표지',faces:['back']},
+  both:{name:'와이어제본 앞뒤표지',faces:['front','back']},
+};
+export const isSheetMode=mode=>mode==='spread'||mode==='fold';
+// 한 장 두께 기본값(mm). 관리자 설정에 같은 이름의 용지가 있으면 그 값을 씁니다.
+export const DEFAULT_PAPERS=[
+  {key:'mimoon80',name:'미색모조 80g',caliper:.1},{key:'baek80',name:'백색모조 80g',caliper:.1},
+  {key:'mimoon100',name:'미색모조 100g',caliper:.12},{key:'baek100',name:'백색모조 100g',caliper:.12},
+  {key:'snow120',name:'스노우지 120g',caliper:.11},{key:'snow150',name:'스노우지 150g',caliper:.14},
+];
+export const INTERLEAF_CALIPER=.11;
+export const SAMPLE_TEXTS=['제목을 입력하세요','부제목을 입력하세요'];
+export const BOTH_GAP=12;
 export const roundMm=n=>Math.round(n*100)/100;
-const num=(v,min,max,label)=>{const n=Number(v);if(!Number.isFinite(n)||n<min||n>max)throw Error(label+' 값을 확인해 주세요.');return n;};
+const num=(v,min,max,label)=>{const n=Number(v);if(v===''||v==null||!Number.isFinite(n)||n<min||n>max)throw Error(label+' 값을 확인해 주세요.');return n;};
+export function mergePapers(registered=[]){
+  const plain=s=>String(s).replace(/\s/g,''),rest=[...registered];
+  const base=DEFAULT_PAPERS.map(p=>{const i=rest.findIndex(r=>plain(r.name)===plain(p.name));return i<0?p:{...p,caliper:rest.splice(i,1)[0].caliper};});
+  return [...base,...rest.map(p=>({key:'custom:'+p.name,name:p.name,caliper:p.caliper}))];
+}
 export function coverGeometry(s){
   const w=num(s.width,30,482,'가로'),h=num(s.height,30,482,'세로'),b=num(s.bleed,0,10,'도련'),m=num(s.margin,0,30,'안전 여백');
   if(m*2>=Math.min(w,h))throw Error('안전 여백이 표지보다 넓습니다.');
@@ -11,23 +35,79 @@ export function coverGeometry(s){
   const sheets=Math.ceil(pages/sides),caliper=num(s.caliper,.03,1,'용지 한 장 두께'),adjust=num(s.adjust,0,10,'제본 보정');
   const spine=s.mode==='spread'?roundMm(s.spineMode==='manual'?num(s.manualSpine,0,200,'책등'):sheets*caliper+adjust):0;
   if(spine>200)throw Error('책등이 200mm를 초과합니다. 매장에 문의해 주세요.');
-  const trimWidth=s.mode==='spread'?2*w+spine:w, totalWidth=roundMm(trimWidth+2*b),totalHeight=roundMm(h+2*b);
-  return {w,h,b,m,sheets,spine,trimWidth,totalWidth,totalHeight,back:s.mode==='spread'||s.mode==='back'?{x:b,y:b,w,h}:null,front:s.mode==='back'?null:{x:b+(s.mode==='spread'?w+spine:0),y:b,w,h},spineRect:s.mode==='spread'?{x:b+w,y:b,w:spine,h}:null};
+  const joined=isSheetMode(s.mode),both=s.mode==='both',trimWidth=joined?2*w+spine:w,totalWidth=roundMm(trimWidth+2*b),totalHeight=roundMm(h+2*b);
+  const back=s.mode==='front'?null:{x:both?totalWidth+BOTH_GAP+b:b,y:b,w,h},front=s.mode==='back'?null:{x:b+(joined?w+spine:0),y:b,w,h};
+  const spineRect=s.mode==='spread'?{x:b+w,y:b,w:spine,h}:null,all=joined?{x:b,y:b,w:trimWidth,h}:null;
+  // areas: 도련까지 포함해 각 면의 그림이 실제로 채우는 영역
+  const area=(r,left,right)=>r&&{x:r.x-(left?b:0),y:0,w:roundMm(r.w+(left?b:0)+(right?b:0)),h:totalHeight};
+  const areas={front:area(front,!joined,true),back:area(back,true,!joined),spine:area(spineRect,false,false),all:area(all,true,true)};
+  const pageList=both?[{x:0,faces:['front']},{x:totalWidth+BOTH_GAP,faces:['back']}]:[{x:0,faces:MODES[s.mode]?.faces||[]}];
+  return {w,h,b,m,sheets,spine,trimWidth,totalWidth,totalHeight,viewWidth:both?roundMm(2*totalWidth+BOTH_GAP):totalWidth,front,back,spineRect,all,areas,
+    rects:{front,back,spine:spineRect,all},pages:pageList.map(p=>({...p,w:totalWidth,h:totalHeight}))};
+}
+/** 여러 내지 구간과 간지를 더한 책등 두께 */
+export function spineFromSections(sections,papers,interleaf=0){
+  return roundMm(sections.reduce((sum,s)=>sum+Math.ceil(s.pages/s.sides)*(papers.find(p=>p.key===s.paper)?.caliper||.1),0)+interleaf*INTERLEAF_CALIPER);
 }
 export function defaultCover(){
-  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'report',backTemplate:'report',spineColor:'#dbe9e1',layers:[
-    {id:'title',face:'front',text:'2026 교육 결과보고서',font:'sans',size:24,color:'#173c31',align:'center',bold:true,x:50,y:30,lineHeight:1.25},
-    {id:'subtitle',face:'front',text:'교육 프로그램 운영 결과',font:'sans',size:12,color:'#475569',align:'center',bold:false,x:50,y:42,lineHeight:1.25},
-    {id:'spine',face:'spine',writing:'vertical',text:'2026 교육 결과보고서',font:'sans',size:10,color:'#173c31',align:'center',bold:false,x:50,y:50,lineHeight:1.25}
+  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'line',backTemplate:'line',spineColor:'#ffffff',layers:[
+    {id:'title',type:'text',face:'front',text:SAMPLE_TEXTS[0],font:'sans',size:28,color:'#1f2933',align:'center',bold:true,x:50,y:30,lineHeight:1.25},
+    {id:'subtitle',type:'text',face:'front',text:SAMPLE_TEXTS[1],font:'sans',size:14,color:'#475569',align:'center',bold:false,x:50,y:42,lineHeight:1.25},
+    {id:'spine',type:'text',face:'spine',writing:'vertical',text:SAMPLE_TEXTS[0],font:'sans',size:10,color:'#1f2933',align:'center',bold:false,x:50,y:50,lineHeight:1.25}
   ]};
+}
+const hex=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
+function normalizeLayer(l,id){
+  const x=num(l.x,0,100,'가로 위치'),y=num(l.y,0,100,'세로 위치');
+  if(l.type==='image')return {id,type:'image',face:['front','back','all'].includes(l.face)?l.face:'front',image:String(l.image||''),name:String(l.name||'사진').slice(0,120),width:num(l.width,1,2000,'사진 크기'),ratio:num(l.ratio,.01,100,'사진 비율'),x,y,...(l.own===true?{own:true}:{})};
+  return {id,type:'text',face:['front','back','spine'].includes(l.face)?l.face:'front',text:String(l.text||'').slice(0,1200),font:Object.hasOwn(FONTS,l.font)?l.font:'sans',size:num(l.size,4,120,'글자 크기'),color:hex(l.color,'#222222'),align:['left','center','right'].includes(l.align)?l.align:'center',bold:!!l.bold,x,y,lineHeight:num(l.lineHeight??1.25,.8,3,'줄 간격'),writing:l.writing==='vertical'?'vertical':'rotated'};
 }
 export function normalizeCover(raw,availableTemplates=TEMPLATES){
   if(!raw||raw.version!==1||!Array.isArray(raw.layers)||raw.layers.length>60)throw Error('지원하지 않는 편집 파일입니다.');
-  const d=defaultCover(),s={...d,...raw};s.mode=['front','back','spread'].includes(raw.mode)?raw.mode:'spread';s.size=Object.hasOwn(PAPER_SIZES,raw.size)?raw.size:'CUSTOM';s.spineMode=raw.spineMode==='manual'?'manual':'auto';
+  const d=defaultCover(),s={};for(const key of Object.keys(d))s[key]=raw[key]??d[key];
+  s.mode=Object.hasOwn(MODES,s.mode)?s.mode:'spread';s.size=Object.hasOwn(PAPER_SIZES,raw.size)?raw.size:'CUSTOM';s.spineMode=raw.spineMode==='manual'?'manual':'auto';s.paper=raw.paper==null?'':String(raw.paper).slice(0,100);
   if(s.size!=='CUSTOM') [s.width,s.height]=PAPER_SIZES[s.size];
   for(const key of ['frontTemplate','backTemplate']){if(String(s[key]).startsWith('custom-')&&!availableTemplates.includes(s[key]))throw Error('편집 파일의 등록 디자인을 사용할 수 없습니다. 관리자에게 문의해 주세요.');s[key]=availableTemplates.includes(s[key])?s[key]:'plain';}
-  s.spineColor=/^#[0-9a-f]{6}$/i.test(s.spineColor)?s.spineColor:d.spineColor;
+  s.spineColor=hex(s.spineColor,d.spineColor);
   const ids=new Set();
-  s.layers=raw.layers.map((l,i)=>{let id=String(l.id||'layer-'+i);if(ids.has(id))id='layer-'+i+'-'+ids.size;ids.add(id);return {id,face:['front','back','spine'].includes(l.face)?l.face:'front',text:String(l.text||'').slice(0,1200),font:Object.hasOwn(FONTS,l.font)?l.font:'sans',size:num(l.size,4,120,'글자 크기'),color:/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'#222222',align:['left','center','right'].includes(l.align)?l.align:'center',bold:!!l.bold,x:num(l.x,0,100,'가로 위치'),y:num(l.y,0,100,'세로 위치'),lineHeight:num(l.lineHeight??1.25,.8,3,'줄 간격'),writing:l.writing==='vertical'?'vertical':'rotated'};});
+  s.layers=raw.layers.map((l,i)=>{let id=String(l.id||'layer-'+i);if(ids.has(id))id='layer-'+i+'-'+ids.size;ids.add(id);return normalizeLayer(l,id);});
   coverGeometry(s);return s;
+}
+/** 사진이 면 전체(도련 포함)를 빈틈없이 덮는 폭과 위치 */
+export function fillPlacement(g,face,ratio){
+  const r=g.rects[face],a=g.areas[face],width=roundMm(Math.max(a.w,a.h/ratio)+.02);
+  return {width,x:(a.x+a.w/2-r.x)/r.w*100,y:(a.y+a.h/2-r.y)/r.h*100};
+}
+/**
+ * 직접 만든 표지 파일을 어느 면에 놓을지 정합니다.
+ * @param files 읽은 쪽들의 {ratio} (여러 쪽이면 첫 쪽이 앞표지, 마지막 쪽이 뒷표지)
+ * @param choice auto | front | back | all
+ */
+export function ownFaces(g,files,choice='auto'){
+  const last=files.length-1;
+  if(choice!=='auto')return [{file:choice==='back'?last:0,face:choice}];
+  const off=face=>Math.abs(Math.log(files[0].ratio/(g.rects[face].h/g.rects[face].w)));
+  if(g.all&&off('all')<off('front'))return [{file:0,face:'all'}];
+  if(!g.front)return [{file:last,face:'back'}];
+  return [{file:0,face:'front'},...(g.back&&last?[{file:last,face:'back'}]:[])];
+}
+/** 파일 크기가 표지와 맞으면 원래 크기로, 아니면 표지에 맞춰 놓습니다. mm는 PDF에만 있습니다. */
+export function ownPlacement(g,face,{mm,ratio}){
+  const r=g.rects[face],fill=fillPlacement(g,face,ratio);
+  if(mm){
+    const extra=(mm.h-r.h)/2,side=(mm.w-r.w)/2-extra;
+    if(extra>-.8&&extra<11&&Math.abs(side)<=(face==='all'?15:1))return {fit:'actual',width:roundMm(mm.w),x:50,y:50};
+  }
+  // 조금만 잘리면 꽉 채우고, 많이 잘리면 내용이 모두 보이게 넣습니다.
+  const loss=Math.max(1-r.w/fill.width,1-r.h/(fill.width*ratio));
+  return loss<=.09?{fit:'fill',...fill}:{fit:'contain',width:roundMm(Math.min(r.w,r.h/ratio)),x:50,y:50};
+}
+export const coversArea=(layer,g)=>{const b=imageBox(layer,g.rects[layer.face]),a=g.areas[layer.face],t=.3;return b.x<=a.x+t&&b.y<=a.y+t&&b.x+b.w>=a.x+a.w-t&&b.y+b.h>=a.y+a.h-t;};
+/** 펼친 표지 파일에 들어 있는 책등과 계산한 책등의 차이(mm) */
+export const ownSpineGap=(g,mm)=>roundMm(mm.w-(mm.h-g.h)-g.trimWidth);
+export const imageBox=(layer,r)=>{const h=layer.width*layer.ratio;return {x:r.x+r.w*layer.x/100-layer.width/2,y:r.y+r.h*layer.y/100-h/2,w:layer.width,h};};
+export const imageDpi=(layer,pixels)=>Math.round(pixels.w/(layer.width/25.4));
+export function coverFileName(s,title=''){
+  const clean=String(title).replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
+  return ['표지',clean,s.size==='CUSTOM'?s.width+'x'+s.height:s.size,MODES[s.mode].name.replace(/ /g,'-')].filter(Boolean).join('_')+'.pdf';
 }

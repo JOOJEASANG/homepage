@@ -39,6 +39,10 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
                     </div>
                 </div>
                 <p class="no-binding-cover-notice hidden mt-2 text-xs text-slate-500" role="status">제본 안함 선택 시 표지 용지와 표지 인쇄는 자동으로 제외됩니다.</p>
+                <div class="cover-maker">
+                    <div><strong>표지가 필요하세요?</strong><p class="cover-maker-status" role="status">디자인을 골라 만들거나, 직접 만든 파일을 올려 배치할 수 있습니다. 크기와 책등은 자동으로 맞춥니다.</p></div>
+                    <button type="button" class="cover-maker-btn" aria-haspopup="dialog">표지 만들기</button>
+                </div>
             </div>
 
             <div class="order-stage" data-order-stage="inner">
@@ -115,6 +119,7 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
                             </button>
                         </div>
                     </div>
+                    <p class="saddle-helper">쪽 순서가 궁금하시면 원고 PDF로 접힌 모습을 미리 볼 수 있습니다. <button type="button" data-open-booklet>소책자 배치 보기</button></p>
                     <div class="staple-section order-subpanel hidden space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">

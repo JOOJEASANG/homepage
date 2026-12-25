@@ -638,3 +638,31 @@ html[data-ui-refresh="1"] :is(button,a):focus-visible {outline-color:#147d54;}
   .pdf-auto-result dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pdf-auto-result .btn { width: 100%; }
 }
+
+/* 견적 안에서 여는 표지 만들기 */
+.cover-maker { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--ux-line); border-radius: 12px; background: #fff; }
+.cover-maker strong { font-size: 16px; font-weight: 700; color: var(--ux-ink); }
+.cover-maker-status { margin-top: 2px; font-size: 15px; color: var(--ux-muted); word-break: keep-all; }
+.cover-maker-status.is-error { color: #b42318; font-weight: 600; }
+.cover-maker-btn { flex: none; min-height: 48px; padding: 0 18px; border: 1px solid var(--ux-brand); border-radius: 10px; background: #fff; color: var(--ux-brand); font-size: 16px; font-weight: 700; }
+.cover-maker-btn:hover { background: var(--ux-brand-soft); }
+.quote-item:has(.bindingType[value="none"]) .cover-maker { display: none; }
+.studio-dialog { position: fixed; inset: 0; width: min(1500px, calc(100vw - 32px)); height: calc(100dvh - 32px); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: #f5f7f8; }
+.studio-dialog[open] { display: flex; flex-direction: column; }
+.studio-dialog::backdrop { background: rgba(20, 30, 40, .6); }
+.studio-dialog-header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--ux-line); background: #fff; }
+.studio-dialog-header h2 { font-size: 18px; font-weight: 800; }
+.studio-dialog-close { min-height: 44px; padding: 0 16px; border: 1px solid #b9c4cc; border-radius: 10px; background: #fff; font-size: 16px; font-weight: 700; }
+.studio-dialog iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+.studio-dialog iframe[hidden] { display: none; }
+@media (max-width: 640px) {
+  .cover-maker { flex-direction: column; align-items: stretch; }
+  .studio-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+}
+
+.saddle-helper { display: none; font-size: 15px; color: var(--ux-muted); word-break: keep-all; }
+.quote-item:has(.bindingType[value="saddle"]) .saddle-helper { display: block; }
+.saddle-helper button { min-height: 44px; font-weight: 700; color: var(--ux-brand); text-decoration: underline; text-underline-offset: 3px; }
+
+.print-check-line { margin-top: 10px; font-size: 15px; color: var(--ux-muted); word-break: keep-all; }
+.print-check-line button { min-height: 44px; font-weight: 700; color: var(--ux-brand); text-decoration: underline; text-underline-offset: 3px; }

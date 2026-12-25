@@ -39,9 +39,10 @@ import { buildQuoteRequestData, buildQuoteUpdatePayload } from "./quote-book/quo
 import { isAdminEditSearch, parseQuoteReloadPayload } from "./quote-book/page-state.js";
 import { readGuestSubmitSession, readGuestMenuSession, getGuestMyPageLookupKey, restoreGuestSessionFromReload, persistGuestSessionAfterSubmit } from "./quote-book/guest-session.js";
 import { acquireBookSubmitLock, releaseBookSubmitLock } from "./quote-book/submit-lock.js";
-import { renderQuoteItemTemplate, renderInnerSectionTemplate } from "./quote-book/quote-item-template.js?v=20261225-color-only";
+import { renderQuoteItemTemplate, renderInnerSectionTemplate } from "./quote-book/quote-item-template.js?v=20261225-owncover";
 import { syncNoBindingCoverState } from "./quote-book/no-binding-cover.js?v=20261125-remove-cover-extras";
 import { mountPdfAuto } from "./quote-book/pdf-auto.js";
+import { mountCoverMaker } from "./quote-book/cover-maker.js";
 import "../session.js?v=20261102-wire-cover-paper";
 
 // 페이지 로드 시 공통 헤더 렌더링
@@ -1937,6 +1938,7 @@ const diffText = editState.adminEdit ? '관리자가 견적을 수정했습니�
                 apply: applyPdfPlan,
             });
         }
+        mountCoverMaker({ form: DOMElements.form, attachments: DOMElements.attachmentsInput, readItem: item => serializeQuoteItems([item])[0] });
         DOMElements.addQuoteItemBtn.addEventListener('click', () => createNewQuoteItem());
         DOMElements.submitQuoteBtn.addEventListener('click', () => handleQuoteSubmit('order'));
         DOMElements.quoteOnlyBtn?.addEventListener('click', async () => {
