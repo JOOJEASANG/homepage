@@ -39,6 +39,10 @@ export function renderQuoteItemTemplate({ quoteItemCounter }) {
                     </div>
                 </div>
                 <p class="no-binding-cover-notice hidden mt-2 text-xs text-slate-500" role="status">제본 안함 선택 시 표지 용지와 표지 인쇄는 자동으로 제외됩니다.</p>
+                <div class="cover-maker">
+                    <div><strong>표지 파일이 없으세요?</strong><p class="cover-maker-status" role="status">디자인을 골라 글자와 사진만 넣으면 됩니다. 크기와 책등은 자동으로 맞춥니다.</p></div>
+                    <button type="button" class="cover-maker-btn" aria-haspopup="dialog">표지 만들기</button>
+                </div>
             </div>
 
             <div class="order-stage" data-order-stage="inner">
