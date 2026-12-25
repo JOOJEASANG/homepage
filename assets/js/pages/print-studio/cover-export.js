@@ -1,12 +1,8 @@
 // 표지를 인쇄용 PDF로 만듭니다. 글자는 윤곽선, 사진은 원본 화소 그대로 넣습니다.
-import {coverGeometry,imageBox} from './cover-model.js?v=3';
+import {coverGeometry,imageBox} from './cover-model.js?v=4';
 import {textRuns} from './cover-text.js';
-const PT=72/25.4,PDF_LIB='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.esm.min.js',K=.5522847498;
-let engine;
-async function getEngine(){
- engine??=import(PDF_LIB).catch(()=>{engine=undefined;throw Error('PDF 저장 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');});
- return engine;
-}
+import {PT,getEngine,embedPdfPage} from './pdf-embed.js';
+const K=.5522847498;
 const n=v=>Math.round(v*10000)/10000;
 /** SVG path의 절대 좌표 명령을 M/L/C/Z로 풉니다. 기본 디자인에서 쓰는 명령만 받습니다. */
 export function parsePath(d){
@@ -64,13 +60,21 @@ function glyphRun(font,run,size){
 }
 /**
  * @param state 표지 편집 상태
- * @param resources {template(key)→{shapes}|{bytes,type,width,height}, image(id)→{bytes,type}, font(font,bold)→opentype Font}
+ * @param resources {template(key,face)→{shapes}|{bytes,type,width,height}, image(id)→{bytes,type,page?}, font(font,bold)→opentype Font}
  */
 export async function createCoverPDF(state,resources,providedEngine){
  const lib=providedEngine||await getEngine(),g=coverGeometry(state),out=await lib.PDFDocument.create(),embeds=new Map();
  out.setTitle('표지');out.setProducer('greenoffice cover');
  const embed=async source=>{
   if(!embeds.has(source))embeds.set(source,source.type==='png'?await out.embedPng(source.bytes):await out.embedJpg(source.bytes));
+  return embeds.get(source);
+ };
+ const pdfs=new Map();
+ const embedPdf=async source=>{
+  if(!embeds.has(source)){
+   if(!pdfs.has(source.bytes))pdfs.set(source.bytes,await lib.PDFDocument.load(source.bytes,{updateMetadata:false}));
+   embeds.set(source,await embedPdfPage(out,lib,pdfs.get(source.bytes).getPage(source.page-1)));
+  }
   return embeds.get(source);
  };
  for(const spec of g.pages){
@@ -82,16 +86,22 @@ export async function createCoverPDF(state,resources,providedEngine){
   const fill=(path,hex)=>{if(!path.length)return;op(lib.setFillingRgbColor(...color(hex)));trace(path);op(lib.fill());};
   const clipped=async(area,draw)=>{op(lib.pushGraphicsState());trace(rectPath(area.x,area.y,area.w,area.h));op(lib.clip(),lib.endPath());await draw();op(lib.popGraphicsState());};
   const picture=async(source,box)=>{
+   if(source.type==='pdf'){
+    const {embedded:form,rotation}=await embedPdf(source);if(!form)return;if(!names.has(form))names.set(form,page.node.newXObject('Cover',form.ref));
+    const u=1/form.width,v=1/form.height,{x,y,w,h}=box; // 원본 PDF의 회전 정보대로 세웁니다.
+    const m={0:[w*u,0,0,-h*v,x,y+h],90:[0,h*u,w*v,0,x,y],180:[-w*u,0,0,h*v,x+w,y],270:[0,-h*u,-w*v,0,x+w,y+h]}[rotation];
+    op(lib.pushGraphicsState(),lib.concatTransformationMatrix(...m.map(k=>Math.round(k*1e6)/1e6)),lib.drawObject(names.get(form)),lib.popGraphicsState());return;
+   }
    const image=await embed(source);if(!names.has(image))names.set(image,page.node.newXObject('Cover',image.ref));
    op(lib.pushGraphicsState(),lib.concatTransformationMatrix(n(box.w),0,0,-n(box.h),n(box.x),n(box.y+box.h)),lib.drawObject(names.get(image)),lib.popGraphicsState());
   };
   for(const face of spec.faces){
    const area=g.areas[face];if(!area||area.w<=0)continue;
    if(face==='spine'){fill(rectPath(area.x,area.y,area.w,area.h),state.spineColor);continue;}
-   const t=resources.template(state[face+'Template']);
+   const t=resources.template(state[face+'Template'],face),r=g.rects[face];
    await clipped(area,async()=>{
     if(t.shapes){
-     op(lib.concatTransformationMatrix(area.w/210,0,0,area.h/297,area.x,area.y));
+     op(lib.concatTransformationMatrix(r.w/210,0,0,r.h/297,r.x,r.y));
      for(const s of t.shapes){if(s.fill)fill(s.path,s.fill);if(s.stroke){op(lib.setStrokingRgbColor(...color(s.stroke)),lib.setLineWidth(s.width));trace(s.path);op(lib.stroke());}}
     }else{const scale=Math.max(area.w/t.width,area.h/t.height),w=t.width*scale,h=t.height*scale;await picture(t,{x:area.x+(area.w-w)/2,y:area.y+(area.h-h)/2,w,h});}
    });

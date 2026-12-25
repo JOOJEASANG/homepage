@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {MODES,SAMPLE_TEXTS,defaultCover,coverGeometry,normalizeCover,mergePapers,spineFromSections,fillPlacement,imageBox,imageDpi,coverFileName} from '../assets/js/pages/print-studio/cover-model.js';
+import {MODES,SAMPLE_TEXTS,defaultCover,coverGeometry,normalizeCover,mergePapers,spineFromSections,fillPlacement,imageBox,imageDpi,coverFileName,ownFaces,ownPlacement,ownSpineGap,coversArea} from '../assets/js/pages/print-studio/cover-model.js';
 import {textRuns} from '../assets/js/pages/print-studio/cover-text.js';
 import {parsePath} from '../assets/js/pages/print-studio/cover-export.js';
 import {jpegOrientation,toBase64,fromBase64} from '../assets/js/pages/print-studio/cover-image.js';
@@ -45,6 +45,21 @@ const photo={id:'p',type:'image',face:'all',image:'i',name:'a.jpg',width:100,rat
 assert.deepEqual(normalizeCover({...s,layers:[photo]}).layers[0],photo);
 assert.throws(()=>normalizeCover({...s,layers:[{...photo,width:'x'}]}),/사진 크기/);
 assert.equal(normalizeCover({...s,evil:1}).evil,undefined);
+
+// 직접 만든 표지: 면과 크기를 파일 크기로 정한다
+const own=(w,h)=>({mm:{w,h},ratio:h/w}),pick=(mode,files,choice)=>ownFaces(coverGeometry({...s,mode}),files,choice).map(p=>p.file+p.face).join();
+assert.equal(pick('spread',[own(436,303)]),'0all');assert.equal(pick('spread',[own(216,303)]),'0front');assert.equal(pick('spread',[own(210,297),own(210,297)]),'0front,1back');
+assert.equal(pick('fold',[own(420,297),own(420,297)]),'0all');assert.equal(pick('back',[own(210,297),own(210,297)]),'1back');assert.equal(pick('front',[own(210,297),own(210,297)]),'0front');assert.equal(pick('both',[own(210,297)]),'0front');assert.equal(pick('spread',[own(210,297)],'back'),'0back');
+for(const [w,h] of [[430,297],[436,303],[440,307],[426,303]]){const p=ownPlacement(g,'all',own(w,h));assert.deepEqual([p.fit,p.width,p.x,p.y],['actual',w,50,50]);}
+assert.equal(ownPlacement(g,'front',own(216,303)).fit,'actual');assert.equal(ownPlacement(g,'front',own(148,210)).fit,'fill');assert.equal(ownPlacement(g,'front',{ratio:1}).fit,'contain');assert.equal(ownPlacement(g,'front',{ratio:1}).width,210);
+const lay=(face,f)=>({face,ratio:f.ratio,...ownPlacement(g,face,f)});
+assert.equal(coversArea(lay('all',own(436,303)),g),true);assert.equal(coversArea(lay('all',own(430,297)),g),false);assert.equal(coversArea(lay('front',own(148,210)),g),true);
+assert.equal(ownSpineGap(g,{w:436,h:303}),0);assert.equal(ownSpineGap(g,{w:428,h:297}),-2);
+assert.equal(normalizeCover({...s,layers:[{...photo,own:true}]}).layers[0].own,true);
+// 기본 디자인: 다섯 가지 모두 흰 바탕이고 앞뒤 그림이 있다
+const {readFileSync}=await import('node:fs'),{TEMPLATES}=await import('../assets/js/pages/print-studio/cover-model.js'),{BUILTIN_NAMES}=await import('../assets/js/pages/print-studio/settings-model.js');
+assert.deepEqual(TEMPLATES,['plain',...Object.keys(BUILTIN_NAMES)]);assert.equal(TEMPLATES.length,6);
+for(const id of Object.keys(BUILTIN_NAMES))for(const side of ['','-back'])assert.match(readFileSync(new URL(`../assets/img/cover-templates/${id}${side}.svg`,import.meta.url),'utf8'),/^<svg[^>]+><rect x="-30" y="-30" width="270" height="357" fill="#ffffff"\/>/);
 
 // 글자 배치
 const spine=textRuns({...s.layers[2],text:'가나 다'},g.spineRect);assert.deepEqual(spine.runs.map(r=>r.text),['가','나',' ','다']);assert.equal(spine.rotate,0);assert.ok(spine.runs.every(r=>r.x===218));

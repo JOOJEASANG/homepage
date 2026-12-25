@@ -17,7 +17,7 @@ const PUBLIC_PAGES = {
   '/quote-book.html': {
     canonical: '/quote-book.html',
     title: '책자·제본 견적 | 그린오피스',
-    description: '보고서, 학원교재, 논문, 제안서 등 책자·제본 사양을 입력하고 온라인 견적을 확인하세요.',
+    description: '보고서, 학원교재, 제안서 등 책자·제본 사양을 입력하고 온라인 견적을 확인하세요.',
   },
   '/quote-print.html': {
     canonical: '/quote-print.html',

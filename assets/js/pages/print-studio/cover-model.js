@@ -1,7 +1,6 @@
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
-export const TEMPLATES=['plain','report','education','classic','soft'];
-// 디자인을 고르면 책등도 어울리는 색으로 함께 바뀝니다.
-export const TEMPLATE_SPINE={plain:'#ffffff',report:'#dbe9e1',education:'#dde9f2',classic:'#fffdf7',soft:'#eed5db'};
+// 흰 바탕에 포인트만 있는 디자인. plain(무늬 없음)은 직접 만든 표지를 올렸을 때의 바탕입니다.
+export const TEMPLATES=['plain','line','band','corner','frame','wedge'];
 export const FONTS={sans:'"Cover Sans","Noto Sans KR","Malgun Gothic",sans-serif',serif:'"Cover Serif","Noto Serif KR","Batang",serif'};
 // 표지 구성. 와이어는 앞·뒤를 따로 인쇄하므로 '앞뒤 따로'는 PDF 두 쪽이 됩니다.
 export const MODES={
@@ -51,16 +50,16 @@ export function spineFromSections(sections,papers,interleaf=0){
   return roundMm(sections.reduce((sum,s)=>sum+Math.ceil(s.pages/s.sides)*(papers.find(p=>p.key===s.paper)?.caliper||.1),0)+interleaf*INTERLEAF_CALIPER);
 }
 export function defaultCover(){
-  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'report',backTemplate:'report',spineColor:'#dbe9e1',layers:[
-    {id:'title',type:'text',face:'front',text:SAMPLE_TEXTS[0],font:'sans',size:28,color:'#173c31',align:'center',bold:true,x:50,y:30,lineHeight:1.25},
+  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'line',backTemplate:'line',spineColor:'#ffffff',layers:[
+    {id:'title',type:'text',face:'front',text:SAMPLE_TEXTS[0],font:'sans',size:28,color:'#1f2933',align:'center',bold:true,x:50,y:30,lineHeight:1.25},
     {id:'subtitle',type:'text',face:'front',text:SAMPLE_TEXTS[1],font:'sans',size:14,color:'#475569',align:'center',bold:false,x:50,y:42,lineHeight:1.25},
-    {id:'spine',type:'text',face:'spine',writing:'vertical',text:SAMPLE_TEXTS[0],font:'sans',size:10,color:'#173c31',align:'center',bold:false,x:50,y:50,lineHeight:1.25}
+    {id:'spine',type:'text',face:'spine',writing:'vertical',text:SAMPLE_TEXTS[0],font:'sans',size:10,color:'#1f2933',align:'center',bold:false,x:50,y:50,lineHeight:1.25}
   ]};
 }
 const hex=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
 function normalizeLayer(l,id){
   const x=num(l.x,0,100,'가로 위치'),y=num(l.y,0,100,'세로 위치');
-  if(l.type==='image')return {id,type:'image',face:['front','back','all'].includes(l.face)?l.face:'front',image:String(l.image||''),name:String(l.name||'사진').slice(0,120),width:num(l.width,1,2000,'사진 크기'),ratio:num(l.ratio,.01,100,'사진 비율'),x,y};
+  if(l.type==='image')return {id,type:'image',face:['front','back','all'].includes(l.face)?l.face:'front',image:String(l.image||''),name:String(l.name||'사진').slice(0,120),width:num(l.width,1,2000,'사진 크기'),ratio:num(l.ratio,.01,100,'사진 비율'),x,y,...(l.own===true?{own:true}:{})};
   return {id,type:'text',face:['front','back','spine'].includes(l.face)?l.face:'front',text:String(l.text||'').slice(0,1200),font:Object.hasOwn(FONTS,l.font)?l.font:'sans',size:num(l.size,4,120,'글자 크기'),color:hex(l.color,'#222222'),align:['left','center','right'].includes(l.align)?l.align:'center',bold:!!l.bold,x,y,lineHeight:num(l.lineHeight??1.25,.8,3,'줄 간격'),writing:l.writing==='vertical'?'vertical':'rotated'};
 }
 export function normalizeCover(raw,availableTemplates=TEMPLATES){
@@ -79,6 +78,33 @@ export function fillPlacement(g,face,ratio){
   const r=g.rects[face],a=g.areas[face],width=roundMm(Math.max(a.w,a.h/ratio)+.02);
   return {width,x:(a.x+a.w/2-r.x)/r.w*100,y:(a.y+a.h/2-r.y)/r.h*100};
 }
+/**
+ * 직접 만든 표지 파일을 어느 면에 놓을지 정합니다.
+ * @param files 읽은 쪽들의 {ratio} (여러 쪽이면 첫 쪽이 앞표지, 마지막 쪽이 뒷표지)
+ * @param choice auto | front | back | all
+ */
+export function ownFaces(g,files,choice='auto'){
+  const last=files.length-1;
+  if(choice!=='auto')return [{file:choice==='back'?last:0,face:choice}];
+  const off=face=>Math.abs(Math.log(files[0].ratio/(g.rects[face].h/g.rects[face].w)));
+  if(g.all&&off('all')<off('front'))return [{file:0,face:'all'}];
+  if(!g.front)return [{file:last,face:'back'}];
+  return [{file:0,face:'front'},...(g.back&&last?[{file:last,face:'back'}]:[])];
+}
+/** 파일 크기가 표지와 맞으면 원래 크기로, 아니면 표지에 맞춰 놓습니다. mm는 PDF에만 있습니다. */
+export function ownPlacement(g,face,{mm,ratio}){
+  const r=g.rects[face],fill=fillPlacement(g,face,ratio);
+  if(mm){
+    const extra=(mm.h-r.h)/2,side=(mm.w-r.w)/2-extra;
+    if(extra>-.8&&extra<11&&Math.abs(side)<=(face==='all'?15:1))return {fit:'actual',width:roundMm(mm.w),x:50,y:50};
+  }
+  // 조금만 잘리면 꽉 채우고, 많이 잘리면 내용이 모두 보이게 넣습니다.
+  const loss=Math.max(1-r.w/fill.width,1-r.h/(fill.width*ratio));
+  return loss<=.09?{fit:'fill',...fill}:{fit:'contain',width:roundMm(Math.min(r.w,r.h/ratio)),x:50,y:50};
+}
+export const coversArea=(layer,g)=>{const b=imageBox(layer,g.rects[layer.face]),a=g.areas[layer.face],t=.3;return b.x<=a.x+t&&b.y<=a.y+t&&b.x+b.w>=a.x+a.w-t&&b.y+b.h>=a.y+a.h-t;};
+/** 펼친 표지 파일에 들어 있는 책등과 계산한 책등의 차이(mm) */
+export const ownSpineGap=(g,mm)=>roundMm(mm.w-(mm.h-g.h)-g.trimWidth);
 export const imageBox=(layer,r)=>{const h=layer.width*layer.ratio;return {x:r.x+r.w*layer.x/100-layer.width/2,y:r.y+r.h*layer.y/100-h/2,w:layer.width,h};};
 export const imageDpi=(layer,pixels)=>Math.round(pixels.w/(layer.width/25.4));
 export function coverFileName(s,title=''){
