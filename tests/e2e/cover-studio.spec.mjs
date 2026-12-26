@@ -205,20 +205,56 @@ test('wire binding passes the chosen faces to the cover maker',async({page})=>{
  }
 });
 
-test('fifty clean designs share a white background and the thesis-free wording is shown',async({page})=>{
+test('shapes are placed, resized, turned, copied, recoloured, reordered and printed',async({page})=>{
  await open(page);
- const cards=page.locator('#template-gallery button'),groups=page.locator('#template-groups button');await expect(cards).toHaveCount(50);
- // 종류별로 나눠 보고, 고른 디자인이 앞뒤에 함께 들어갑니다.
- await expect(groups).toHaveText(['전체 50','선 16','도형 23','무늬 11']);
- for(const [name,count,ids] of [['선',16,['band','arc']],['도형',23,['moon','arch']],['무늬',11,['checker','dots']]]){
-  await groups.filter({hasText:name}).click();await expect(cards.filter({visible:true})).toHaveCount(count);
-  for(const id of ids){
-   const card=page.locator(`#template-gallery [data-template="${id}"]`);await card.click();await expect(card).toHaveAttribute('aria-pressed','true');
-   for(const face of [0,1])expect(await page.locator('#cover-svg>.art-design').nth(face).locator('path').count()).toBeGreaterThan(0);
-   expect(await page.locator('#cover-svg>.art-design>rect:first-child').evaluateAll(n=>n.map(x=>x.getAttribute('fill')))).toEqual(['#ffffff','#ffffff']);
-  }
- }
- await groups.filter({hasText:'전체'}).click();await expect(cards.filter({visible:true})).toHaveCount(50);
+ const shapes=page.locator('#cover-svg .art-shape'),value=id=>page.locator(id).inputValue().then(Number),order=()=>page.locator('#cover-svg [data-layer]').evaluateAll(n=>n.map(x=>x.dataset.layer));
+ const add=async(group,id)=>{await page.locator(`#shape-groups [data-group="${group}"]`).click();await page.locator(`#shape-gallery [data-shape="${id}"]`).click();};
+ const pull=async(handle,dx,dy)=>{await page.locator('#cover-svg').scrollIntoViewIfNeeded();const b=await handle.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx/2,y+dy/2);await page.mouse.move(x+dx,y+dy);await page.mouse.up();};
+ const corner=page.locator('[data-handle="size"][data-x="1"][data-y="1"]'),undo=page.locator('#undo');
+ // 완성된 디자인 대신 모양을 고릅니다. 매장이 등록한 디자인이 없으면 그 칸은 보이지 않습니다.
+ await expect(page.locator('#shape-groups button')).toHaveText(['꽃·잎','도형','선','무늬','아이콘']);await expect(page.locator('#registered-designs')).toBeHidden();
+ // 넣으면 바로 선택되고 글자 아래에 놓입니다.
+ await add('꽃·잎','flower');await expect(shapes).toHaveCount(1);expect((await order()).at(-1)).toBe('title');await expect(page.locator('#shape-editor')).toBeVisible();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 꽃');
+ // 모서리로 크기를 바꾸면 비율과 반대쪽 모서리를 지킵니다.
+ const w=await value('#shape-width'),h=await value('#shape-height'),opposite=()=>page.locator('[data-handle="size"][data-x="-1"][data-y="-1"] circle').last().boundingBox(),was=await opposite();
+ await pull(corner,30,30);const w2=await value('#shape-width');expect(w2).toBeGreaterThan(w*1.2);expect(await value('#shape-height')/w2).toBeCloseTo(h/w,2);const now=await opposite();expect(Math.abs(now.x-was.x)).toBeLessThan(1.5);expect(Math.abs(now.y-was.y)).toBeLessThan(1.5);
+ await undo.click();expect(await value('#shape-width')).toBe(w);
+ // 돌리기 손잡이, 90° 돌리기, 뒤집기
+ await pull(page.locator('[data-handle="turn"]'),60,60);expect(await value('#shape-angle')).toBeGreaterThan(20);await undo.click();await page.locator('#shape-turn').click();expect(await value('#shape-angle')).toBe(90);
+ await page.locator('#shape-flip').click();await expect(page.locator('#shape-flip')).toHaveAttribute('aria-pressed','true');
+ // 색: 두 번째 색은 기본 색을 따라가고 따로 고를 수도 있습니다.
+ const fills=()=>shapes.first().locator('path').evaluateAll(n=>[...new Set(n.map(x=>x.getAttribute('fill')))]);
+ await page.locator('#color-swatches [data-color="#24405e"]').click();expect(await fills()).toEqual(['#24405e','#acb6c2']);await page.locator('#shape-color2').fill('#ff8800');expect(await fills()).toEqual(['#24405e','#ff8800']);
+ await page.locator('#shape-size').fill('60');expect(await value('#shape-width')).toBe(60);
+ // 복사는 모든 값을 물려받고 살짝 비켜 놓입니다. 맨 앞으로 보내면 글자보다 위에 옵니다.
+ const x=await value('#layer-x');await page.locator('#copy-layer').click();await expect(shapes).toHaveCount(2);expect(await value('#layer-x')).toBeGreaterThan(x);expect(await value('#shape-width')).toBe(60);expect(await value('#shape-angle')).toBe(90);await expect(page.locator('#shape-color2')).toHaveValue('#ff8800');
+ await page.locator('#quick-bar [data-to="front"]').click();expect((await order()).at(-1)).not.toBe('title');await expect(page.locator('#quick-bar [data-to="front"]')).toBeDisabled();await page.locator('#quick-bar [data-to="back"]').click();expect((await order()).at(-1)).toBe('title');
+ // 키보드
+ const y=await value('#layer-y');await page.locator('#cover-svg').focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');expect(await value('#layer-y')).toBeCloseTo(y+100/297,1);await page.keyboard.press('Control+z');expect(await value('#layer-y')).toBe(y);
+ await page.keyboard.press('Control+d');await expect(shapes).toHaveCount(3);await page.keyboard.press('Delete');await expect(shapes).toHaveCount(2);await expect(page.locator('#layer-editor')).toBeHidden();await expect(page.locator('#layer-empty')).toBeVisible();await expect(page.locator('#copy-layer')).toBeDisabled();
+ // 글자를 쓰는 중에는 단축키가 동작하지 않습니다.
+ await page.locator('.layer-select').filter({hasText:'앞표지 · 제목'}).click();await page.locator('#layer-text').fill('꾸민 표지');await page.keyboard.press('Backspace');await expect(page.locator('#cover-svg [data-layer="title"]')).toHaveText('꾸민 표');
+ await page.locator('#layer-text').fill('꾸민 표지');const size=await value('#layer-size');await pull(corner,40,10);expect(await value('#layer-size')).toBeGreaterThan(size);
+ // 테두리는 면 크기에 맞고 안쪽 글자를 가리지 않으며, 언덕은 바닥 도련까지 닿습니다.
+ await add('선','frame');expect(await value('#shape-width')).toBe(196);await page.locator('#cover-svg').scrollIntoViewIfNeeded();await page.locator('#cover-svg [data-layer="title"]').click();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 꾸민 표지');
+ await add('무늬','hills');expect(await shapes.last().locator('path').last().evaluate(n=>{const b=n.getBBox();return b.y+b.height;})).toBeCloseTo(303,1);
+ const warning=page.locator('#cover-warning');await expect(warning).not.toContainText('잘리는 선');
+ // 재단선에서 딱 끝나는 모양은 흰 줄이 남을 수 있어 알리고, 자석으로 도련 끝에 붙이면 사라집니다.
+ await add('도형','square');await page.locator('#shape-size').fill('60');await page.locator('#layer-x').fill('85.7');await page.locator('#layer-x').blur();await expect(warning).toContainText('"사각형" 모양이 잘리는 선');
+ await pull(shapes.last(),6*await page.locator('#cover-svg').evaluate(n=>n.getScreenCTM().a),0);await expect(warning).not.toContainText('잘리는 선');await page.locator('#remove-text').click();
+ // 앞표지에서 뒷표지로 끌면 뒷표지 항목이 되고, 빈 곳을 누르면 선택이 풀립니다.
+ await add('아이콘','book');const papers=await page.locator('.art-paper').evaluateAll(n=>n.map(x=>{const b=x.getBoundingClientRect();return {face:x.dataset.face,x:b.x,w:b.width};})),front=papers.find(p=>p.face==='front'),back=papers.find(p=>p.face==='back');
+ await expect(shapes).toHaveCount(5);
+ const book=page.locator('.layer-select').filter({hasText:'펼친 책'}),middle=page.locator('#cover-svg .art-shape').last();
+ await pull(middle,back.x-front.x,0);await expect(book).toHaveText('뒷표지 · 펼친 책');
+ await page.locator('#cover-svg').scrollIntoViewIfNeeded();const paper=await page.locator('.art-paper[data-face="back"]').boundingBox();await page.mouse.click(paper.x+paper.width/2,paper.y+paper.height*.12);await expect(page.locator('.selection')).toHaveCount(0);await expect(page.locator('#add-face')).toHaveValue('back');
+ // 책등에는 책등 폭에 맞게 작게 들어갑니다.
+ await page.locator('#add-face').selectOption('spine');await add('도형','star');expect(await value('#shape-width')).toBeLessThanOrEqual(7);
+ // 저장했다 불러와도 그대로이고, 손잡이는 인쇄 파일에 들어가지 않습니다.
+ await page.locator('.layer-row').filter({hasText:'부제목'}).locator('.layer-delete').click();const draw=()=>page.locator('#cover-svg .art-shape').evaluateAll(n=>n.map(x=>[...x.querySelectorAll('path')].map(p=>p.getAttribute('d')).join()));const drawn=await draw();
+ const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save-project').click()]),project=readFileSync(await saved.path());
+ await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('#download-pdf')).toBeEnabled();await page.locator('#load-project').setInputFiles({name:'cover.json',mimeType:'application/json',buffer:project});await expect(shapes).toHaveCount(6);expect(await draw()).toEqual(drawn);
+ expect((await download(page)).pages).toEqual([[436,303,3,430,297]]);
  for(const path of ['/index.html','/quote-book.html']){await page.goto(path,{waitUntil:'domcontentloaded'});expect(await page.locator('body').innerText()).not.toContain('논문');}
 });
 

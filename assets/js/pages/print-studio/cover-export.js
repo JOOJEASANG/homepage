@@ -1,30 +1,9 @@
 // 표지를 인쇄용 PDF로 만듭니다. 글자는 윤곽선, 사진은 원본 화소 그대로 넣습니다.
-import {coverGeometry,imageBox} from './cover-model.js?v=5';
+import {coverGeometry,imageBox} from './cover-model.js?v=6';
 import {textRuns} from './cover-text.js';
+import {shapePaths} from './cover-shapes.js';
 import {PT,getEngine,embedPdfPage} from './pdf-embed.js';
 const n=v=>Math.round(v*10000)/10000;
-/** SVG path의 절대 좌표 명령을 M/L/C/Z로 풉니다. 기본 디자인에서 쓰는 명령만 받습니다. */
-export function parsePath(d){
- const out=[];let x=0,y=0,sx=0,sy=0,qx=0,qy=0,last='';
- for(const [,cmd,args] of d.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)){
-  const v=(args.match(/-?(?:\d+\.?\d*|\.\d+)/g)||[]).map(Number),size={M:2,L:2,H:1,V:1,Q:4,T:2,C:6,Z:0}[cmd];
-  if(size===undefined||(size&&(!v.length||v.length%size)))throw Error('지원하지 않는 디자인 도형입니다.');
-  for(let i=0;i<Math.max(1,v.length/(size||1));i++){
-   const a=v.slice(i*size,(i+1)*size);
-   const quad=(cx,cy,ex,ey)=>{out.push(['C',x+2/3*(cx-x),y+2/3*(cy-y),ex+2/3*(cx-ex),ey+2/3*(cy-ey),ex,ey]);qx=cx;qy=cy;x=ex;y=ey;};
-   if(cmd==='M'&&!i){[x,y]=a;[sx,sy]=a;out.push(['M',x,y]);}
-   else if(cmd==='M'||cmd==='L'){[x,y]=a;out.push(['L',x,y]);}
-   else if(cmd==='H'){x=a[0];out.push(['L',x,y]);}
-   else if(cmd==='V'){y=a[0];out.push(['L',x,y]);}
-   else if(cmd==='Q')quad(...a);
-   else if(cmd==='T'){const smooth=last==='Q'||last==='T';quad(smooth?2*x-qx:x,smooth?2*y-qy:y,...a);}
-   else if(cmd==='C'){out.push(['C',...a]);[x,y]=a.slice(4);}
-   else{out.push(['Z']);x=sx;y=sy;}
-   last=cmd;
-  }
- }
- return out;
-}
 const rectPath=(x,y,w,h)=>[['M',x,y],['L',x+w,y],['L',x+w,y+h],['L',x,y+h],['Z']];
 function glyphRun(font,run,size){
  const glyphs=Array.from(run.text).map(ch=>font.charToGlyph(ch)),scale=size/font.unitsPerEm,total=glyphs.reduce((sum,g)=>sum+(g.advanceWidth||0)*scale,0);
@@ -44,7 +23,7 @@ function glyphRun(font,run,size){
 }
 /**
  * @param state 표지 편집 상태
- * @param resources {template(key,face)→{shapes}|{bytes,type,width,height}, image(id)→{bytes,type,page?}, font(font,bold)→opentype Font}
+ * @param resources {template(key)→{bytes,type,width,height}|null(바탕색만), image(id)→{bytes,type,page?}, font(font,bold)→opentype Font}
  */
 export async function createCoverPDF(state,resources,providedEngine){
  const lib=providedEngine||await getEngine(),g=coverGeometry(state),out=await lib.PDFDocument.create(),embeds=new Map();
@@ -82,18 +61,21 @@ export async function createCoverPDF(state,resources,providedEngine){
   for(const face of spec.faces){
    const area=g.areas[face];if(!area||area.w<=0)continue;
    if(face==='spine'){fill(rectPath(area.x,area.y,area.w,area.h),state.spineColor);continue;}
-   const t=resources.template(state[face+'Template'],face),r=g.rects[face];
-   await clipped(area,async()=>{
-    if(t.shapes){
-     op(lib.concatTransformationMatrix(1,0,0,1,r.x,r.y));
-     for(const s of t.shapes){const path=parsePath(s.d);if(s.fill)fill(path,s.fill);if(s.stroke){op(lib.setStrokingRgbColor(...color(s.stroke)),lib.setLineWidth(s.width));trace(path);op(lib.stroke());}}
-    }else{const scale=Math.max(area.w/t.width,area.h/t.height),w=t.width*scale,h=t.height*scale;await picture(t,{x:area.x+(area.w-w)/2,y:area.y+(area.h-h)/2,w,h});}
-   });
+   const t=resources.template(state[face+'Template']),paper=state[face+'Color'];
+   if(!t){if(paper!=='#ffffff')fill(rectPath(area.x,area.y,area.w,area.h),paper);continue;}
+   await clipped(area,async()=>{const scale=Math.max(area.w/t.width,area.h/t.height),w=t.width*scale,h=t.height*scale;await picture(t,{x:area.x+(area.w-w)/2,y:area.y+(area.h-h)/2,w,h});});
   }
-  const layers=orderedLayers(state).filter(l=>spec.faces.includes(l.face)||(l.face==='all'&&g.all));
+  const layers=state.layers.filter(l=>spec.faces.includes(l.face)||(l.face==='all'&&g.all));
   for(const l of layers){
    const r=g.rects[l.face];if(!r||r.w<=0)continue;
    if(l.type==='image'){const source=await resources.image(l.image);await clipped(g.areas[l.face],()=>picture(source,imageBox(l,r)));continue;}
+   if(l.type==='shape'){
+    await clipped(g.areas[l.face],()=>{
+     op(lib.setLineCap(lib.LineCapStyle.Round),lib.setLineJoin(lib.LineJoinStyle.Round));
+     for(const p of shapePaths(l,r)){if(!p.width){fill(p.path,p.color);continue;}op(lib.setStrokingRgbColor(...color(p.color)),lib.setLineWidth(n(p.width)));trace(p.path);op(lib.stroke());}
+    });
+    continue;
+   }
    if(!l.text.trim())continue;
    const t=textRuns(l,r),font=resources.font(l.font,l.bold);
    if(t.rotate)op(lib.pushGraphicsState(),lib.concatTransformationMatrix(0,1,-1,0,n(t.x+t.y),n(t.y-t.x)));
@@ -104,9 +86,4 @@ export async function createCoverPDF(state,resources,providedEngine){
   const b=g.b*PT;page.setBleedBox(0,0,spec.w*PT,spec.h*PT);page.setTrimBox(b,b,spec.w*PT-2*b,spec.h*PT-2*b);
  }
  return out.save();
-}
-/** 그리는 순서: 전체 사진 → 면 사진 → 글자 */
-export function orderedLayers(state){
- const rank=l=>l.type==='image'?(l.face==='all'?0:1):2;
- return state.layers.map((l,i)=>[l,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(([l])=>l);
 }

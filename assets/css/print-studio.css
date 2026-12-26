@@ -72,8 +72,7 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 .cover-app .legend{align-items:center;font-size:15px}
 .cover-app .legend .check{margin:0 0 0 auto}
 .add-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
-.add-buttons>*{white-space:normal;padding-inline:6px}
-.cover-app #remove-text{width:100%}
+.add-buttons>*{white-space:normal;word-break:keep-all;padding-inline:6px}
 .cover-app .studio-panel button[aria-label$="이동"]{min-height:40px}
 @media(max-width:1050px){.cover-app .studio-panel:last-child #text-editor{display:block}}
 .studio-embedded .studio-header,.studio-embedded .studio-title{display:none}
@@ -96,10 +95,9 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 /* PC에서는 설정을 내려도 미리보기가 계속 보이게 합니다. */
 @media (min-width:1101px){.cover-app .studio-workspace{position:sticky;top:12px;align-self:start}.studio-embedded .cover-app .studio-workspace{top:72px}}
 
-/* 디자인이 많아도 목록 안에서만 스크롤합니다. */
+/* 모양이 많아도 목록 안에서만 스크롤합니다. */
 .template-groups{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.template-groups button{min-height:38px;padding:6px 11px;border-radius:99px;font-size:14px}.template-groups button[aria-pressed=true]{border-color:#147d54;background:#147d54;color:#fff}
 .cover-app .template-gallery{max-height:440px;overflow-y:auto;overscroll-behavior:contain;padding:2px;align-content:start}.cover-app .template-gallery button{word-break:keep-all}
-.builtin-toggles{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}.builtin-toggles label{display:flex;align-items:center;gap:8px;margin:0;padding:6px 8px;border:1px solid #dfe5e9;border-radius:8px;word-break:keep-all}.builtin-toggles input{flex:none}.builtin-toggles img{flex:none;width:32px;aspect-ratio:210/297;border:1px solid #dfe5e9;background:#fff}
 
 /* 면 안에서 맞추기 */
 .layer-align{display:grid;gap:6px;margin:10px 0 8px}.layer-align-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.layer-align-buttons button{min-height:40px;padding:6px 4px;font-size:15px}.layer-align-buttons button[aria-pressed=true]{border-color:#147d54;background:#dff0e6;color:#0f6342}.align-all{width:100%;margin:0 0 10px}
@@ -120,3 +118,14 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 }
 /* 태블릿에서도 설정을 내리는 동안 미리보기가 보이게 합니다. */
 @media screen and (min-width:641px) and (max-width:1100px){.cover-app .studio-workspace{position:sticky;top:12px;align-self:start}.studio-embedded .cover-app .studio-workspace{top:76px}}
+
+/* 모양 놓기와 꾸미기 */
+.sub-title{display:block;margin:14px 0 4px;font-size:15px}.shape-gallery img{aspect-ratio:1;border:0}.shape-gallery button{cursor:pointer;padding:4px 2px 6px}.cover-app .shape-gallery{max-height:420px;margin:0 0 6px}
+.quick-bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 0}.quick-bar button{min-height:40px;padding:6px 13px;font-size:15px}.quick-bar #edit-jump{display:none}
+.color-swatches{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:6px 0 8px}.cover-app .studio-panel .color-swatches button{min-height:0;aspect-ratio:1;padding:0;border-radius:50%;border:1px solid #b8c2ca}.color-swatches button[aria-pressed=true]{outline:3px solid #147d54;outline-offset:2px}
+.cover-app .studio-panel .color-line{display:grid;grid-template-columns:minmax(0,1fr) 64px auto;align-items:center;gap:8px;margin:6px 0}.cover-app .color-line label{margin:0!important}.cover-app .color-line input{min-height:38px}
+.cover-app .field-grid:has(>button){align-items:end}.cover-app .field-grid>button{margin-bottom:7px;min-height:42px}.cover-app .wide{width:100%}.cover-app .wide[aria-pressed=true]{border-color:#147d54;background:#dff0e6;color:#0f6342}
+.layer-dot{display:inline-block;width:12px;height:12px;margin-right:7px;border:1px solid #b8c2ca;border-radius:50%;vertical-align:-1px}.layer-empty{padding:14px;border-radius:10px;background:#f3f6f8;font-size:15px;line-height:1.6;word-break:keep-all}
+.cover-app .art-shape{cursor:grab}.cover-app .stage [data-handle]{touch-action:none}.cover-app .stage>svg:focus{outline:0}
+@media (pointer:coarse){.desktop-tip{display:none}}
+@media(max-width:640px){.quick-bar{gap:4px;margin-top:6px}.quick-bar button{flex:1 1 auto;min-height:38px;padding:4px 7px;font-size:14px}.quick-bar #edit-jump{display:block}.cover-app .shape-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}.cover-app #content-panel{scroll-margin-top:52vh}}

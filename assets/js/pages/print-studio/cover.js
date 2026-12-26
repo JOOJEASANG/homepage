@@ -1,30 +1,32 @@
-import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,spineFromSections,defaultCover,normalizeCover,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=5';
+import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,spineFromSections,defaultCover,normalizeCover,MAX_LAYERS,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=6';
 import {textRuns,textBox} from './cover-text.js';
 import {loadCoverFont,loadedFont,missingGlyphs} from './cover-fonts.js';
-import {createCoverPDF,orderedLayers} from './cover-export.js';
+import {createCoverPDF} from './cover-export.js';
 import {readCoverImage,toBase64,fromBase64} from './cover-image.js';
 import {readOwnCover} from './cover-own.js';
-import {DESIGN_NAMES,DESIGN_GROUPS,designShapes,designThumbnail} from './cover-designs.js';
+import {SHAPES,SHAPE_GROUPS,newShape,shapeBox,shapeCenter,shapePaths,shapeThumbnail,pathData,softColor} from './cover-shapes.js';
 import {loadStudioSettings} from './settings-client.js';
 import {sendStudioFile} from './handoff.js';
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const stage=$('cover-svg'),coarse=matchMedia('(pointer:coarse)').matches;
 const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window;
-const names={plain:'무늬 없음 (흰색)',...DESIGN_NAMES},faces={front:'앞표지',back:'뒷표지',spine:'책등',all:'앞뒤 전체'};
+const faces={front:'앞표지',back:'뒷표지',spine:'책등',all:'앞뒤 전체'};
 let state=defaultCover(),selected='title',g=null,history=[],future=[],drag=null,busy=false,touched=false;
-let papers=mergePapers(),catalog=[],hiddenBuiltins=[],spec=null,specNote='';
-let typing=false,group='전체';
+let papers=mergePapers(),catalog=[],spec=null,specNote='';
+let typing=false,sliding='',nudged=0,group=Object.keys(SHAPE_GROUPS)[0];
 const assets=new Map(),images=new Map(),fontErrors=new Set();
-const fields=['size','width','height','mode','pages','sides','paper','caliper','adjust','spineMode','manualSpine','bleed','margin','frontTemplate','backTemplate','spineColor'];
+const fields=['size','width','height','mode','pages','sides','paper','caliper','adjust','spineMode','manualSpine','bleed','margin','frontTemplate','backTemplate','frontColor','backColor','spineColor'];
+const COLORS={먹색:'#1f2933',회색:'#64748b',연회색:'#c3ccd4',흰색:'#ffffff',남색:'#24405e',파랑:'#2f6c94',청록:'#1d7a80',초록:'#3f7d5b',연녹색:'#8fb5a5',금색:'#e0a030',주황:'#e8893f',산호색:'#e4674f',와인색:'#a83246',분홍:'#d46a86',보라:'#6a4c93',갈색:'#8a5a3c'};
 const textFields=['text','font','size','color','bold','lineHeight','writing'],placeFields=['x','y'];
 const copy=s=>JSON.parse(JSON.stringify(s)),clamp=(v,digits=2)=>Math.round(Math.max(0,Math.min(100,v))*10**digits)/10**digits;
 const msg=(text,error=false)=>{$('studio-status').textContent=text;$('studio-status').classList.toggle('is-error',error);};
-const layerName=l=>l.type==='image'?(l.own?'내 표지 ':'사진 ')+l.name:l.text.split('\n')[0]||'(빈 글자)';
+const layerName=l=>l.type==='shape'?SHAPES[l.shape].name:l.type==='image'?(l.own?'내 표지 ':'사진 ')+l.name:l.text.split('\n')[0]||'(빈 글자)';
 const current=()=>state.layers.find(l=>l.id===selected);
 const visibleFace=face=>face==='all'?isSheetMode(state.mode):MODES[state.mode].faces.includes(face);
 const templateKeys=()=>['front','back'].filter(visibleFace).map(face=>face+'Template');
 function svg(tag,attrs={},content){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(content!=null)n.textContent=content;return n;}
-function snapshot(){touched=true;history.push(copy(state));if(history.length>80)history.shift();future=[];}
-function change(fn){typing=false;snapshot();fn();render();}
+function snapshot(){touched=true;nudged=0;history.push(copy(state));if(history.length>80)history.shift();future=[];}
+function change(fn){typing=false;sliding='';snapshot();fn();render();}
 
 function syncControls(){
  if(!papers.some(p=>p.key===state.paper))state.paper='';
@@ -33,8 +35,8 @@ function syncControls(){
  $('custom-size').hidden=state.size!=='CUSTOM';$('manualSpine').disabled=state.spineMode!=='manual';$('caliper').disabled=$('adjust').disabled=state.spineMode==='manual';
  $('spine-settings').hidden=$('spine-legend').hidden=$('spine-design-label').hidden=!spread;
  $('design-step').textContent=spread?'3':'2';$('content-step').textContent=spread?'4':'3';
- $('front-design-label').hidden=!visibleFace('front');$('back-design-label').hidden=!visibleFace('back');
- for(const id of ['add-face','image-face','own-face'])for(const o of $(id).options)o.disabled=o.hidden=o.value!=='auto'&&!visibleFace(o.value);
+ for(const face of ['front','back']){$(face+'-color-label').hidden=!visibleFace(face);$(face+'-design-label').hidden=!visibleFace(face)||!catalog.length;}
+ for(const id of ['add-face','image-face','shape-face','own-face'])for(const o of $(id).options)o.disabled=o.hidden=o.value!=='auto'&&!visibleFace(o.value);
  $('image-face').options[2].textContent=spread?'앞뒤 전체 (책등 포함)':'앞뒤 전체';
  if($('own-face').selectedOptions[0]?.disabled)$('own-face').value='auto';$('own-face-label').hidden=MODES[state.mode].faces.length<2;
  if(!visibleFace($('add-face').value))$('add-face').value=MODES[state.mode].faces[0];
@@ -42,19 +44,32 @@ function syncControls(){
  $('spine-note').textContent=specNote&&state.spineMode==='manual'?specNote:'쪽수를 넣으면 단면·양면에 맞춰 자동으로 계산합니다. 최종 두께는 매장에서 확인합니다.';
  $('cover-mode-name').textContent=MODES[state.mode].name+(joined?' · 펼친 모습':state.mode==='both'?' · PDF 2쪽':'');
 }
-// 디자인은 자른 뒤 크기에 맞추고, 도련까지 이어 그립니다.
+// 바탕은 도련까지 이어 그립니다.
 function drawTemplate(root,key,face){
- const area=g.areas[face],r=g.rects[face],source=assets.get(key);
+ const area=g.areas[face],source=assets.get(key);
  if(source){root.append(svg('image',{href:source.url,x:area.x,y:area.y,width:area.w,height:area.h,preserveAspectRatio:'xMidYMid slice'}));return;}
- const box=[roundMm(area.x-r.x),roundMm(area.y-r.y),area.w,area.h],n=svg('svg',{x:area.x,y:area.y,width:area.w,height:area.h,viewBox:box.join(' '),class:'art-design'});
- n.append(svg('rect',{x:box[0],y:box[1],width:box[2],height:box[3],fill:'#ffffff'}));
- for(const s of designShapes(key,face,r.w,r.h))n.append(svg('path',{d:s.d,fill:s.fill||'none',...(s.stroke?{stroke:s.stroke,'stroke-width':s.width}:{})}));
- root.append(n);
+ root.append(svg('rect',{x:area.x,y:area.y,width:area.w,height:area.h,fill:state[face+'Color'],class:'art-paper','data-face':face}));
 }
+/** 면(도련 포함) 밖으로 나간 부분은 잘라 보여 줍니다. */
+function clipTo(root,area){const n=svg('svg',{x:area.x,y:area.y,width:area.w,height:area.h,viewBox:[area.x,area.y,area.w,area.h].join(' ')});root.append(n);return n;}
 function drawImage(root,l){
- const image=images.get(l.image),r=g.rects[l.face],area=g.areas[l.face];if(!image||!r)return;
- const clip=svg('svg',{x:area.x,y:area.y,width:area.w,height:area.h,viewBox:[area.x,area.y,area.w,area.h].join(' ')}),box=imageBox(l,r);
- clip.append(svg('image',{href:image.url,x:box.x,y:box.y,width:box.w,height:box.h,preserveAspectRatio:'none',class:'art-image','data-layer':l.id}));root.append(clip);
+ const image=images.get(l.image),r=g.rects[l.face];if(!image||!r)return;
+ const box=imageBox(l,r);
+ clipTo(root,g.areas[l.face]).append(svg('image',{href:image.url,x:box.x,y:box.y,width:box.w,height:box.h,preserveAspectRatio:'none',class:'art-image','data-layer':l.id}));
+}
+/** 화면 1px에 해당하는 mm. 손잡이는 표지를 얼마나 줄여 보든 같은 크기로 보입니다. */
+const pixel=()=>1/(stage.getScreenCTM()?.a||3);
+const boxPoints=(l,r,pad=0)=>{const c=shapeCenter(l,r),a=l.rotate*Math.PI/180;return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{const x=i*(l.width/2+pad),y=j*(l.height/2+pad);return [c.x+x*Math.cos(a)-y*Math.sin(a),c.y+x*Math.sin(a)+y*Math.cos(a)].map(roundMm);});};
+function drawShape(root,l){
+ const r=g.rects[l.face];if(!r||r.w<=0)return;
+ const n=svg('g',{class:'art-shape','data-layer':l.id}),px=pixel(),grip=coarse?22:14;
+ for(const p of shapePaths(l,r)){
+  const d=pathData(p.path);n.append(svg('path',p.width?{d,fill:'none',stroke:p.color,'stroke-width':p.width,'stroke-linecap':'round','stroke-linejoin':'round'}:{d,fill:p.color}));
+  // 테두리 모양은 안쪽의 글자를 가리지 않도록 선 둘레만 잡히게 합니다.
+  if(SHAPES[l.shape].open)n.append(svg('path',{d,fill:'none',stroke:'#000','stroke-opacity':0,'stroke-width':Math.max(p.width,grip*px),'pointer-events':'stroke'}));
+ }
+ if(!SHAPES[l.shape].open)n.append(svg('polygon',{points:boxPoints(l,r,Math.max(0,(grip*px-Math.min(l.width,l.height))/2)).join(' '),fill:'#000','fill-opacity':0,'pointer-events':'all'}));
+ clipTo(root,g.areas[l.face]).append(n);
 }
 function drawText(root,l){
  const r=g.rects[l.face];if(!r||r.w<=0||!l.text)return;
@@ -69,17 +84,47 @@ function draw(){
  root.setAttribute('viewBox',`0 0 ${g.viewWidth} ${g.totalHeight}`);root.setAttribute('width',g.viewWidth+'mm');root.setAttribute('height',g.totalHeight+'mm');root.style.setProperty('--ratio',g.viewWidth/g.totalHeight);
  for(const face of ['back','front'])if(g.areas[face])drawTemplate(root,state[face+'Template'],face);
  if(g.areas.spine)root.append(svg('rect',{x:g.areas.spine.x,y:0,width:g.areas.spine.w,height:g.totalHeight,fill:state.spineColor}));
- for(const l of orderedLayers(state))if(visibleFace(l.face))(l.type==='image'?drawImage:drawText)(root,l);
+ for(const l of state.layers)if(visibleFace(l.face))({image:drawImage,shape:drawShape,text:drawText})[l.type](root,l);
  if($('show-guides').checked){
   for(const p of g.pages)guide(root,{x:p.x+g.b,y:g.b,w:g.trimWidth,h:g.h},'#dc2626');
   for(const r of [g.front,g.back])if(r)guide(root,{x:r.x+g.m,y:r.y+g.m,w:r.w-2*g.m,h:r.h-2*g.m},'#147d54');
   guide(root,g.spineRect,'#2563eb');
  }
+ drawSelection(root);
+}
+/** 고른 항목의 네모 틀(mm): 가운데, 크기, 각도 */
+function frameOf(l){
+ const r=g?.rects[l.face];if(!r||r.w<=0||!visibleFace(l.face))return null;
+ if(l.type==='shape')return {...shapeCenter(l,r),w:l.width,h:l.height,turn:l.rotate};
+ const b=layerBox(l);return b&&{x:b.x+b.w/2,y:b.y+b.h/2,w:b.w,h:b.h,turn:0};
+}
+// 고른 항목의 틀과 손잡이. 화면에만 보이고 인쇄 파일에는 들어가지 않습니다.
+function drawSelection(root){
+ const l=current(),f=l&&frameOf(l);if(!f)return;
+ const px=pixel(),sw=f.w/px,sh=f.h/px,pad=size=>Math.max(4,((coarse?34:22)-size)/2)*px,w=f.w/2+pad(sw),h=f.h/2+pad(sh),n=svg('g',{class:'selection',transform:`translate(${f.x} ${f.y}) rotate(${f.turn})`});
+ n.append(svg('rect',{x:-w,y:-h,width:2*w,height:2*h,fill:'none','pointer-events':'none',stroke:'#ffffff','stroke-width':3*px,'stroke-opacity':.8}),svg('rect',{x:-w,y:-h,width:2*w,height:2*h,fill:'none','pointer-events':'none',stroke:'#7c3aed','stroke-width':1.5*px}));
+ // 올린 표지는 원래 크기를 지키는 것이 중요하므로 손잡이 대신 오른쪽 크기 조절만 씁니다.
+ if(!l.own){
+  const shape=l.type==='shape',flat=shape&&sh<24,thin=shape&&sw<24,spots=[];
+  if(!(flat!==thin))spots.push([-1,-1],[1,-1],[1,1],[-1,1]);
+  if(shape&&!thin&&(flat||sh>70))spots.push([-1,0],[1,0]);
+  if(shape&&!flat&&(thin||sw>70))spots.push([0,-1],[0,1]);
+  const reach=Math.min(coarse?20:12,Math.max(8,Math.min(Math.max(sw,24),Math.max(sh,24))*.35))*px;
+  const knob=(x,y,name,attrs)=>{const k=svg('g',{'data-handle':name,...attrs});k.append(svg('circle',{cx:x,cy:y,r:reach,fill:'#000','fill-opacity':0}),svg('circle',{cx:x,cy:y,r:(coarse?7:5.5)*px,fill:'#ffffff',stroke:'#7c3aed','stroke-width':1.8*px}));n.append(k);};
+  for(const [i,j] of spots){const side=(Math.round((Math.atan2(j,i)*180/Math.PI+f.turn)/45)%4+4)%4;knob(i*w,j*h,'size',{'data-x':i,'data-y':j,style:'cursor:'+['ew','nwse','ns','nesw'][side]+'-resize'});}
+  if(shape){
+   // 돌리기 손잡이는 위쪽에 두되, 표지 밖으로 나가면 아래쪽에 둡니다.
+   const a=f.turn*Math.PI/180,off=h+26*px,up=f.y-off*Math.cos(a)>0&&f.x+off*Math.sin(a)>0&&f.x+off*Math.sin(a)<g.viewWidth?-1:1;
+   n.prepend(svg('line',{x1:0,x2:0,y1:up*h,y2:up*off,stroke:'#7c3aed','stroke-width':1.5*px}));knob(0,up*off,'turn',{style:'cursor:grab'});
+  }
+ }
+ root.append(n);
 }
 /** 항목이 실제로 보이는 상자(mm). 그려져 있지 않으면 null */
 function layerBox(l){
  const r=g?.rects[l.face];if(!r||r.w<=0||!visibleFace(l.face))return null;
  if(l.type==='image')return imageBox(l,r);
+ if(l.type==='shape')return shapeBox(l,r);
  const node=l.text.trim()&&$('cover-svg').querySelector(`[data-layer="${CSS.escape(l.id)}"]`);
  return node?textBox(l,r,node.getBBox().width):null;
 }
@@ -92,7 +137,7 @@ function alignLayer(l,axis,to){
 /** 인쇄 전에 알려 줄 내용. stop은 PDF를 만들기 전에 꼭 고쳐야 하는 것입니다. */
 function inspect(){
  const warnings=[],stops=[];
- for(const l of state.layers){
+ for(const l of [...state.layers].reverse()){
   if(!visibleFace(l.face))continue;
   const r=g.rects[l.face];if(!r||r.w<=0)continue;
   if(l.type==='image'){
@@ -104,6 +149,12 @@ function inspect(){
    }
    if(!image.pixels)continue;const dpi=imageDpi(l,image.pixels);
    if(dpi<200)warnings.push(`"${l.name}" 사진은 이 크기에서 흐리게 인쇄될 수 있습니다. (${dpi}dpi, 200dpi 이상 권장)`);continue;
+  }
+  if(l.type==='shape'){
+   // 재단선에 닿는 모양이 도련까지 이어지지 않으면 가장자리에 흰 줄이 남습니다.
+   const b=shapeBox(l,r),a=g.areas[l.face],short=(inside,outer)=>outer&&inside<.5&&inside>.3-g.b;
+   if(g.b>=1&&b.w>5&&b.h>5&&[[b.x-r.x,a.x<r.x],[r.x+r.w-b.x-b.w,a.x+a.w>r.x+r.w+.01],[b.y-r.y,true],[r.y+r.h-b.y-b.h,true]].some(v=>short(...v)))warnings.push(`${faces[l.face]} "${layerName(l)}" 모양이 잘리는 선에 걸쳐 있습니다. 가장자리까지 색을 채우려면 빨간 선 밖으로 끝까지 넓혀 주세요.`);
+   continue;
   }
   if(!l.text.trim())continue;
   if(SAMPLE_TEXTS.includes(l.text.trim()))stops.push([l.id,`${faces[l.face]}에 예시 문구가 남아 있습니다. 내용을 바꾸거나 삭제해 주세요.`]);
@@ -119,27 +170,42 @@ function inspect(){
  if(g.totalWidth>487)warnings.push(`펼친 표지가 ${g.totalWidth}mm로 깁니다. 한 장으로 인쇄할 수 있는지 매장에 확인해 주세요.`);
  return {warnings:[...new Set(warnings)],stops};
 }
+const sameFace=(a,b)=>a.face===b.face||a.face==='all'||b.face==='all';
+/** 겹치는 순서에서 바로 앞(1)이나 뒤(-1)에 있는 항목의 자리 */
+function neighbour(l,step){for(let i=state.layers.indexOf(l)+step;i>=0&&i<state.layers.length;i+=step)if(visibleFace(state.layers[i].face)&&sameFace(state.layers[i],l))return i;return -1;}
 function renderLayers(){
- const visible=state.layers.filter(l=>visibleFace(l.face));
- if(!visible.some(l=>l.id===selected))selected=visible[0]?.id||'';
+ const visible=state.layers.filter(l=>visibleFace(l.face)).reverse();
+ if(!visible.some(l=>l.id===selected))selected=null;
  $('layer-list').replaceChildren(...visible.map(l=>{
   const row=document.createElement('div'),button=document.createElement('button'),del=document.createElement('button');row.className='layer-row';
   button.type=del.type='button';button.className='layer-select';button.textContent=faces[l.face]+' · '+layerName(l);button.setAttribute('aria-pressed',String(selected===l.id));button.onclick=()=>{selected=l.id;render();};
+  if(l.type==='shape'){const dot=document.createElement('i');dot.className='layer-dot';dot.style.background=l.color;button.prepend(dot);}
   del.className='layer-delete danger';del.textContent='삭제';del.setAttribute('aria-label',faces[l.face]+' '+layerName(l)+' 삭제');del.onclick=()=>removeLayer(l.id);
   row.append(button,del);return row;
  }));
- const l=current(),image=l?.type==='image',list=$('layer-list'),row=list.querySelector('[aria-pressed="true"]')?.parentElement;
+ const l=current(),image=l?.type==='image',shape=l?.type==='shape',list=$('layer-list'),row=list.querySelector('[aria-pressed="true"]')?.parentElement;
  if(row&&(row.offsetTop<list.scrollTop+list.offsetTop||row.offsetTop+row.offsetHeight>list.scrollTop+list.offsetTop+list.clientHeight))list.scrollTop=row.offsetTop-list.offsetTop;
- $('layer-editor').hidden=!l;$('text-editor').hidden=!l||image;$('image-editor').hidden=!image;if(!l)return;
+ for(const b of $('quick-bar').querySelectorAll('button'))b.disabled=!l||!!b.dataset.order&&neighbour(l,Number(b.dataset.order))<0;
+ $('layer-empty').hidden=!!l;$('layer-editor').hidden=!l;$('text-editor').hidden=!l||image||shape;$('image-editor').hidden=!image;$('shape-editor').hidden=!shape;$('color-editor').hidden=!l||image;if(!l)return;
  for(const k of placeFields)$('layer-'+k).value=roundMm(l[k]);
  const box=layerBox(l),texts=visible.filter(x=>x.type==='text'&&x.face===l.face);
  $('align-title').textContent=faces[l.face]+' 안에서 맞추기';
  for(const b of $('layer-align').querySelectorAll('button')){const {axis,to}=b.dataset;b.disabled=!box||l.face==='spine'&&axis==='x'&&to!=='center';b.setAttribute('aria-pressed',String(!!box&&Math.abs(alignShift(g,l.face,box,axis,to))<.1));}
- $('align-all').hidden=image||texts.length<2;$('align-all').textContent=faces[l.face]+' 글자 모두 가운데로';
+ $('align-all').hidden=image||shape||texts.length<2;$('align-all').textContent=faces[l.face]+' 글자 모두 가운데로';
+ const r=g.rects[l.face];
  if(image){
-  const r=g.rects[l.face],pixels=images.get(l.image)?.pixels;$('image-face').value=l.face;$('image-width').max=Math.ceil(Math.max(r.w*2,l.width));$('image-width').value=l.width;
+  const pixels=images.get(l.image)?.pixels;$('image-face').value=l.face;$('image-width').max=Math.ceil(Math.max(r.w*2,l.width));$('image-width').value=l.width;
   $('image-actual').hidden=!images.get(l.image)?.mm;
   $('image-info').textContent=`가로 ${Math.round(l.width)}mm × 세로 ${Math.round(l.width*l.ratio)}mm`+(pixels?` · 해상도 ${imageDpi(l,pixels)}dpi`:'');$('image-face-label').hidden=MODES[state.mode].faces.length<2;return;
+ }
+ $('layer-color').value=l.color;for(const b of $('color-swatches').children)b.setAttribute('aria-pressed',String(b.dataset.color===l.color.toLowerCase()));
+ if(shape){
+  const s=SHAPES[l.shape];
+  $('shape-face').value=l.face;$('shape-face-label').hidden=MODES[state.mode].faces.length<2;
+  $('second-color').hidden=!s.twoTone;$('shape-color2').value=l.color2||softColor(l.color);$('shape-color2-auto').disabled=!l.color2;
+  $('shape-size').max=Math.ceil(Math.max(Math.min(g.w,g.h)*1.5,l.width));$('shape-size').value=l.width;$('shape-width').value=roundMm(l.width);$('shape-height').value=roundMm(l.height);
+  $('shape-rotate').value=$('shape-angle').value=Math.round(l.rotate);$('shape-flip').setAttribute('aria-pressed',String(l.flip));
+  $('shape-weight-label').hidden=!s.stroked;$('shape-weight').value=l.weight;return;
  }
  $('writing-control').hidden=l.face!=='spine';
  for(const k of textFields)if(k==='bold')$('layer-bold').checked=l.bold;else if($('layer-'+k).value!==String(l[k]))$('layer-'+k).value=l[k];
@@ -157,18 +223,24 @@ function render(){
 let scheduled=false;
 function scheduleRender(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;if(!drag)render();});}
 
+const button=(text,data={})=>{const b=document.createElement('button');b.type='button';b.textContent=text;Object.assign(b.dataset,data);return b;};
+const card=(url,text,data)=>{const b=button('',data),img=document.createElement('img'),name=document.createElement('span');img.src=url;img.alt='';img.draggable=false;name.textContent=text;b.append(img,name);return b;};
+function buildShapes(){
+ const show=()=>{
+  for(const b of $('shape-groups').children)b.setAttribute('aria-pressed',String(b.dataset.group===group));
+  $('shape-gallery').replaceChildren(...SHAPE_GROUPS[group].map(id=>{const b=card(shapeThumbnail(id),SHAPES[id].name,{shape:id});b.draggable=true;b.title='누르면 표지에 들어갑니다';b.onclick=()=>addShape(id);b.ondragstart=e=>{e.dataTransfer.setData('text/x-cover-shape',id);e.dataTransfer.effectAllowed='copy';};return b;}));$('shape-gallery').scrollTop=0;
+ };
+ $('shape-groups').replaceChildren(...Object.keys(SHAPE_GROUPS).map(k=>{const b=button(k,{group:k});b.onclick=()=>{group=k;show();};return b;}));show();
+ $('color-swatches').replaceChildren(...Object.entries(COLORS).map(([name,color])=>{const b=button('',{color});b.style.background=color;b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>{const l=current();if(l)change(()=>{l.color=color;});};return b;}));
+}
+// 매장에서 등록한 디자인이 있을 때만 보입니다.
 function rebuildGallery(){
- const entries=[...TEMPLATES.filter(id=>!hiddenBuiltins.includes(id)||[state.frontTemplate,state.backTemplate].includes(id)).map(id=>({id,name:names[id],url:designThumbnail(id),hidden:hiddenBuiltins.includes(id)})),...catalog];
- for(const key of ['frontTemplate','backTemplate'])$(key).replaceChildren(...entries.map(entry=>{const o=new Option(entry.name+(entry.hidden?' (기존 선택)':''),entry.id);o.disabled=!!entry.hidden&&state[key]!==entry.id;return o;}));
- const shown=entries.filter(x=>!x.hidden&&x.id!=='plain'),kind=id=>Object.keys(DESIGN_GROUPS).find(k=>Object.hasOwn(DESIGN_GROUPS[k],id))||'등록 디자인';
- const kinds=['전체',...new Set(shown.map(x=>kind(x.id)))];if(!kinds.includes(group))group='전체';
- const filter=()=>{for(const b of $('template-gallery').children)b.hidden=group!=='전체'&&kind(b.dataset.template)!==group;for(const b of $('template-groups').children)b.setAttribute('aria-pressed',String(b.dataset.group===group));$('template-gallery').scrollTop=0;};
- $('template-groups').replaceChildren(...kinds.map(k=>{const b=document.createElement('button');b.type='button';b.dataset.group=k;b.textContent=`${k} ${k==='전체'?shown.length:shown.filter(x=>kind(x.id)===k).length}`;b.onclick=()=>{group=k;filter();};return b;}));
- $('template-gallery').replaceChildren(...shown.map(entry=>{
-  const b=document.createElement('button'),img=document.createElement('img'),name=document.createElement('span');b.type='button';b.dataset.template=entry.id;img.src=entry.url;img.alt='';name.textContent=entry.name;b.title=entry.category||entry.name;b.append(img,name);
-  b.onclick=()=>change(()=>{for(const k of templateKeys())state[k]=entry.id;state.spineColor='#ffffff';});return b;
+ const entries=[{id:'plain',name:'바탕색만'},...catalog];$('registered-designs').hidden=!catalog.length;
+ for(const key of ['frontTemplate','backTemplate'])$(key).replaceChildren(...entries.map(entry=>new Option(entry.name,entry.id)));
+ $('template-gallery').replaceChildren(...entries.map(entry=>{
+  const b=entry.url?card(entry.url,entry.name,{template:entry.id}):button(entry.name,{template:entry.id});if(entry.category)b.title=entry.category;
+  b.onclick=()=>change(()=>{for(const k of templateKeys())state[k]=entry.id;});return b;
  }));
- filter();
 }
 function rebuildPapers(){$('paper').replaceChildren(...papers.map(p=>new Option(`${p.name} (${p.caliper}mm)`,p.key)),new Option('직접 입력',''));}
 
@@ -203,19 +275,39 @@ for(const k of [...textFields,...placeFields].filter(k=>k!=='text'))$('layer-'+k
 for(const b of $('layer-align').querySelectorAll('button[data-to]'))b.onclick=()=>{const l=current();if(l&&g)change(()=>alignLayer(l,b.dataset.axis,b.dataset.to));};
 $('align-all').onclick=()=>{const face=current()?.face;if(face&&g)change(()=>{for(const l of state.layers)if(l.type==='text'&&l.face===face){if(face!=='spine')alignLayer(l,'x','center');else{const box=layerBox(l);if(box)shift(l,'x',alignShift(g,face,box,'x','center'));}}});};
 $('show-guides').onchange=render;
+const full=()=>state.layers.length>=MAX_LAYERS&&(msg(`글자, 사진, 모양은 모두 ${MAX_LAYERS}개까지 넣을 수 있습니다.`,true),true);
+/** 새 사진과 모양은 맨 위에 모여 있는 글자들 바로 아래에 넣어 글자를 가리지 않게 합니다. */
+function insertUnderText(l){let i=state.layers.length;while(i&&state.layers[i-1].type==='text')i--;state.layers.splice(i,0,l);}
+function addShape(id,spot){
+ if(!g||full())return;
+ const face=spot?.face||$('add-face').value,l=newShape(crypto.randomUUID(),id,face),s=SHAPES[id],r=g.rects[face],a=g.areas[face];if(!r||r.w<=0){msg('책등이 없어 책등에는 넣을 수 없습니다.',true);return;}
+ change(()=>{
+  const scale=w=>{l.height=roundMm(l.height*w/l.width);l.width=roundMm(w);};
+  if(face==='spine')scale(Math.max(1,Math.min(l.width,r.w*.7)));
+  else if(s.page){const gap=g.m*.7;l.width=roundMm(r.w-2*gap);l.height=roundMm(r.h-2*gap);}
+  else if(s.floor){scale(a.w);l.x=clamp((a.x+a.w/2-r.x)/r.w*100);l.y=clamp((a.y+a.h-l.height/2-r.y)/r.h*100);}
+  else{
+   scale(Math.min(l.width,(r.w-2*g.m)*.95,r.h*.7*l.width/l.height));
+   if(spot){l.x=clamp((spot.x-r.x)/r.w*100);l.y=clamp((spot.y-r.y)/r.h*100);}
+   else{l.y=62;while(state.layers.some(o=>o.type==='shape'&&o.face===face&&Math.abs(o.x-l.x)<1&&Math.abs(o.y-l.y)<1)&&l.x<90){l.x+=4;l.y=clamp(l.y+3);}}
+  }
+  insertUnderText(l);selected=l.id;
+ });
+ msg('');
+}
 $('add-text').onclick=()=>{
- if(state.layers.length>=60){msg('글자와 사진은 모두 60개까지 넣을 수 있습니다.',true);return;}
+ if(full())return;
  change(()=>{const face=$('add-face').value;selected=crypto.randomUUID();state.layers.push({id:selected,type:'text',face,text:'새 문구',font:'sans',size:14,color:'#1f2933',align:'center',bold:false,x:50,y:55,lineHeight:1.25,writing:face==='spine'?'vertical':'rotated'});});
  $('layer-text').focus();$('layer-text').select();
 };
 $('add-image').onchange=async()=>{
  const file=$('add-image').files[0];$('add-image').value='';if(!file)return;
- if(state.layers.length>=60){msg('글자와 사진은 모두 60개까지 넣을 수 있습니다.',true);return;}
+ if(full())return;
  try{
   msg('사진을 읽는 중입니다…');const image=await readCoverImage(file,file.name),id=crypto.randomUUID();images.set(id,image);
   change(()=>{
    const chosen=$('add-face').value,face=chosen==='spine'?'front':chosen,r=g?.rects[face]||{w:state.width,h:state.height},ratio=image.pixels.h/image.pixels.w;
-   selected=crypto.randomUUID();state.layers.push({id:selected,type:'image',face,image:id,name:image.name,ratio,width:roundMm(Math.min(r.w*.6,r.h*.5/ratio)),x:50,y:65});
+   selected=crypto.randomUUID();insertUnderText({id:selected,type:'image',face,image:id,name:image.name,ratio,width:roundMm(Math.min(r.w*.6,r.h*.5/ratio)),x:50,y:65});
   });
   msg('사진을 넣었습니다. 끌어서 옮기고, 크기를 조절하거나 "꽉 채우기"를 눌러 주세요.');
  }catch(e){msg(e.message,true);}
@@ -230,8 +322,8 @@ $('own-cover').onchange=async()=>{
   change(()=>{
    // 새 표지가 덮는 면의 이전 표지와 예시 문구는 치우고, 배경은 흰색으로 둡니다.
    state.layers=state.layers.filter(l=>!(l.own&&covered.has(l.face))&&!(l.type==='text'&&covered.has(l.face)&&SAMPLE_TEXTS.includes(l.text.trim())));
-   for(const p of [...placed].reverse()){const file=files[p.file],id=crypto.randomUUID(),{fit,...place}=ownPlacement(g,p.face,file);images.set(id,file);fits.push(fit);selected=crypto.randomUUID();state.layers.unshift({id:selected,type:'image',own:true,face:p.face,image:id,name:file.name,ratio:roundMm(file.ratio*100)/100,...place,x:clamp(place.x),y:clamp(place.y)});}
-   state.frontTemplate=state.backTemplate='plain';state.spineColor='#ffffff';
+   for(const p of placed){const file=files[p.file],id=crypto.randomUUID(),{fit,...place}=ownPlacement(g,p.face,file);images.set(id,file);fits.push(fit);const key=crypto.randomUUID();if(p===placed[0])selected=key;state.layers.unshift({id:key,type:'image',own:true,face:p.face,image:id,name:file.name,ratio:roundMm(file.ratio*100)/100,...place,x:clamp(place.x),y:clamp(place.y)});}
+   state.frontTemplate=state.backTemplate='plain';state.frontColor=state.backColor=state.spineColor='#ffffff';
   });
   const where=placed.map(p=>faces[p.face]).join(', '),how=fits.includes('contain')?'파일 비율이 표지와 달라 전체가 보이게 넣었습니다. 크기를 조절하거나 "꽉 채우기"를 눌러 주세요.':fits.includes('fill')?'표지 크기에 맞춰 넣었습니다.':'원래 크기 그대로 넣었습니다.';
   msg(`${where}에 올린 표지를 배치했습니다. ${how}${total>2?` ${total}쪽 가운데 ${placed.length>1?'첫 쪽과 마지막 쪽':'한 쪽'}만 썼습니다.`:''}`);
@@ -241,40 +333,126 @@ $('image-actual').onclick=()=>{const l=current(),mm=images.get(l?.image)?.mm;if(
 function moveBehind(l){state.layers=[l,...state.layers.filter(x=>x!==l)];}
 function fill(l){const p=fillPlacement(g,l.face,l.ratio);l.width=p.width;l.x=clamp(p.x);l.y=clamp(p.y);moveBehind(l);}
 $('image-face').onchange=()=>{const l=current();if(l&&g)change(()=>{l.face=$('image-face').value;if(l.face==='all')fill(l);else l.width=Math.min(l.width,roundMm(g.rects[l.face].w*2));});};
-let sliding=false;
-$('image-width').addEventListener('input',()=>{const l=current();if(l?.type!=='image')return;if(!sliding){snapshot();sliding=true;}l.width=Number($('image-width').value);render();});
-$('image-width').addEventListener('change',()=>{sliding=false;});
+/** 막대를 움직이는 동안 바로 보여 주고, 실행 취소는 한 번에 되돌립니다. */
+function slide(id,type,apply){
+ $(id).addEventListener('input',()=>{const l=current();if(l?.type!==type)return;if(sliding!==id){snapshot();sliding=id;}apply(l,Number($(id).value));render();});
+ $(id).addEventListener('change',()=>{sliding='';});
+}
+slide('image-width','image',(l,v)=>{l.width=v;});
+slide('shape-size','shape',(l,v)=>{l.height=roundMm(Math.max(.5,l.height*v/l.width));l.width=v;});
+slide('shape-rotate','shape',(l,v)=>{l.rotate=v;});
+slide('shape-weight','shape',(l,v)=>{l.weight=v;});
+for(const [id,key] of [['shape-width','width'],['shape-height','height'],['shape-angle','rotate']])$(id).addEventListener('change',()=>{
+ const l=current(),el=$(id),v=Number(el.value);if(l?.type!=='shape')return;
+ if(el.value===''||!Number.isFinite(v)||v<Number(el.min)||v>Number(el.max)){msg('입력 범위를 확인해 주세요.',true);render();return;}
+ change(()=>{l[key]=v;});
+});
+const turned=v=>{const a=((v%360)+360)%360;return a>180?a-360:a;};
+$('shape-turn').onclick=()=>{const l=current();if(l?.type==='shape')change(()=>{l.rotate=turned(l.rotate+90);});};
+$('shape-flip').onclick=()=>{const l=current();if(l?.type==='shape')change(()=>{l.flip=!l.flip;});};
+$('shape-face').onchange=()=>{const l=current(),face=$('shape-face').value,r=g?.rects[face];if(l?.type==='shape'&&r?.w>0)change(()=>{l.face=face;if(face==='spine'&&l.width>r.w){l.height=roundMm(Math.max(.5,l.height*r.w*.7/l.width));l.width=roundMm(r.w*.7);l.x=50;}});else render();};
+$('shape-color2').onchange=()=>{const l=current();if(l?.type==='shape')change(()=>{l.color2=$('shape-color2').value;});};
+$('shape-color2-auto').onclick=()=>{const l=current();if(l?.type==='shape')change(()=>{l.color2='';});};
+function duplicate(){
+ const l=current(),r=l&&g?.rects[l.face];if(!r||full())return;
+ change(()=>{const twin={...copy(l),id:crypto.randomUUID()};delete twin.own;if(l.face!=='spine')twin.x=clamp(l.x+(l.x>85?-8:8)*100/r.w);twin.y=clamp(l.y+(l.y>85?-8:8)*100/r.h);state.layers.splice(state.layers.indexOf(l)+1,0,twin);selected=twin.id;});
+}
+function reorder(to){
+ const l=current(),step=['front','up'].includes(to)?1:-1;if(!l||neighbour(l,step)<0)return;
+ change(()=>{
+  let i=neighbour(l,step);if(to==='front')i=state.layers.length-1;if(to==='back')i=0;
+  const under=state.layers.findLastIndex(x=>x.own&&x!==l&&sameFace(x,l)); // 직접 올린 표지 뒤로 숨지 않게 합니다.
+  const rest=state.layers.filter(x=>x!==l);if(to==='back'&&under>=0&&under<state.layers.indexOf(l))i=under+1;rest.splice(i,0,l);state.layers=rest;
+ });
+}
+$('copy-layer').onclick=duplicate;for(const b of $('quick-bar').querySelectorAll('[data-to]'))b.onclick=()=>reorder(b.dataset.to);
+$('edit-jump').onclick=()=>$('content-panel').scrollIntoView({behavior:'smooth'});
 $('image-fill').onclick=()=>{const l=current();if(l?.type==='image'&&g)change(()=>fill(l));};
 function removeLayer(id){if(!state.layers.some(l=>l.id===id))return;change(()=>{state.layers=state.layers.filter(l=>l.id!==id);if(selected===id)selected='';});}
 $('remove-text').onclick=()=>removeLayer(selected);
-for(const button of $('layer-move').querySelectorAll('button'))button.onclick=()=>{
- const l=current(),r=l&&g?.rects[l.face];if(!r||r.w<=0)return;
- change(()=>{l.x=clamp(l.x+Number(button.dataset.dx)*50/r.w);l.y=clamp(l.y+Number(button.dataset.dy)*50/r.h);});
-};
-$('undo').onclick=()=>{if(!history.length)return;future.push(copy(state));state=history.pop();render();};
+function nudge(dx,dy){const l=current(),r=l&&g?.rects[l.face];if(!r||r.w<=0)return;l.x=clamp(l.x+dx*100/r.w);l.y=clamp(l.y+dy*100/r.h);}
+for(const b of $('layer-move').querySelectorAll('button'))b.onclick=()=>{if(current())change(()=>nudge(Number(b.dataset.dx)*.5,Number(b.dataset.dy)*.5));};
+$('undo').onclick=()=>{if(!history.length)return;nudged=0;future.push(copy(state));state=history.pop();render();};
 $('redo').onclick=()=>{if(!future.length)return;history.push(copy(state));state=future.pop();render();};
-
-const stage=$('cover-svg');
-function position(event){const p=stage.createSVGPoint();p.x=event.clientX;p.y=event.clientY;return p.matrixTransform(stage.getScreenCTM().inverse());}
-stage.addEventListener('pointerdown',e=>{
- const node=e.target.closest('[data-layer]'),l=node&&state.layers.find(x=>x.id===node.dataset.layer),r=l&&g?.rects[l.face];if(!r||!r.w)return;
- selected=l.id;drag={id:l.id,r,start:position(e),x:l.x,y:l.y,box:layerBox(l),moved:false};stage.setPointerCapture(e.pointerId);render();
+// 단축키: 입력 칸에서 글을 쓰는 동안에는 쓰지 않습니다.
+document.addEventListener('keydown',e=>{
+ if(e.isComposing||busy||drag||e.target.closest('input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=file]),select,textarea'))return;
+ const key=e.key.toLowerCase(),command=e.ctrlKey||e.metaKey;
+ if(command){const run=key==='z'?(e.shiftKey?'redo':'undo'):key==='y'?'redo':key==='d'?'copy-layer':'';if(run){e.preventDefault();$(run).click();}return;}
+ if(e.altKey||!current()||e.target.closest('input,.template-gallery,.layer-list'))return;
+ if(key==='delete'||key==='backspace'){e.preventDefault();removeLayer(selected);return;}
+ if(key==='escape'){selected=null;render();return;}
+ const step={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];if(!step)return;
+ e.preventDefault();if(Date.now()-nudged>800)snapshot();nudged=Date.now();nudge(...step.map(v=>v*(e.shiftKey?5:.5)));render();
 });
+
+function position(event){const p=stage.createSVGPoint();p.x=event.clientX;p.y=event.clientY;return p.matrixTransform(stage.getScreenCTM().inverse());}
+const faceAt=p=>['spine','front','back'].find(f=>{const a=visibleFace(f)&&g?.areas[f];return a&&a.w>0&&p.x>=a.x&&p.x<=a.x+a.w&&p.y>=a.y&&p.y<=a.y+a.h;});
+/** 틀의 각도로 되돌린 좌표 */
+const unturn=(x,y,turn)=>{const a=-turn*Math.PI/180;return [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];};
+stage.addEventListener('pointerdown',e=>{
+ if(drag||!g||e.button)return;
+ stage.focus({preventScroll:true}); // 입력하던 값을 먼저 적용한 뒤 다른 항목을 고릅니다.
+ const p=position(e),node=e.target.closest('[data-layer],[data-handle]'),handle=node?.dataset.handle;let l=handle?current():node&&state.layers.find(x=>x.id===node.dataset.layer),empty=false;
+ if(!l){
+  // 고른 항목의 틀 안쪽 빈 곳을 잡아도 옮겨지고, 그냥 누르기만 하면 선택이 풀립니다.
+  const chosen=current(),f=chosen&&frameOf(chosen),[x,y]=f?unturn(p.x-f.x,p.y-f.y,f.turn):[];empty=true;
+  if(f&&Math.abs(x)<=f.w/2&&Math.abs(y)<=f.h/2)l=chosen;
+  else{const face=faceAt(p);if(face)$('add-face').value=face;selected=null;render();return;}
+ }
+ const r=g.rects[l.face];if(!r||!r.w)return;
+ e.preventDefault();selected=l.id;
+ drag={id:l.id,kind:handle||'move',empty,start:p,from:copy(l),cx:r.x+r.w*l.x/100,cy:r.y+r.h*l.y/100,box:layerBox(l),frame:frameOf(l),dir:[Number(node?.dataset.x)||0,Number(node?.dataset.y)||0],moved:false};
+ stage.setPointerCapture(e.pointerId);render();
+});
+function moveLayer(l,p){
+ const near=Math.min(6,8*pixel()),magnet=drag.box&&$('snap-center').checked,stuck=[],to={x:drag.cx+p.x-drag.start.x,y:drag.cy+p.y-drag.start.y};
+ // 가운데가 반대쪽 표지로 넘어가면 그 면의 항목이 됩니다.
+ if(!l.own&&['front','back'].includes(l.face)){const next=['front','back'].find(f=>{const r=visibleFace(f)&&g.rects[f];return r&&to.x>=r.x&&to.x<=r.x+r.w;});if(next)l.face=next;}
+ const r=g.rects[l.face],a=g.areas[l.face];
+ for(const [axis,size,start] of [['x','w',drag.cx],['y','h',drag.cy]]){
+  let snap=false;
+  if(magnet){
+   // 자석: 화면에서 8px(최대 6mm) 안으로 다가오면 면의 정중앙에, 사진과 모양은 도련 끝에도 붙습니다.
+   const move=to[axis]-start,box=drag.box,center=alignShift(g,l.face,box,axis,'center')-move,spots=[[center,r[axis]+r[size]/2]];
+   if(l.type!=='text'&&Math.abs(center)>near)spots.push([a[axis]-box[axis]-move,a[axis]],[a[axis]+a[size]-box[axis]-box[size]-move,a[axis]+a[size]]);
+   const best=spots.sort((m,n)=>Math.abs(m[0])-Math.abs(n[0]))[0];if(Math.abs(best[0])<=near){to[axis]+=best[0];stuck.push([axis,best[1]]);snap=true;}
+  }
+  l[axis]=clamp((to[axis]-r[axis])/r[size]*100,snap?2:1);
+ }
+ draw();
+ for(const [axis,at] of stuck)stage.append(svg('line',{...(axis==='x'?{x1:at,x2:at,y1:r.y,y2:r.y+r.h}:{x1:r.x,x2:r.x+r.w,y1:at,y2:at}),stroke:'#d6249f','stroke-width':.8,class:'snap-line','data-axis':axis,'pointer-events':'none'}));
+}
+/** 잡은 손잡이의 반대쪽은 그대로 두고 크기를 바꿉니다. 모서리는 비율을 지키고, 변은 그 방향으로만 늘입니다. */
+function resizeLayer(l,p){
+ const {frame:f,from,dir:[i,j]}=drag,r=g.rects[l.face],[dx,dy]=unturn(p.x-drag.start.x,p.y-drag.start.y,f.turn);
+ let w=f.w,h=f.h;
+ if(i&&j){const k=Math.max(.02,((w+i*dx)*w+(h+j*dy)*h)/(w*w+h*h));w*=k;h*=k;}else if(i)w=Math.max(1,w+i*dx);else h=Math.max(1,h+j*dy);
+ if(l.type==='text'){
+  l.size=Math.min(120,Math.max(4,Math.round(from.size*w/f.w*2)/2));l.x=from.x;l.y=from.y;draw();
+  const box=layerBox(l);if(!box)return;
+  shift(l,'x',i>0?f.x-f.w/2-box.x:f.x+f.w/2-box.x-box.w);shift(l,'y',j>0?f.y-f.h/2-box.y:f.y+f.h/2-box.y-box.h);draw();return;
+ }
+ const top=l.type==='shape'?1200:2000,k=Math.min(1,top/w,top/h);w*=k;h*=k;
+ const a=f.turn*Math.PI/180,ox=i*(w-f.w)/2,oy=j*(h-f.h)/2;
+ l.width=roundMm(Math.max(1,w));if(l.type==='shape')l.height=roundMm(Math.max(.5,h));
+ l.x=clamp((f.x+ox*Math.cos(a)-oy*Math.sin(a)-r.x)/r.w*100);l.y=clamp((f.y+ox*Math.sin(a)+oy*Math.cos(a)-r.y)/r.h*100);draw();
+}
+function turnLayer(l,p){
+ const angle=q=>Math.atan2(q.y-drag.frame.y,q.x-drag.frame.x)*180/Math.PI;let v=turned(drag.from.rotate+angle(p)-angle(drag.start));
+ const right=Math.round(v/45)*45;if(Math.abs(v-right)<=3)v=turned(right);l.rotate=Math.round(v);draw();
+}
 stage.addEventListener('pointermove',e=>{
  const l=drag&&state.layers.find(x=>x.id===drag.id);if(!l)return;const p=position(e);
  if(!drag.moved){if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)<.5)return;snapshot();drag.moved=true;}
- // 자석: 화면에서 8px(최대 6mm) 안으로 다가오면 그 면의 정중앙에 붙습니다.
- const near=Math.min(6,8/stage.getScreenCTM().a),stuck=[];
- for(const [axis,size] of [['x','w'],['y','h']]){
-  let move=p[axis]-drag.start[axis];const off=drag.box&&$('snap-center').checked?alignShift(g,l.face,drag.box,axis,'center')-move:NaN,snap=Math.abs(off)<=near;
-  if(snap){move+=off;stuck.push(axis);}
-  l[axis]=clamp(drag[axis]+move/drag.r[size]*100,snap?2:1);
- }
- draw();
- for(const axis of stuck){const r=drag.r,cx=r.x+r.w/2,cy=r.y+r.h/2;stage.append(svg('line',{...(axis==='x'?{x1:cx,x2:cx,y1:r.y,y2:r.y+r.h}:{x1:r.x,x2:r.x+r.w,y1:cy,y2:cy}),stroke:'#d6249f','stroke-width':.8,class:'snap-line','data-axis':axis,'pointer-events':'none'}));}
-for(const k of placeFields)$('layer-'+k).value=l[k];
+ ({move:moveLayer,size:resizeLayer,turn:turnLayer})[drag.kind](l,p);
+ for(const k of placeFields)$('layer-'+k).value=l[k];
 });
-for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,()=>{if(!drag)return;const moved=drag.moved;drag=null;for(const line of stage.querySelectorAll('.snap-line'))line.remove();if(moved)render();});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(type,()=>{if(!drag)return;const {moved,empty}=drag;drag=null;for(const line of stage.querySelectorAll('.snap-line'))line.remove();if(!moved&&empty)selected=null;if(moved||empty)render();});
+// 모양을 목록에서 끌어다 표지 위에 바로 놓을 수도 있습니다.
+$('cover-stage').addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/x-cover-shape')){e.preventDefault();e.dataTransfer.dropEffect='copy';}});
+$('cover-stage').addEventListener('drop',e=>{const id=e.dataTransfer.getData('text/x-cover-shape');if(!Object.hasOwn(SHAPES,id)||!g)return;e.preventDefault();const p=position(e),face=faceAt(p);addShape(id,face&&{x:p.x,y:p.y,face});});
+new ResizeObserver(()=>{if(g&&!drag)draw();}).observe($('cover-stage'));
 
 const available=()=>[...TEMPLATES,...catalog.map(t=>t.id)];
 const save=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
@@ -287,15 +465,15 @@ $('load-project').onchange=async()=>{const file=$('load-project').files[0];$('lo
  if(file.size>300000000)throw Error('편집 파일이 너무 큽니다.');
  let raw;try{raw=JSON.parse(await file.text());}catch{throw Error('표지 편집 파일이 아닙니다.');}
  const loaded=normalizeCover(raw,available()),read=new Map();
- for(const [id,item] of Object.entries(raw.images||{}).slice(0,60)){if(!loaded.layers.some(l=>l.image===id))continue;const blob=new Blob([fromBase64(String(item?.data||''))]);read.set(id,item?.page?(await readOwnCover(blob,String(item.name||'표지.pdf'),Math.max(1,Math.floor(Number(item.page))||1))).assets[0]:await readCoverImage(blob,item?.name));}
+ for(const [id,item] of Object.entries(raw.images||{}).slice(0,MAX_LAYERS)){if(!loaded.layers.some(l=>l.image===id))continue;const blob=new Blob([fromBase64(String(item?.data||''))]);read.set(id,item?.page?(await readOwnCover(blob,String(item.name||'표지.pdf'),Math.max(1,Math.floor(Number(item.page))||1))).assets[0]:await readCoverImage(blob,item?.name));}
  loaded.layers=loaded.layers.filter(l=>l.type!=='image'||read.has(l.image)||images.has(l.image));
  for(const [id,image] of read)images.set(id,image);
- change(()=>{state=loaded;selected=state.layers[0]?.id;});msg('편집 파일을 불러왔습니다.');
+ change(()=>{state=loaded;selected=state.layers.at(-1)?.id;});msg('편집 파일을 불러왔습니다.');
 }catch(e){msg(e.message,true);}};
 
-async function templateSource(key,face){
- const t=assets.get(key),r=g.rects[face];if(!t)return {shapes:designShapes(key,face,r.w,r.h)};
- if(!t.bytes){const r=await fetch(t.url).catch(()=>null);if(!r?.ok)throw Error('배경 디자인을 불러오지 못했습니다. 다른 디자인을 골라 주세요.');t.bytes=new Uint8Array(await r.arrayBuffer());t.type=t.bytes[0]===0x89?'png':'jpg';}
+async function templateSource(key){
+ const t=assets.get(key);if(!t)return null;
+ if(!t.bytes){const r=await fetch(t.url).catch(()=>null);if(!r?.ok)throw Error('바탕 디자인을 불러오지 못했습니다. 다른 디자인을 골라 주세요.');t.bytes=new Uint8Array(await r.arrayBuffer());t.type=t.bytes[0]===0x89?'png':'jpg';}
  return t;
 }
 async function buildPDF(){
@@ -304,8 +482,8 @@ async function buildPDF(){
  const used=state.layers.filter(l=>l.type==='text'&&visibleFace(l.face)&&l.text.trim());
  await Promise.all(used.map(l=>loadCoverFont(l.font,l.bold)));
  const missing=inspect().stops[0];if(missing){selected=missing[0];render();throw Error(missing[1]);}
- const templates=new Map();for(const k of templateKeys())templates.set(k,await templateSource(state[k],k.replace('Template','')));
- const bytes=await createCoverPDF(copy(state),{template:(key,face)=>templates.get(face+'Template'),image:id=>images.get(id),font:loadedFont});
+ const templates=new Map();for(const k of templateKeys())templates.set(state[k],await templateSource(state[k]));
+ const bytes=await createCoverPDF(copy(state),{template:key=>templates.get(key),image:id=>images.get(id),font:loadedFont});
  return new File([bytes],coverFileName(state,spec?.title||''),{type:'application/pdf',lastModified:Date.now()});
 }
 async function run(done){
@@ -337,13 +515,13 @@ window.addEventListener('message',e=>{
  const same=spec&&JSON.stringify({...spec,title:''})===JSON.stringify({...next,title:''});spec=next;if(!same)applySpec();
 });
 
-rebuildPapers();rebuildGallery();render();
+rebuildPapers();buildShapes();rebuildGallery();render();
 if(embedded)window.parent.postMessage({type:'studio-ready',kind:'cover'},location.origin);
 void loadStudioSettings().then(async settings=>{
  if(!settings)return;
  papers=mergePapers(settings.papers);rebuildPapers();
  const results=await Promise.all(settings.templates.map(async t=>{try{const image=new Image();image.src=t.url;await image.decode();assets.set(t.id,t);return t;}catch{return null;}}));
- catalog=results.filter(Boolean);hiddenBuiltins=settings.hiddenBuiltins;
- if(!touched){Object.assign(state,settings.cover);const p=papers.find(x=>x.key===state.paper);if(p)state.caliper=p.caliper;for(const k of ['frontTemplate','backTemplate'])if(hiddenBuiltins.includes(state[k]))state[k]='plain';if(spec)applySpec();}
- rebuildGallery();render();if(results.some(t=>!t))msg('일부 등록 디자인을 불러오지 못했습니다. 기본 디자인은 사용할 수 있습니다.');
+ catalog=results.filter(Boolean);
+ if(!touched){Object.assign(state,settings.cover);const p=papers.find(x=>x.key===state.paper);if(p)state.caliper=p.caliper;if(spec)applySpec();}
+ rebuildGallery();render();if(results.some(t=>!t))msg('매장에서 등록한 일부 디자인을 불러오지 못했습니다. 다른 기능은 그대로 쓸 수 있습니다.');
 });

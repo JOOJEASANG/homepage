@@ -1423,10 +1423,12 @@ test('customer studio receives published paper and layout defaults, not hidden t
   await expect(page.locator('#bleed')).toHaveValue('4');
   await page.locator('#paper').selectOption('custom:실측 용지');
   await expect(page.locator('#spine-width')).toHaveText('9.7');
+  await expect(page.locator('#template-gallery button')).toHaveText(['바탕색만','등록 디자인']);
   await page.locator('summary').filter({hasText:'앞뒤 다르게'}).click();
   await page.locator('#frontTemplate').selectOption('custom-'+id);
   await expect(page.locator('#cover-svg > image')).toHaveCount(1);
-  await expect(page.locator('#template-gallery [data-template="corner"]')).toHaveCount(0);
+  await page.locator('#template-gallery [data-template="plain"]').click();
+  await expect(page.locator('#cover-svg > image')).toHaveCount(0);
   await page.goto('/layout-studio.html',{waitUntil:'domcontentloaded'});
   await expect(page.locator('#bleed')).toHaveValue('5');
   await expect(page.locator('#margin')).toHaveValue('10');
