@@ -66,7 +66,7 @@ function drawText(root,l){
 function guide(root,r,color){if(!r||r.w<=0||r.h<=0)return;root.append(svg('rect',{x:r.x,y:r.y,width:r.w,height:r.h,fill:'none',stroke:color,'stroke-width':.45,'stroke-dasharray':'2 1',class:'guide','pointer-events':'none'}));}
 function draw(){
  const root=$('cover-svg');root.replaceChildren();
- root.setAttribute('viewBox',`0 0 ${g.viewWidth} ${g.totalHeight}`);root.setAttribute('width',g.viewWidth+'mm');root.setAttribute('height',g.totalHeight+'mm');
+ root.setAttribute('viewBox',`0 0 ${g.viewWidth} ${g.totalHeight}`);root.setAttribute('width',g.viewWidth+'mm');root.setAttribute('height',g.totalHeight+'mm');root.style.setProperty('--ratio',g.viewWidth/g.totalHeight);
  for(const face of ['back','front'])if(g.areas[face])drawTemplate(root,state[face+'Template'],face);
  if(g.areas.spine)root.append(svg('rect',{x:g.areas.spine.x,y:0,width:g.areas.spine.w,height:g.totalHeight,fill:state.spineColor}));
  for(const l of orderedLayers(state))if(visibleFace(l.face))(l.type==='image'?drawImage:drawText)(root,l);

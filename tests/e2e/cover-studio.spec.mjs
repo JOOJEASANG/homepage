@@ -167,6 +167,12 @@ test('book quote opens the cover maker with its own size and spine, then attache
  await button.click();
  await expect(frame.locator('#spine-width')).toHaveText('6');
  await expect(frame.locator('#cover-dimensions')).toHaveText('376 × 263 mm (도련 포함)');
+ // 창은 화면을 꽉 채우고, PC에서는 화면 전체가 아니라 양옆 설정만 스크롤된다
+ const view=page.viewportSize();expect(await page.locator('#cover-dialog').boundingBox()).toEqual({x:0,y:0,width:view.width,height:view.height});
+ if(view.width>1100){
+  const fit=await frame.locator('#cover-app').evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect(),stage=box('#cover-stage'),art=box('#cover-svg');return {page:document.documentElement.scrollHeight-innerHeight,app:document.querySelector('#cover-app').scrollHeight-document.querySelector('#cover-app').clientHeight,inside:art.top>=stage.top&&art.bottom<=stage.bottom&&art.left>=stage.left&&art.right<=stage.right,fill:Math.max(art.width/stage.width,art.height/stage.height)};});
+  expect(fit.page).toBe(0);expect(fit.app).toBe(0);expect(fit.inside).toBe(true);expect(fit.fill).toBeGreaterThan(.85);
+ }
  await frame.locator('#layer-text').fill('상반기 자료집');
  await frame.locator('.layer-row').filter({hasText:'부제목'}).locator('.layer-delete').click();
  await frame.locator('#attach-pdf').click();
