@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261226-full"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261226-shapes"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
 <body>
 <header class="studio-header"><a href="index.html" class="brand">그린오피스</a><nav><a href="quote-book.html">책자·제본 견적</a><a href="index.html">홈으로</a></nav></header>
 <main id="cover-app" class="studio-app cover-app">
   <div class="studio-heading">
-    <div class="studio-title"><h1>책자 표지 만들기</h1><p>디자인을 고르거나 직접 만든 표지를 올리면 인쇄용 PDF로 만들어 드립니다.</p></div>
+    <div class="studio-title"><h1>책자 표지 만들기</h1><p>모양, 글자, 사진을 놓아 꾸미거나 직접 만든 표지를 올리면 인쇄용 PDF로 만들어 드립니다.</p></div>
     <div class="actions">
       <button id="undo" type="button">실행 취소</button><button id="redo" type="button">다시 실행</button>
       <button id="save-project" type="button">편집 저장</button><label class="button">불러오기<input id="load-project" class="visually-hidden" type="file" accept=".json,application/json"></label>
@@ -13,7 +13,7 @@
   </div>
   <p id="studio-status" class="status" role="status" aria-live="polite"></p>
   <div class="studio-grid">
-    <aside class="studio-panel" aria-label="규격과 디자인">
+    <aside class="studio-panel" aria-label="규격과 넣을 항목">
       <h2>1. 제본과 크기</h2>
       <label>표지 구성<select id="mode">
         <option value="spread">무선제본 (책등 포함)</option><option value="fold">중철제본 (책등 없음)</option>
@@ -31,39 +31,57 @@
           <label>책등 방식<select id="spineMode"><option value="auto">자동 계산</option><option value="manual">직접 입력</option></select></label><label>책등 두께(mm)<input id="manualSpine" type="number" min="0" max="200" step=".01"></label>
         </details>
       </section>
-      <h2><span id="design-step">3</span>. 표지 디자인</h2>
-      <div id="template-groups" class="template-groups" role="group" aria-label="디자인 종류"></div>
-      <div id="template-gallery" class="template-gallery" tabindex="0" role="group" aria-label="표지 디자인 목록"></div>
+      <h2><span id="design-step">3</span>. 표지에 넣기</h2>
+      <label id="add-face-label">넣을 위치<select id="add-face"><option value="front">앞표지</option><option value="back">뒷표지</option><option value="spine">책등</option></select></label>
+      <div class="add-buttons"><button id="add-text" type="button">글자 넣기</button><label class="button" id="add-image-label">사진·로고 올리기<input id="add-image" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label></div>
+      <strong class="sub-title">모양과 장식</strong><p class="muted">누르면 표지에 들어갑니다. 면 장식은 가장자리에, 제목 틀은 제목 자리에 바로 놓입니다.</p>
+      <div id="shape-groups" class="template-groups" role="group" aria-label="모양 종류"></div>
+      <div id="shape-gallery" class="template-gallery shape-gallery" tabindex="0" role="group" aria-label="모양 목록"></div>
+      <details><summary>바탕색 바꾸기</summary>
+        <div class="field-grid"><label id="front-color-label">앞표지<input id="frontColor" type="color"></label><label id="back-color-label">뒷표지<input id="backColor" type="color"></label><label id="spine-design-label">책등<input id="spineColor" type="color"></label></div>
+      </details>
+      <section id="registered-designs" hidden><strong class="sub-title">매장 추천 바탕 디자인</strong>
+        <div id="template-gallery" class="template-gallery" role="group" aria-label="바탕 디자인 목록"></div>
+        <details><summary>앞뒤 다르게 고르기</summary><label id="front-design-label">앞표지<select id="frontTemplate"></select></label><label id="back-design-label">뒷표지<select id="backTemplate"></select></label></details>
+      </section>
       <div class="own-cover"><strong>직접 만든 표지가 있으세요?</strong><p>PDF나 사진 파일을 올리면 크기를 보고 앞표지, 뒷표지, 펼친 표지 자리에 맞춰 놓습니다. 앞뒤 파일이 따로면 놓을 위치를 골라 하나씩 올려 주세요.</p>
         <label id="own-face-label">놓을 위치<select id="own-face"><option value="auto">자동</option><option value="front">앞표지</option><option value="back">뒷표지</option><option value="all">앞뒤 전체 (펼친 표지)</option></select></label>
         <label class="button">내 표지 파일 올리기<input id="own-cover" class="visually-hidden" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"></label>
         <p class="copyright-note">올리신 파일의 글꼴·사진·그림 저작권은 고객님이 직접 확인해 주세요. 그린오피스는 저작권 책임을 지지 않습니다.</p></div>
-      <details><summary>앞뒤 다르게, 책등 색 바꾸기</summary>
-        <label id="front-design-label">앞표지<select id="frontTemplate"></select></label><label id="back-design-label">뒷표지<select id="backTemplate"></select></label><label id="spine-design-label">책등 배경색<input id="spineColor" type="color"></label>
-      </details>
       <details><summary>인쇄 여백</summary>
         <div class="field-grid"><label>도련(mm)<input id="bleed" type="number" min="0" max="10" step=".5"></label><label>안전 여백(mm)<input id="margin" type="number" min="0" max="30" step=".5"></label></div>
       </details>
     </aside>
     <section class="studio-workspace" aria-label="표지 미리보기">
       <div class="workspace-toolbar"><strong id="cover-mode-name"></strong><span id="cover-dimensions" aria-live="polite"></span></div>
-      <div id="cover-stage" class="stage"><svg id="cover-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="표지 배치"></svg></div>
+      <div id="cover-stage" class="stage"><svg id="cover-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="표지 배치" tabindex="-1"></svg></div>
+      <div id="quick-bar" class="quick-bar" role="group" aria-label="선택한 항목"><button id="copy-layer" type="button">복사</button><button type="button" data-to="front" data-order="1">맨 앞</button><button type="button" data-to="up" data-order="1">앞으로</button><button type="button" data-to="down" data-order="-1">뒤로</button><button type="button" data-to="back" data-order="-1">맨 뒤</button><button id="remove-text" type="button" class="danger">삭제</button><button id="edit-jump" type="button">색·크기 바꾸기</button></div>
       <div class="legend"><span><i class="red"></i> 잘리는 선</span><span><i class="green"></i> 글자 안전선</span><span id="spine-legend"><i class="blue"></i> 책등 경계</span><label class="check"><input id="show-guides" type="checkbox" checked> 안내선 보기</label></div>
       <p id="cover-warning" class="warning" role="status"></p>
-      <p class="muted">글자와 사진은 끌어서 옮길 수 있고, 가운데 가까이 가면 자석처럼 붙습니다. 안내선은 인쇄되지 않습니다.</p>
+      <p class="muted">끌어서 옮기고, 모서리 점으로 크기를 바꾸고, 모양은 바깥쪽 점으로 돌립니다. 안내선과 점은 인쇄되지 않습니다.<span class="desktop-tip"> 키보드 방향키로 조금씩 옮기고, Ctrl+D로 복사, Delete로 삭제할 수 있습니다.</span></p>
     </section>
-    <aside class="studio-panel" aria-label="글자와 사진">
-      <h2><span id="content-step">4</span>. 글자와 사진</h2>
-      <label id="add-face-label">넣을 위치<select id="add-face"><option value="front">앞표지</option><option value="back">뒷표지</option><option value="spine">책등</option></select></label>
-      <div class="add-buttons"><button id="add-text" type="button">글자 넣기</button><label class="button" id="add-image-label">사진·로고 올리기<input id="add-image" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label></div>
+    <aside id="content-panel" class="studio-panel" aria-label="선택한 항목 꾸미기">
+      <h2><span id="content-step">4</span>. 선택한 항목 꾸미기</h2>
       <div id="layer-list" class="layer-list"></div>
+      <p id="layer-empty" class="layer-empty" hidden>표지에서 글자, 사진, 모양을 누르면 여기에서 색과 크기를 바꿀 수 있습니다.</p>
       <div id="layer-editor">
         <div id="layer-align" class="layer-align" role="group" aria-labelledby="align-title"><strong id="align-title">앞표지 안에서 맞추기</strong><div class="layer-align-buttons"><button type="button" data-axis="x" data-to="start" aria-pressed="false">왼쪽</button><button type="button" data-axis="x" data-to="center" aria-pressed="false">가운데</button><button type="button" data-axis="x" data-to="end" aria-pressed="false">오른쪽</button><button type="button" data-axis="y" data-to="start" aria-pressed="false">위</button><button type="button" data-axis="y" data-to="center" aria-pressed="false">중간</button><button type="button" data-axis="y" data-to="end" aria-pressed="false">아래</button></div><label class="check"><input id="snap-center" type="checkbox" checked> 끌 때 중앙에 자석처럼 붙기</label></div>
         <button id="align-all" type="button" class="align-all" hidden>앞표지 글자 모두 가운데로</button>
         <div id="text-editor"><label id="writing-control">책등 글씨 방향<select id="layer-writing"><option value="vertical">세로쓰기 (한 글자씩)</option><option value="rotated">눕혀쓰기 (90° 회전)</option></select></label><label>내용<textarea id="layer-text" rows="3"></textarea></label>
           <div class="field-grid"><label>글꼴<select id="layer-font"><option value="sans">고딕체</option><option value="serif">명조체</option></select></label>
-          <label>크기(pt)<input id="layer-size" type="number" min="4" max="120" step=".5"></label><label>글자색<input id="layer-color" type="color"></label></div>
+          <label>크기(pt)<input id="layer-size" type="number" min="4" max="120" step=".5"></label></div>
           <div class="field-grid"><label>줄 간격<input id="layer-lineHeight" type="number" min=".8" max="3" step=".05"></label><label class="check"><input id="layer-bold" type="checkbox"> 굵게</label></div>
+        </div>
+        <div id="color-editor"><strong class="sub-title">색상</strong><div id="color-swatches" class="color-swatches" role="group" aria-label="색상 고르기"></div><label class="color-line">다른 색 고르기<input id="layer-color" type="color"></label></div>
+        <div id="shape-editor">
+          <div id="second-color" class="color-line"><label for="shape-color2">두 번째 색</label><input id="shape-color2" type="color"><button id="shape-color2-auto" type="button">자동</button></div>
+          <label>크기<input id="shape-size" type="range" min="3" max="400" step="1"></label>
+          <div class="field-grid"><label>가로(mm)<input id="shape-width" type="number" min="1" max="1200" step="any"></label><label>세로(mm)<input id="shape-height" type="number" min=".5" max="1200" step="any"></label></div>
+          <label>돌리기<input id="shape-rotate" type="range" min="-180" max="180" step="1"></label>
+          <div class="field-grid"><label>각도(°)<input id="shape-angle" type="number" min="-180" max="180" step="1"></label><button id="shape-turn" type="button">90° 돌리기</button></div>
+          <button id="shape-flip" type="button" class="wide" aria-pressed="false">좌우 뒤집기</button>
+          <label id="shape-weight-label">선 굵기<input id="shape-weight" type="range" min=".3" max="4" step=".1"></label>
+          <label id="shape-face-label">놓인 위치<select id="shape-face"><option value="front">앞표지</option><option value="back">뒷표지</option><option value="spine">책등</option></select></label>
         </div>
         <div id="image-editor"><label id="image-face-label">사진 위치<select id="image-face"><option value="front">앞표지</option><option value="back">뒷표지</option><option value="all">앞뒤 전체 (책등 포함)</option></select></label>
           <label>크기<input id="image-width" type="range" min="5" max="400" step="1"></label><p id="image-info" class="muted"></p>
@@ -71,9 +89,8 @@
         </div>
         <div class="field-grid"><label>가로 위치(%)<input id="layer-x" type="number" min="0" max="100" step=".1"></label><label>세로 위치(%)<input id="layer-y" type="number" min="0" max="100" step=".1"></label></div>
         <div id="layer-move" class="layer-move" role="group" aria-label="선택한 항목 조금씩 옮기기"><span class="muted">조금씩 옮기기 (0.5mm)</span><div class="layer-move-buttons"><button type="button" data-dx="-1" data-dy="0" aria-label="왼쪽 이동">←</button><button type="button" data-dx="0" data-dy="-1" aria-label="위쪽 이동">↑</button><button type="button" data-dx="0" data-dy="1" aria-label="아래쪽 이동">↓</button><button type="button" data-dx="1" data-dy="0" aria-label="오른쪽 이동">→</button></div></div>
-        <button id="remove-text" type="button" class="danger">선택한 항목 삭제</button>
       </div>
       <p class="muted">올린 사진은 이 브라우저 안에서만 쓰이며, 주문을 접수할 때 표지 PDF로 전달됩니다.</p>
     </aside>
   </div>
-</main><script type="module" src="assets/js/pages/print-studio/cover.js?v=11"></script></body></html>
+</main><script type="module" src="assets/js/pages/print-studio/cover.js?v=13"></script></body></html>

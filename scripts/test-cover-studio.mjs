@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {MODES,SAMPLE_TEXTS,defaultCover,coverGeometry,normalizeCover,mergePapers,spineFromSections,fillPlacement,imageBox,imageDpi,coverFileName,ownFaces,ownPlacement,ownSpineGap,coversArea} from '../assets/js/pages/print-studio/cover-model.js';
 import {textRuns} from '../assets/js/pages/print-studio/cover-text.js';
-import {parsePath} from '../assets/js/pages/print-studio/cover-export.js';
+import {SHAPES,SHAPE_GROUPS,newShape,shapePaths,shapeBox,shapeThumbnail,edgePlacement,wrapPlacement,softColor,pathData} from '../assets/js/pages/print-studio/cover-shapes.js';
 import {jpegOrientation,toBase64,fromBase64} from '../assets/js/pages/print-studio/cover-image.js';
-const s=defaultCover();
+const s=defaultCover(),byId=id=>s.layers.find(l=>l.id===id);
 assert.equal(coverGeometry(s).sheets,100);
 assert.equal(coverGeometry(s).spine,10);
 assert.equal(coverGeometry(s).totalWidth,436);
@@ -67,26 +67,48 @@ assert.equal(normalizeCover({...s,layers:[{...photo,own:true}]}).layers[0].own,t
  }
 }
 
-// 기본 디자인: 쉰 가지. 인쇄용으로 풀 수 있는 도형이고, 책 크기가 달라도 원은 원이다
-const {TEMPLATES}=await import('../assets/js/pages/print-studio/cover-model.js'),{BUILTIN_NAMES}=await import('../assets/js/pages/print-studio/settings-model.js'),{designShapes}=await import('../assets/js/pages/print-studio/cover-designs.js');
-assert.deepEqual(TEMPLATES,['plain',...Object.keys(BUILTIN_NAMES)]);assert.equal(TEMPLATES.length,51);assert.equal(TEMPLATES.includes('frame'),false);assert.deepEqual(designShapes('plain','front',210,297),[]);
-for(const id of Object.keys(BUILTIN_NAMES))for(const face of ['front','back'])for(const [w,h] of [[210,297],[297,210],[148,210],[30,482],[482,30]]){
- const shapes=designShapes(id,face,w,h);assert.ok(shapes.length,id);
- for(const shape of shapes){assert.match(shape.fill||shape.stroke,/^#[0-9a-f]{6}$/);assert.ok(parsePath(shape.d).every(c=>c.slice(1).every(Number.isFinite)),id);assert.doesNotMatch(shape.d,/e|NaN/);assert.ok(!shape.stroke||shape.width>0);}
+// 모양 모음: 이름이 겹치지 않고, 어떤 크기·각도로 놓아도 좌표가 유한하며, 상자가 놓은 크기와 맞는다
+{
+ const {TEMPLATES,MAX_LAYERS}=await import('../assets/js/pages/print-studio/cover-model.js'),r=g.rects.front,close=(a,b,d,m)=>assert.ok(Math.abs(a-b)<=d,`${m}: ${a} ≠ ${b}`);
+ assert.deepEqual(TEMPLATES,['plain']);assert.deepEqual([s.frontTemplate,s.backTemplate],['plain','plain']);
+ const ids=Object.keys(SHAPES);assert.ok(ids.length>=100);assert.deepEqual(Object.values(SHAPE_GROUPS).flat(),ids);assert.equal(new Set(ids.map(id=>SHAPES[id].name)).size,ids.length);
+ assert.equal(new Set(ids.map(id=>JSON.stringify(SHAPES[id].parts))).size,ids.length);
+ for(const id of ids){
+  assert.match(SHAPES[id].color,/^#[0-9a-f]{6}$/);assert.doesNotMatch(shapeThumbnail(id),/NaN|undefined/);
+  const l=newShape('a',id,'front');assert.deepEqual(normalizeCover({...s,layers:[l]}).layers[0],{...l});
+  for(const change of [{},{rotate:37,flip:true},{width:5,height:200},{width:300,height:1}])for(const p of shapePaths({...l,...change},r)){assert.match(p.color,/^#[0-9a-f]{6}$/);assert.ok(p.width>=0);assert.doesNotMatch(pathData(p.path),/NaN|e/);assert.equal(p.path[0][0],'M');}
+  const b=shapeBox(l,r);close(b.x+b.w/2,r.x+r.w/2,l.width*.2,id);assert.ok(b.w<=l.width*1.2+1&&b.h<=l.height*1.2+1.5,id);
+ }
+ const sq={...newShape('a','square','front'),width:40,height:20},c={x:r.x+r.w/2,y:r.y+r.h/2},box=l=>{const b=shapeBox(l,r);return [b.x-c.x,b.y-c.y,b.w,b.h];};
+ box(sq).forEach((v,i)=>close(v,[-20,-10,40,20][i],1e-9,'square'));box({...sq,rotate:90}).forEach((v,i)=>close(v,[-10,-20,20,40][i],1e-9,'turned'));
+ // 뒤집으면 좌우만 바뀌고, 늘여도 선 굵기는 그대로다
+ const tri={...newShape('a','righttriangle','front'),width:10,height:10},first=l=>shapePaths(l,r)[0].path[0].slice(1);close(first(tri)[0],c.x-5,1e-9,'flip');close(first({...tri,flip:true})[0],c.x+5,1e-9,'flip');close(first({...tri,flip:true})[1],c.y-5,1e-9,'flip');
+ const line=newShape('a','line','front'),thick=l=>shapePaths(l,r)[0].width;close(thick({...line,width:line.width*2}),thick(line),1e-9,'line');close(thick({...line,weight:2}),thick(line)*2,1e-9,'weight');
+ // 면 장식은 어떤 크기의 면에서도 도련 끝에 딱 붙고, 뒷표지에서는 좌우가 뒤집힌다
+ for(const [w,h] of [[210,297],[148,210],[297,210]])for(const face of ['front','back'])for(const id of ids.filter(id=>SHAPES[id].at)){
+  const geo=coverGeometry({...s,size:'CUSTOM',width:w,height:h}),a=geo.areas[face],p=edgePlacement(id,a,face==='back'),{at:[ax,ay],fill=''}=SHAPES[id],x=face==='back'?1-ax:ax,m=[id,face,w].join();
+  assert.equal(p.flip,face==='back');assert.ok(p.width<=a.w+1e-9&&p.height<=a.h+1e-9,m);
+  if(x===0||fill.includes('w'))close(p.cx-p.width/2,a.x,1e-9,m);if(x===1||fill.includes('w'))close(p.cx+p.width/2,a.x+a.w,1e-9,m);if(ay===1||fill.includes('h'))close(p.cy+p.height/2,a.y+a.h,1e-9,m);if(ay===0||fill.includes('h'))close(p.cy-p.height/2,a.y,1e-9,m);
+ }
+ // 제목 틀은 글자를 한가운데에 두고 면 안에 들어온다
+ for(const id of ids.filter(id=>SHAPES[id].wrap)){const b={x:50,y:80,w:90,h:40},p=wrapPlacement(id,b,g.rects.front,10);close(p.cx,95,1e-9,id);close(p.cy,100,1e-9,id);assert.ok(p.width>b.w&&p.width<=190,id);assert.ok(SHAPES[id].wrap==='title'||p.height>b.h+20,id);}
+ // 두 번째 색은 따로 고르지 않으면 기본 색을 옅게 쓴다
+ const colors=l=>new Set(shapePaths(l,r).map(p=>p.color)),flower={...newShape('a','flower','front'),color:'#336699'};assert.deepEqual([...colors(flower)],['#336699',softColor('#336699')]);assert.deepEqual([...colors({...flower,color2:'#ff0000'})],['#336699','#ff0000']);
+ // 편집 파일: 모르는 모양은 버리고, 잘못된 값은 막고, 각도와 색은 바로잡는다
+ const load=l=>normalizeCover({...s,layers:[l]}).layers;assert.deepEqual(load({...sq,shape:'none'}),[]);assert.deepEqual(load({...sq,shape:'constructor'}),[]);assert.throws(()=>load({...sq,width:'x'}),/모양 가로/);
+ assert.equal(load({...sq,rotate:270})[0].rotate,-90);assert.equal(load({...sq,color:'red'})[0].color,SHAPES.square.color);assert.equal(load({...sq,color2:'url(x)'})[0].color2,'');assert.equal(load({...sq,face:'all'})[0].face,'front');
+ assert.throws(()=>normalizeCover({...s,layers:Array(MAX_LAYERS+1).fill(sq)}),/지원/);
+ // 순서: 새 파일은 저장한 그대로, 예전 파일은 전체 사진 → 면 사진 → 글자
+ const text=byId('title'),mix=[text,{...photo,id:'f',face:'front'},photo],order=o=>normalizeCover({...s,ordered:o,layers:mix}).layers.map(l=>l.id);assert.deepEqual(order(true),[text.id,'f','p']);assert.deepEqual(order(undefined),['p','f',text.id]);
+ assert.equal(normalizeCover({...s,frontTemplate:'corner'}).frontTemplate,'plain');assert.equal(normalizeCover({...s,frontColor:'#123456',backColor:'x'}).frontColor,'#123456');assert.equal(normalizeCover({...s,backColor:'x'}).backColor,'#ffffff');
 }
-assert.equal(new Set(Object.keys(BUILTIN_NAMES).map(id=>JSON.stringify(designShapes(id,'front',210,297)))).size,50);assert.equal(new Set(Object.values(BUILTIN_NAMES)).size,50);
-for(const [w,h] of [[210,297],[297,210]]){const p=parsePath(designShapes('rings','front',w,h)[0].d).slice(1,5).map(c=>c.slice(-2)),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);assert.ok(Math.abs((Math.max(...xs)-Math.min(...xs))-(Math.max(...ys)-Math.min(...ys)))<.01);}
-assert.equal(normalizeCover({...s,frontTemplate:'frame'}).frontTemplate,'plain');
 
 // 글자 배치
-const spine=textRuns({...s.layers[2],text:'가나 다'},g.spineRect);assert.deepEqual(spine.runs.map(r=>r.text),['가','나',' ','다']);assert.equal(spine.rotate,0);assert.ok(spine.runs.every(r=>r.x===218));
-assert.equal(textRuns({...s.layers[2],writing:'rotated'},g.spineRect).rotate,90);
-assert.equal(textRuns({...s.layers[0],text:'가\n나'},g.front).runs.length,2);
-assert.ok(SAMPLE_TEXTS.includes(s.layers[0].text));
+const spine=textRuns({...byId('spine'),text:'가나 다'},g.spineRect);assert.deepEqual(spine.runs.map(r=>r.text),['가','나',' ','다']);assert.equal(spine.rotate,0);assert.ok(spine.runs.every(r=>r.x===218));
+assert.equal(textRuns({...byId('spine'),writing:'rotated'},g.spineRect).rotate,90);
+assert.equal(textRuns({...byId('title'),text:'가\n나'},g.front).runs.length,2);
+assert.ok(SAMPLE_TEXTS.includes(byId('title').text));
 
-assert.deepEqual(parsePath('M0 0H10V5Z').map(c=>c[0]),['M','L','L','Z']);
-const curve=parsePath('M0 215Q46 179 113 230T210 220');assert.deepEqual(curve.map(c=>c[0]),['M','C','C']);assert.ok(Math.abs(curve[2][1]-(113+2/3*(180-113)))<1e-9);
-assert.throws(()=>parsePath('M0 0A1 1 0 0 0 1 1'),/지원하지/);
 const exif=o=>Uint8Array.from([255,216,255,225,0,34,69,120,105,102,0,0,77,77,0,42,0,0,0,8,0,1,1,18,0,3,0,0,0,1,0,o,0,0,0,0,0,0,0,0]);
 assert.equal(jpegOrientation(exif(6)),6);assert.equal(jpegOrientation(exif(1)),1);assert.equal(jpegOrientation(Uint8Array.from([255,216,255,219,0,4,0,0,0,0,0,0])),1);assert.equal(jpegOrientation(exif(6).slice(0,20)),1);
 const bytes=Uint8Array.from({length:70000},(_,i)=>i%256);assert.deepEqual(fromBase64(toBase64(bytes)),bytes);
