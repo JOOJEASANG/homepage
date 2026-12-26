@@ -655,6 +655,13 @@ html[data-ui-refresh="1"] :is(button,a):focus-visible {outline-color:#147d54;}
 .studio-dialog-close { min-height: 44px; padding: 0 16px; border: 1px solid #b9c4cc; border-radius: 10px; background: #fff; font-size: 16px; font-weight: 700; }
 .studio-dialog iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 .studio-dialog iframe[hidden] { display: none; }
+/* 표지 만들기는 화면 전체를 씁니다. */
+#cover-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+@media (min-width: 1101px) {
+  /* 제목과 닫기를 편집 화면의 버튼 줄에 겹쳐 한 줄로 보이게 합니다. */
+  #cover-dialog .studio-dialog-header { position: absolute; inset: 0 0 auto; z-index: 1; box-sizing: border-box; height: 60px; padding-block: 0; border: 0; background: none; pointer-events: none; }
+  #cover-dialog .studio-dialog-close { pointer-events: auto; }
+}
 @media (max-width: 640px) {
   .cover-maker { flex-direction: column; align-items: stretch; }
   .studio-dialog { width: 100vw; height: 100dvh; border-radius: 0; }

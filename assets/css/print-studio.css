@@ -103,3 +103,20 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 
 /* 면 안에서 맞추기 */
 .layer-align{display:grid;gap:6px;margin:10px 0 8px}.layer-align-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.layer-align-buttons button{min-height:40px;padding:6px 4px;font-size:15px}.layer-align-buttons button[aria-pressed=true]{border-color:#147d54;background:#dff0e6;color:#0f6342}.align-all{width:100%;margin:0 0 10px}
+
+/* PC에서는 화면을 꽉 채우고, 양옆 설정만 따로 스크롤합니다. 미리보기는 남는 공간에 맞춰 커집니다. */
+@media screen and (min-width:1101px){.studio-embedded .cover-app .studio-heading{min-height:60px;margin-bottom:12px;padding:8px 100px 8px 16px;background:#fff}.studio-embedded .cover-app .actions{padding-right:12px;border-right:1px solid #e2e7eb}}
+@media screen and (min-width:1101px) and (min-height:480px){
+ body:has(>.cover-app){display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+ .studio-app.cover-app{flex:1;display:flex;flex-direction:column;min-height:0;padding-bottom:12px}
+ .cover-app .studio-heading,.cover-app>.status{flex:none}.cover-app .studio-heading{margin-bottom:12px}
+ .cover-app .studio-grid{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+ .cover-app .studio-panel{overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+ .cover-app .studio-workspace,.studio-embedded .cover-app .studio-workspace{position:static;align-self:stretch;display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+ .cover-app .studio-workspace>:not(.stage){flex:none}
+ .cover-app .studio-workspace{padding:14px 18px}.cover-app .workspace-toolbar{margin-bottom:8px}.cover-app .studio-workspace .legend{margin:8px 0 0}.cover-app .studio-workspace .legend .check{min-height:0}
+ .cover-app .studio-workspace .stage{flex:1;min-height:200px;overflow:hidden;container-type:size}
+ .cover-app .studio-workspace .stage>svg{width:min(100cqw,100cqh*var(--ratio,1.44));height:auto;max-width:none;max-height:none;aspect-ratio:var(--ratio,1.44)}
+}
+/* 태블릿에서도 설정을 내리는 동안 미리보기가 보이게 합니다. */
+@media screen and (min-width:641px) and (max-width:1100px){.cover-app .studio-workspace{position:sticky;top:12px;align-self:start}.studio-embedded .cover-app .studio-workspace{top:76px}}
