@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {MODES,SAMPLE_TEXTS,defaultCover,coverGeometry,normalizeCover,mergePapers,spineFromSections,fillPlacement,imageBox,imageDpi,coverFileName,ownFaces,ownPlacement,ownSpineGap,coversArea} from '../assets/js/pages/print-studio/cover-model.js';
 import {textRuns} from '../assets/js/pages/print-studio/cover-text.js';
-import {SHAPES,SHAPE_GROUPS,newShape,shapePaths,shapeBox,shapeThumbnail,softColor,pathData} from '../assets/js/pages/print-studio/cover-shapes.js';
+import {SHAPES,SHAPE_GROUPS,newShape,shapePaths,shapeBox,shapeThumbnail,edgePlacement,wrapPlacement,softColor,pathData} from '../assets/js/pages/print-studio/cover-shapes.js';
 import {jpegOrientation,toBase64,fromBase64} from '../assets/js/pages/print-studio/cover-image.js';
 const s=defaultCover(),byId=id=>s.layers.find(l=>l.id===id);
 assert.equal(coverGeometry(s).sheets,100);
@@ -84,6 +84,14 @@ assert.equal(normalizeCover({...s,layers:[{...photo,own:true}]}).layers[0].own,t
  // 뒤집으면 좌우만 바뀌고, 늘여도 선 굵기는 그대로다
  const tri={...newShape('a','righttriangle','front'),width:10,height:10},first=l=>shapePaths(l,r)[0].path[0].slice(1);close(first(tri)[0],c.x-5,1e-9,'flip');close(first({...tri,flip:true})[0],c.x+5,1e-9,'flip');close(first({...tri,flip:true})[1],c.y-5,1e-9,'flip');
  const line=newShape('a','line','front'),thick=l=>shapePaths(l,r)[0].width;close(thick({...line,width:line.width*2}),thick(line),1e-9,'line');close(thick({...line,weight:2}),thick(line)*2,1e-9,'weight');
+ // 면 장식은 어떤 크기의 면에서도 도련 끝에 딱 붙고, 뒷표지에서는 좌우가 뒤집힌다
+ for(const [w,h] of [[210,297],[148,210],[297,210]])for(const face of ['front','back'])for(const id of ids.filter(id=>SHAPES[id].at)){
+  const geo=coverGeometry({...s,size:'CUSTOM',width:w,height:h}),a=geo.areas[face],p=edgePlacement(id,a,face==='back'),{at:[ax,ay],fill=''}=SHAPES[id],x=face==='back'?1-ax:ax,m=[id,face,w].join();
+  assert.equal(p.flip,face==='back');assert.ok(p.width<=a.w+1e-9&&p.height<=a.h+1e-9,m);
+  if(x===0||fill.includes('w'))close(p.cx-p.width/2,a.x,1e-9,m);if(x===1||fill.includes('w'))close(p.cx+p.width/2,a.x+a.w,1e-9,m);if(ay===1||fill.includes('h'))close(p.cy+p.height/2,a.y+a.h,1e-9,m);if(ay===0||fill.includes('h'))close(p.cy-p.height/2,a.y,1e-9,m);
+ }
+ // 제목 틀은 글자를 한가운데에 두고 면 안에 들어온다
+ for(const id of ids.filter(id=>SHAPES[id].wrap)){const b={x:50,y:80,w:90,h:40},p=wrapPlacement(id,b,g.rects.front,10);close(p.cx,95,1e-9,id);close(p.cy,100,1e-9,id);assert.ok(p.width>b.w&&p.width<=190,id);assert.ok(SHAPES[id].wrap==='title'||p.height>b.h+20,id);}
  // 두 번째 색은 따로 고르지 않으면 기본 색을 옅게 쓴다
  const colors=l=>new Set(shapePaths(l,r).map(p=>p.color)),flower={...newShape('a','flower','front'),color:'#336699'};assert.deepEqual([...colors(flower)],['#336699',softColor('#336699')]);assert.deepEqual([...colors({...flower,color2:'#ff0000'})],['#336699','#ff0000']);
  // 편집 파일: 모르는 모양은 버리고, 잘못된 값은 막고, 각도와 색은 바로잡는다

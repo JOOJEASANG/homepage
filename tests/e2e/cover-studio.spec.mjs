@@ -212,7 +212,7 @@ test('shapes are placed, resized, turned, copied, recoloured, reordered and prin
  const pull=async(handle,dx,dy)=>{await page.locator('#cover-svg').scrollIntoViewIfNeeded();const b=await handle.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx/2,y+dy/2);await page.mouse.move(x+dx,y+dy);await page.mouse.up();};
  const corner=page.locator('[data-handle="size"][data-x="1"][data-y="1"]'),undo=page.locator('#undo');
  // 완성된 디자인 대신 모양을 고릅니다. 매장이 등록한 디자인이 없으면 그 칸은 보이지 않습니다.
- await expect(page.locator('#shape-groups button')).toHaveText(['꽃·잎','도형','선','무늬','아이콘']);await expect(page.locator('#registered-designs')).toBeHidden();
+ await expect(page.locator('#shape-groups button')).toHaveText(['면 장식','제목 틀','라인 그림','꽃·잎','도형','선','무늬']);await expect(page.locator('#registered-designs')).toBeHidden();
  // 넣으면 바로 선택되고 글자 아래에 놓입니다.
  await add('꽃·잎','flower');await expect(shapes).toHaveCount(1);expect((await order()).at(-1)).toBe('title');await expect(page.locator('#shape-editor')).toBeVisible();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 꽃');
  // 모서리로 크기를 바꾸면 비율과 반대쪽 모서리를 지킵니다.
@@ -237,18 +237,22 @@ test('shapes are placed, resized, turned, copied, recoloured, reordered and prin
  await page.locator('#layer-text').fill('꾸민 표지');const size=await value('#layer-size');await pull(corner,40,10);expect(await value('#layer-size')).toBeGreaterThan(size);
  // 테두리는 면 크기에 맞고 안쪽 글자를 가리지 않으며, 언덕은 바닥 도련까지 닿습니다.
  await add('선','frame');expect(await value('#shape-width')).toBe(196);await page.locator('#cover-svg').scrollIntoViewIfNeeded();await page.locator('#cover-svg [data-layer="title"]').click();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 꾸민 표지');
- await add('무늬','hills');expect(await shapes.last().locator('path').last().evaluate(n=>{const b=n.getBBox();return b.y+b.height;})).toBeCloseTo(303,1);
+ // 제목 틀은 제목과 부제목을 감싸는 자리에 놓입니다.
+ await add('제목 틀','tthin');const gap=await page.locator('.art-shape').evaluateAll(n=>{const f=n.at(-1).querySelector('path').getBBox(),b=['title','subtitle'].map(id=>{const t=document.querySelector(`#cover-svg [data-layer="${id}"]`),s=Number(t.getAttribute('font-size')),y=Number(t.querySelector('tspan').getAttribute('y'))-.3555*s,x=t.getBBox();return {top:y-.46*s,bottom:y+.46*s,left:x.x,right:x.x+x.width};});return [Math.min(...b.map(v=>v.top))-f.y,f.y+f.height-Math.max(...b.map(v=>v.bottom)),Math.min(...b.map(v=>v.left))-f.x,f.x+f.width-Math.max(...b.map(v=>v.right))];});
+ expect(Math.abs(gap[0]-gap[1])).toBeLessThan(.3);expect(gap[0]).toBeGreaterThan(12);expect(Math.min(gap[2],gap[3])).toBeGreaterThan(5);await page.locator('#remove-text').click();
+ await add('면 장식','hills');expect(await shapes.last().locator('path').last().evaluate(n=>{const b=n.getBBox();return b.y+b.height;})).toBeCloseTo(303,1);
  const warning=page.locator('#cover-warning');await expect(warning).not.toContainText('잘리는 선');
  // 재단선에서 딱 끝나는 모양은 흰 줄이 남을 수 있어 알리고, 자석으로 도련 끝에 붙이면 사라집니다.
  await add('도형','square');await page.locator('#shape-size').fill('60');await page.locator('#layer-x').fill('85.7');await page.locator('#layer-x').blur();await expect(warning).toContainText('"사각형" 모양이 잘리는 선');
  await pull(shapes.last(),6*await page.locator('#cover-svg').evaluate(n=>n.getScreenCTM().a),0);await expect(warning).not.toContainText('잘리는 선');await page.locator('#remove-text').click();
  // 앞표지에서 뒷표지로 끌면 뒷표지 항목이 되고, 빈 곳을 누르면 선택이 풀립니다.
- await add('아이콘','book');const papers=await page.locator('.art-paper').evaluateAll(n=>n.map(x=>{const b=x.getBoundingClientRect();return {face:x.dataset.face,x:b.x,w:b.width};})),front=papers.find(p=>p.face==='front'),back=papers.find(p=>p.face==='back');
+ await add('라인 그림','butterfly');const papers=await page.locator('.art-paper').evaluateAll(n=>n.map(x=>{const b=x.getBoundingClientRect();return {face:x.dataset.face,x:b.x,w:b.width};})),front=papers.find(p=>p.face==='front'),back=papers.find(p=>p.face==='back');
  await expect(shapes).toHaveCount(5);
- const book=page.locator('.layer-select').filter({hasText:'펼친 책'}),middle=page.locator('#cover-svg .art-shape').last();
- await pull(middle,back.x-front.x,0);await expect(book).toHaveText('뒷표지 · 펼친 책');
+ const book=page.locator('.layer-select').filter({hasText:'나비'}),middle=page.locator('#cover-svg .art-shape').last();
+ await pull(middle,back.x-front.x,0);await expect(book).toHaveText('뒷표지 · 나비');
  await page.locator('#cover-svg').scrollIntoViewIfNeeded();const paper=await page.locator('.art-paper[data-face="back"]').boundingBox();await page.mouse.click(paper.x+paper.width/2,paper.y+paper.height*.12);await expect(page.locator('.selection')).toHaveCount(0);await expect(page.locator('#add-face')).toHaveValue('back');
  // 책등에는 책등 폭에 맞게 작게 들어갑니다.
+ await page.locator('#add-face').selectOption('spine');await add('면 장식','block');expect(await value('#shape-width')).toBe(10);const tall=await value('#shape-height');await page.locator('#remove-text').click();await page.locator('#add-face').selectOption('front');await add('면 장식','block');expect(await value('#shape-height')).toBe(tall);await page.locator('#remove-text').click();
  await page.locator('#add-face').selectOption('spine');await add('도형','star');expect(await value('#shape-width')).toBeLessThanOrEqual(7);
  // 저장했다 불러와도 그대로이고, 손잡이는 인쇄 파일에 들어가지 않습니다.
  await page.locator('.layer-row').filter({hasText:'부제목'}).locator('.layer-delete').click();const draw=()=>page.locator('#cover-svg .art-shape').evaluateAll(n=>n.map(x=>[...x.querySelectorAll('path')].map(p=>p.getAttribute('d')).join()));const drawn=await draw();

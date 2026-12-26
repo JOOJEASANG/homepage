@@ -4,7 +4,7 @@ import {loadCoverFont,loadedFont,missingGlyphs} from './cover-fonts.js';
 import {createCoverPDF} from './cover-export.js';
 import {readCoverImage,toBase64,fromBase64} from './cover-image.js';
 import {readOwnCover} from './cover-own.js';
-import {SHAPES,SHAPE_GROUPS,newShape,shapeBox,shapeCenter,shapePaths,shapeThumbnail,pathData,softColor} from './cover-shapes.js';
+import {SHAPES,SHAPE_GROUPS,newShape,edgePlacement,wrapPlacement,shapeBox,shapeCenter,shapePaths,shapeThumbnail,pathData,softColor} from './cover-shapes.js';
 import {loadStudioSettings} from './settings-client.js';
 import {sendStudioFile} from './handoff.js';
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
@@ -278,18 +278,28 @@ $('show-guides').onchange=render;
 const full=()=>state.layers.length>=MAX_LAYERS&&(msg(`글자, 사진, 모양은 모두 ${MAX_LAYERS}개까지 넣을 수 있습니다.`,true),true);
 /** 새 사진과 모양은 맨 위에 모여 있는 글자들 바로 아래에 넣어 글자를 가리지 않게 합니다. */
 function insertUnderText(l){let i=state.layers.length;while(i&&state.layers[i-1].type==='text')i--;state.layers.splice(i,0,l);}
+/** 면 위쪽에 모인 글자들의 상자. which가 title이면 가장 큰 글자만 잽니다. */
+function titleBox(face,which){
+ const r=g.rects[face],texts=state.layers.filter(l=>l.type==='text'&&l.face===face&&l.text.trim()).sort((a,b)=>b.size-a.size),main=texts[0]&&layerBox(texts[0]);if(!main)return null;
+ let {x,y,w,h}=main;if(which==='all')for(const l of texts.slice(1)){const b=layerBox(l);if(!b||Math.max(y+h,b.y+b.h)-Math.min(y,b.y)>r.h*.3)continue;const x2=Math.max(x+w,b.x+b.w),y2=Math.max(y+h,b.y+b.h);x=Math.min(x,b.x);y=Math.min(y,b.y);w=x2-x;h=y2-y;}
+ return {x,y,w,h};
+}
 function addShape(id,spot){
  if(!g||full())return;
  const face=spot?.face||$('add-face').value,l=newShape(crypto.randomUUID(),id,face),s=SHAPES[id],r=g.rects[face],a=g.areas[face];if(!r||r.w<=0){msg('책등이 없어 책등에는 넣을 수 없습니다.',true);return;}
  change(()=>{
   const scale=w=>{l.height=roundMm(l.height*w/l.width);l.width=roundMm(w);};
-  if(face==='spine')scale(Math.max(1,Math.min(l.width,r.w*.7)));
+  const put=p=>{l.width=roundMm(p.width);l.height=roundMm(p.height);l.flip=!!p.flip;l.x=clamp((p.cx-r.x)/r.w*100);l.y=clamp((p.cy-r.y)/r.h*100);};
+  // 책등에 넣는 색면은 앞표지와 같은 높이로 이어지게 합니다.
+  if(face==='spine'&&s.fill?.includes('w'))put({...edgePlacement(id,g.areas.front),width:a.w,cx:a.x+a.w/2});
+  else if(face==='spine')scale(Math.max(1,Math.min(l.width,r.w*.7)));
   else if(s.page){const gap=g.m*.7;l.width=roundMm(r.w-2*gap);l.height=roundMm(r.h-2*gap);}
-  else if(s.floor){scale(a.w);l.x=clamp((a.x+a.w/2-r.x)/r.w*100);l.y=clamp((a.y+a.h-l.height/2-r.y)/r.h*100);}
+  else if(s.at)put(edgePlacement(id,a,face==='back'));
+  else if(s.wrap&&!spot&&titleBox(face,s.wrap))put(wrapPlacement(id,titleBox(face,s.wrap),r,g.m));
   else{
    scale(Math.min(l.width,(r.w-2*g.m)*.95,r.h*.7*l.width/l.height));
    if(spot){l.x=clamp((spot.x-r.x)/r.w*100);l.y=clamp((spot.y-r.y)/r.h*100);}
-   else{l.y=62;while(state.layers.some(o=>o.type==='shape'&&o.face===face&&Math.abs(o.x-l.x)<1&&Math.abs(o.y-l.y)<1)&&l.x<90){l.x+=4;l.y=clamp(l.y+3);}}
+   else{l.y=s.wrap?36:62;while(state.layers.some(o=>o.type==='shape'&&o.face===face&&Math.abs(o.x-l.x)<1&&Math.abs(o.y-l.y)<1)&&l.x<90){l.x+=4;l.y=clamp(l.y+3);}}
   }
   insertUnderText(l);selected=l.id;
  });
