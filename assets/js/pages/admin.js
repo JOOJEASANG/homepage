@@ -34,6 +34,7 @@ import { plainText, escapeHtml, safeFileUrl, normalizeQuote, parseQuoteItems } f
 bindChatImageViewer();
 import { STAPLE_POSITIONS } from "./quote-book/staple-utils.js";
 import { quoteMemos, memoVersion, mutateQuoteMemo } from "./admin/quote-memos.js?v=1";
+import { fileStatus, needsFile, createChatFileCounts } from "./admin/file-status.js?v=1";
 import { isTrashedQuote, changeQuoteTrash } from "./admin/quote-trash.js?v=1";
 import { monthlyRevenue, renderMonthlyRevenue } from "./admin/monthly-revenue.js?v=20261125-calendar-year";
 
@@ -1141,6 +1142,23 @@ async function listenToQuotes() {
         const getCustomerName = (q) => q?.guestName || q?.ordererName || q?.userName || plainText(usersCache[q.userId]?.name) || '알수없음';
         const getCustomerContactRaw = (q) => q?.guestContactRaw || q?.guestContact || q?.ordererContact || q?.userContact || plainText(usersCache[q.userId]?.contact) || plainText(usersCache[q.userId]?.phone) || '';
         const isEstimateRequest = (q) => q?.requestType === 'estimate';
+        const orderFiles = (q) => (Array.isArray(q?.attachments) ? q.attachments : []).filter(file => safeFileUrl(file?.url));
+        const chatFileCounts = createChatFileCounts({
+            listen: (id, next, fail) => onSnapshot(query(collection(db, `quotes/${id}/messages`), where("type", "==", "file")), snap => {
+                // 연결 전의 빈 결과를 "없음"으로 오해하지 않습니다.
+                if (snap.metadata?.fromCache && snap.empty) return;
+                next(snap.docs.filter(d => d.data().sender === 'customer').length);
+            }, error => { logger.warn('Chat file count failed', id, error); fail(error); }),
+            onChange: id => {
+                const q = quotesCache.find(item => item.id === id);
+                const tag = document.querySelector(`#quote-list-body tr[data-quote-id="${CSS.escape(id)}"] [data-file-status]`);
+                if (q && tag) tag.outerHTML = fileStatusHtml(q);
+            },
+        });
+        function fileStatusHtml(q) {
+            const { text, className, title } = fileStatus(orderFiles(q).length, chatFileCounts.get(q.id), needsFile({ ...q, status: normalizeStatus(q.status) }));
+            return `<span data-file-status class="${className}" title="${title}"><i class="fas fa-paperclip" aria-hidden="true"></i> ${text}</span>`;
+        }
         const getEstimateDisplayStatus = (q) => q?.status === '보류' ? '보류' : q?.estimateStatus === 'completed' ? '견적완료' : '견적요청';
         const isReceivedToday = (q) => { const start = new Date(); start.setHours(0,0,0,0); return (quoteDate(q.createdAt)?.getTime() ?? -Infinity) >= start.getTime(); };
 
@@ -1263,6 +1281,7 @@ async function listenToQuotes() {
             const startIndex = (currentPage - 1) * itemsPerPage;
             const paginatedItems = filteredQuotes.slice(startIndex, startIndex + itemsPerPage);
 
+            chatFileCounts.watch(paginatedItems.map(q => q.id));
             const renderRow = (q) => {
                 const tr = document.createElement('tr');
                 tr.className = `quote-row-clickable ${isPendingCancellation(q) ? 'is-cancel-request' : (q.hasUnreadAdminMessage ? 'is-unread' : '')}`;
@@ -1284,6 +1303,7 @@ async function listenToQuotes() {
                         <span class="row-title" title="${sanitizeHTML(q.orderName)}">${sanitizeHTML(q.orderName || '제목 없음')}</span>
                         <span class="row-tags">
                             <span>${q.productType === 'book' ? '책자/제본' : '디지털출력'}</span>
+                            ${fileStatusHtml(q)}
                             ${isEstimateRequest(q) ? '<span class="is-estimate">견적만</span>' : ''}
                             ${q.hasUnreadAdminMessage ? '<span class="is-message">새 메시지</span>' : ''}
                             ${newQuoteIds.has(q.id) ? '<span class="is-new">새 접수</span>' : ''}
@@ -1683,7 +1703,7 @@ function updateDashboard() {
 
         function detailFilesHtml(quote) {
             const s = sanitizeHTML;
-            const files = (Array.isArray(quote.attachments) ? quote.attachments : []).filter(file => safeFileUrl(file?.url));
+            const files = orderFiles(quote);
             if (!files.length) return '';
             return `
                 <section id="quote-attachments-section" class="detail-section">

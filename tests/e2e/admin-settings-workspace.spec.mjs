@@ -1221,6 +1221,41 @@ test('admin downloads multiple order attachments in one ZIP', async ({ page }) =
   expect(zip.includes(Buffer.from('내지.pdf'))).toBe(true);
 });
 
+test('reception list shows whether the customer sent files at order time or in chat', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    const url='https://firebasestorage.googleapis.com/v0/b/worklist-1e83a.firebasestorage.app/o/fixture-1?alt=media';
+    const order=(id,orderName,extra={})=>({id,receiptNo:'Q-'+id,orderName,createdAt:{toDate:()=>new Date()},status:'접수완료',productType:'print',totalPrice:10000,...extra});
+    window.__fixtureQuotes=[
+      order('both','접수와 대화',{attachments:[{name:'표지.pdf',url,size:11}],productType:'book'}),
+      order('chat','대화로만'),
+      order('none','파일 안 보냄'),
+      order('proof','시안만 있음'),
+      order('done','끝난 주문',{status:'결제완료'}),
+      order('estimate','견적만',{requestType:'estimate'}),
+    ];
+    const file=(id,sender)=>({id,sender,type:'file',fileName:id+'.pdf'});
+    window.__fixtureChatMessages={
+      'quotes/both/messages':[file('b1','customer'),file('b2','admin')],
+      'quotes/chat/messages':[file('c1','customer')],
+      'quotes/none/messages':[],
+      'quotes/proof/messages':[file('p1','admin')],
+    };
+  });
+  await page.goto('/admin.html',{waitUntil:'domcontentloaded'});
+  const tag=id=>page.locator(`#quote-list-body tr[data-quote-id="${id}"] [data-file-status]`);
+  await expect(tag('both')).toHaveText('파일 2개');
+  await expect(tag('both')).toHaveAttribute('title','접수할 때 1개, 대화로 1개');
+  await expect(tag('chat')).toHaveText('파일 1개');
+  for (const id of ['none','proof']) { await expect(tag(id)).toHaveText('파일 없음'); await expect(tag(id)).toHaveClass('is-no-file'); }
+  for (const id of ['done','estimate']) { await expect(tag(id)).toHaveText('파일 없음'); await expect(tag(id)).not.toHaveClass(/is-no-file/); }
+  await expect(tag('none')).toBeVisible();
+  // 고객이 대화로 파일을 보내면 새로고침하지 않아도 바뀝니다.
+  await page.evaluate(()=>{ window.__fixtureChatMessages['quotes/none/messages']=[{id:'late',sender:'customer',type:'file',fileName:'원고.pdf'}]; window.__fixtureSnapshotListeners.forEach(fn=>fn()); });
+  await expect(tag('none')).toHaveText('파일 1개');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
 async function chatFileFixture(page, role) {
   await fixture(page, role, role==='admin');
   await page.route('https://firebasestorage.googleapis.com/v0/b/worklist-1e83a.firebasestorage.app/o/**', route=>route.fulfill({

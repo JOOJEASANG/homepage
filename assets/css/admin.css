@@ -152,6 +152,9 @@ body[data-page="admin"] #statusFilter { width: 150px; flex: none; }
 .row-title { display: block; overflow: hidden; font-size: 16px; font-weight: 700; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
 .row-tags { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 14px; color: var(--ux-muted); }
 .row-tags .is-estimate { color: #1d5fa8; font-weight: 700; }
+.row-tags .is-file { color: var(--ux-brand-dark); font-weight: 700; }
+.row-tags .is-no-file { padding: 0 7px; border-radius: 6px; background: #fde7e4; color: #a01c14; font-weight: 700; }
+.row-tags [data-file-status] { white-space: nowrap; }
 .row-tags .is-message { color: #c2410c; font-weight: 700; }
 .row-tags .is-new { color: var(--ux-brand); font-weight: 700; }
 .reception-order-table .reception-memo-cell { padding-inline: 4px; text-align: center; }
