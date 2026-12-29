@@ -109,6 +109,7 @@
         <div id="mobile-menu-shell" class="lg:hidden hidden absolute top-16 left-0 w-full bg-white">
           ${mobileLinks}
           <a href="tel:041-571-4370" class="site-mobile-link site-mobile-phone">전화 문의 041-571-4370<i class="fas fa-phone" aria-hidden="true"></i></a>
+          <a href="https://qr.kakao.com/talk/I6PQWRarVACQaXGm412FzlFmyJo-" target="_blank" rel="noopener noreferrer" class="site-mobile-link">카카오톡 친구 추가<i class="fas fa-comment" aria-hidden="true"></i></a>
         </div>
       </header>`;
 
