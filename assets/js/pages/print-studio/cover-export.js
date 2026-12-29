@@ -1,5 +1,6 @@
 // 표지를 인쇄용 PDF로 만듭니다. 글자는 윤곽선, 사진은 원본 화소 그대로 넣습니다.
-import {coverGeometry,imageBox} from './cover-model.js?v=6';
+import {coverGeometry,imageBox} from './cover-model.js?v=7';
+import {designOf,designArt} from './cover-designs.js';
 import {textRuns} from './cover-text.js';
 import {shapePaths} from './cover-shapes.js';
 import {PT,getEngine,embedPdfPage} from './pdf-embed.js';
@@ -40,6 +41,7 @@ export async function createCoverPDF(state,resources,providedEngine){
   }
   return embeds.get(source);
  };
+ const stateNames=new Map();
  for(const spec of g.pages){
   const page=out.addPage([spec.w*PT,spec.h*PT]),op=(...ops)=>page.pushOperators(...ops),names=new Map();
   // 이후 좌표는 모두 화면과 같은 mm(위→아래)입니다.
@@ -48,6 +50,23 @@ export async function createCoverPDF(state,resources,providedEngine){
   const color=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
   const fill=(path,hex)=>{if(!path.length)return;op(lib.setFillingRgbColor(...color(hex)));trace(path);op(lib.fill());};
   const clipped=async(area,draw)=>{op(lib.pushGraphicsState());trace(rectPath(area.x,area.y,area.w,area.h));op(lib.clip(),lib.endPath());await draw();op(lib.popGraphicsState());};
+  // 비치는 색과 번지는 빛. 같은 설정은 한 번만 만듭니다.
+  const withState=(key,dict,draw)=>{if(!names.has(key)){if(!stateNames.has(key))stateNames.set(key,out.context.register(out.context.obj(dict())));names.set(key,page.node.newExtGState('Cover',stateNames.get(key)));}op(lib.pushGraphicsState(),lib.setGraphicsState(names.get(key)));draw();op(lib.popGraphicsState());};
+  const art=(items,area)=>{
+   op(lib.setLineJoin(lib.LineJoinStyle.Round));
+   for(const {path,color:hex,width,alpha=1,glow} of items){
+    if(glow){
+     const x=n(glow.x),y=n(glow.y),box=[area.x,area.y,area.x+area.w,area.y+area.h].map(n);
+     withState(['glow',x,y,n(glow.r),alpha].join(),()=>{
+      const shading={ShadingType:3,ColorSpace:'DeviceGray',Coords:[x,y,0,x,y,n(glow.r)],Function:{FunctionType:2,Domain:[0,1],C0:[alpha],C1:[0],N:1}};
+      const mask=out.context.register(out.context.flateStream('/S0 sh',{Type:'XObject',Subtype:'Form',FormType:1,BBox:box,Group:{S:'Transparency',CS:'DeviceGray'},Resources:{Shading:{S0:shading}}}));
+      return {Type:'ExtGState',SMask:{Type:'Mask',S:'Luminosity',G:mask}};
+     },()=>fill(rectPath(area.x,area.y,area.w,area.h),hex));
+    }else if(width){op(lib.setStrokingRgbColor(...color(hex)),lib.setLineWidth(n(width)));trace(path);op(lib.stroke());}
+    else if(alpha<1)withState('alpha'+alpha,()=>({Type:'ExtGState',ca:alpha}),()=>fill(path,hex));
+    else fill(path,hex);
+   }
+  };
   const picture=async(source,box)=>{
    if(source.type==='pdf'){
     const {embedded:form,rotation}=await embedPdf(source);if(!form)return;if(!names.has(form))names.set(form,page.node.newXObject('Cover',form.ref));
@@ -61,6 +80,7 @@ export async function createCoverPDF(state,resources,providedEngine){
   for(const face of spec.faces){
    const area=g.areas[face];if(!area||area.w<=0)continue;
    if(face==='spine'){fill(rectPath(area.x,area.y,area.w,area.h),state.spineColor);continue;}
+   const design=designOf(state[face+'Template']);if(design){await clipped(area,()=>art(designArt(design,face,g,state),area));continue;}
    const t=resources.template(state[face+'Template']),paper=state[face+'Color'];
    if(!t){if(paper!=='#ffffff')fill(rectPath(area.x,area.y,area.w,area.h),paper);continue;}
    await clipped(area,async()=>{const scale=Math.max(area.w/t.width,area.h/t.height),w=t.width*scale,h=t.height*scale;await picture(t,{x:area.x+(area.w-w)/2,y:area.y+(area.h-h)/2,w,h});});
