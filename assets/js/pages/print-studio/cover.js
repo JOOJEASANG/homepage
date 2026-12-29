@@ -1,8 +1,9 @@
-import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,spineFromSections,defaultCover,normalizeCover,MAX_LAYERS,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=6';
+import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,spineFromSections,defaultCover,normalizeCover,MAX_LAYERS,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=7';
+import {GROUPS as DESIGN_GROUPS,PALETTES,DESIGNS,designOf,designId,designColors,usesColor,inkOn,designArt,designSlot,designLook,designTexts,guessWidth} from './cover-designs.js';
 import {textRuns,textBox} from './cover-text.js';
 import {loadCoverFont,loadedFont,missingGlyphs} from './cover-fonts.js';
 import {createCoverPDF} from './cover-export.js';
-import {readCoverImage,toBase64,fromBase64} from './cover-image.js';
+import {readCoverImage,cropCoverImage,toBase64,fromBase64} from './cover-image.js';
 import {readOwnCover} from './cover-own.js';
 import {SHAPES,SHAPE_GROUPS,newShape,edgePlacement,wrapPlacement,shapeBox,shapeCenter,shapePaths,shapeThumbnail,pathData,softColor} from './cover-shapes.js';
 import {loadStudioSettings} from './settings-client.js';
@@ -18,24 +19,47 @@ const assets=new Map(),images=new Map(),fontErrors=new Set();
 const fields=['size','width','height','mode','pages','sides','paper','caliper','adjust','spineMode','manualSpine','bleed','margin','frontTemplate','backTemplate','frontColor','backColor','spineColor'];
 const COLORS={먹색:'#1f2933',회색:'#64748b',연회색:'#c3ccd4',흰색:'#ffffff',남색:'#24405e',파랑:'#2f6c94',청록:'#1d7a80',초록:'#3f7d5b',연녹색:'#8fb5a5',금색:'#e0a030',주황:'#e8893f',산호색:'#e4674f',와인색:'#a83246',분홍:'#d46a86',보라:'#6a4c93',갈색:'#8a5a3c'};
 const textFields=['text','font','size','color','bold','lineHeight','writing'],placeFields=['x','y'];
+const wordFields={title:'word-title',subtitle:'word-subtitle',org:'word-org'},designTextFaces={title:'front',subtitle:'front',org:'front',spine:'spine','spine-org':'spine'},colorFields=['designPaper','designMain','designPoint'],photoId='design-photo';
 const copy=s=>JSON.parse(JSON.stringify(s)),clamp=(v,digits=2)=>Math.round(Math.max(0,Math.min(100,v))*10**digits)/10**digits;
 const msg=(text,error=false)=>{$('studio-status').textContent=text;$('studio-status').classList.toggle('is-error',error);};
-const layerName=l=>l.type==='shape'?SHAPES[l.shape].name:l.type==='image'?(l.own?'내 표지 ':'사진 ')+l.name:l.text.split('\n')[0]||'(빈 글자)';
+const layerName=l=>l.type==='shape'?SHAPES[l.shape].name:l.type==='image'?(l.own?'내 표지 ':'사진 ')+l.name:source(l).split('\n')[0]||'(빈 글자)';
 const current=()=>state.layers.find(l=>l.id===selected);
 const visibleFace=face=>face==='all'?isSheetMode(state.mode):MODES[state.mode].faces.includes(face);
 const templateKeys=()=>['front','back'].filter(visibleFace).map(face=>face+'Template');
 function svg(tag,attrs={},content){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(content!=null)n.textContent=content;return n;}
 function snapshot(){touched=true;nudged=0;history.push(copy(state));if(history.length>80)history.shift();future=[];}
-function change(fn){typing=false;sliding='';snapshot();fn();render();}
+function change(fn){typing=false;sliding='';snapshot();fn();place();render();}
+
+/* 완성 디자인: 손으로 옮기지 않은 글자는 문구나 책 크기가 바뀔 때마다 디자인에 맞게 다시 놓습니다. */
+const placed=l=>!!l.spot&&['x','y',l.type==='image'?'width':'size'].every((k,i)=>l[k]===l.spot[i]);
+/** 자동으로 줄을 바꾸기 전의 문구 */
+const source=l=>placed(l)?l.flow:l.text;
+const flat=text=>text.replace(/\s*\n\s*/g,' '),isSample=l=>SAMPLE_TEXTS.includes(flat(source(l)).trim());
+function measureText(text,size,{font,bold}){const f=loadedFont(font,bold);return f?Array.from(text).reduce((sum,ch)=>sum+(f.charToGlyph(ch).advanceWidth||0),0)*size/f.unitsPerEm:guessWidth(text,size);}
+function place(){
+ const design=designOf(state.frontTemplate),items=state.layers.filter(l=>l.type==='text'&&l.spot);let geo;
+ if(!design){for(const l of items){if(l.color===l.spot[3])l.color=inkOn(l.face==='spine'?state.spineColor:'#ffffff');delete l.spot;delete l.flow;}return;}
+ try{geo=coverGeometry(state);}catch{return;}
+ const named=read=>Object.fromEntries(items.map(l=>[l.id,read(l)])),texts=designTexts(design,named(source),named(l=>l),geo,state,measureText);
+ for(const l of items){
+  const t=texts[l.id];if(!t)continue;const auto=placed(l);
+  if(l.color===l.spot[3])l.color=l.spot[3]=t.color;
+  if(auto){Object.assign(l,{text:t.text,x:t.x,y:t.y,size:t.size});l.spot=[t.x,t.y,t.size,l.spot[3]];}
+ }
+ const photo=state.layers.find(l=>l.id===photoId),slot=photo&&placed(photo)&&designSlot(design,geo);if(slot)Object.assign(photo,slotPlacement(slot,geo.front,photo.ratio));
+}
+function slotPlacement(slot,r,ratio){const width=roundMm(Math.max(slot.w,slot.h/ratio)+.02),x=clamp((slot.x+slot.w/2-r.x)/r.w*100),y=clamp((slot.y+slot.h/2-r.y)/r.h*100);return {width,x,y,spot:[x,y,width]};}
 
 function syncControls(){
  if(!papers.some(p=>p.key===state.paper))state.paper='';
+ for(const k of ['frontTemplate','backTemplate']){const design=designOf(state[k]);if(design&&![...$(k).options].some(o=>o.value===state[k]))$(k).append(new Option(design.name,state[k]));}
  for(const k of fields)$(k).value=state[k];
+ syncDesign();
  const joined=isSheetMode(state.mode),spread=state.mode==='spread';
  $('custom-size').hidden=state.size!=='CUSTOM';$('manualSpine').disabled=state.spineMode!=='manual';$('caliper').disabled=$('adjust').disabled=state.spineMode==='manual';
  $('spine-settings').hidden=$('spine-legend').hidden=$('spine-design-label').hidden=!spread;
- $('design-step').textContent=spread?'3':'2';$('content-step').textContent=spread?'4':'3';
- for(const face of ['front','back']){$(face+'-color-label').hidden=!visibleFace(face);$(face+'-design-label').hidden=!visibleFace(face)||!catalog.length;}
+ ['pick-step','design-step','content-step'].forEach((id,i)=>{$(id).textContent=i+(spread?3:2);});
+ for(const face of ['front','back']){$(face+'-color-label').hidden=!visibleFace(face)||!!designOf(state[face+'Template']);$(face+'-design-label').hidden=!visibleFace(face)||!catalog.length;}
  for(const id of ['add-face','image-face','shape-face','own-face'])for(const o of $(id).options)o.disabled=o.hidden=o.value!=='auto'&&!visibleFace(o.value);
  $('image-face').options[2].textContent=spread?'앞뒤 전체 (책등 포함)':'앞뒤 전체';
  if($('own-face').selectedOptions[0]?.disabled)$('own-face').value='auto';$('own-face-label').hidden=MODES[state.mode].faces.length<2;
@@ -46,9 +70,21 @@ function syncControls(){
 }
 // 바탕은 도련까지 이어 그립니다.
 function drawTemplate(root,key,face){
- const area=g.areas[face],source=assets.get(key);
- if(source){root.append(svg('image',{href:source.url,x:area.x,y:area.y,width:area.w,height:area.h,preserveAspectRatio:'xMidYMid slice'}));return;}
+ const area=g.areas[face],picture=assets.get(key),design=designOf(key);
+ if(design){const n=svg('g',{class:'art-design','data-face':face});clipTo(root,area).append(n);drawArt(n,designArt(design,face,g,state),area);return;}
+ if(picture){root.append(svg('image',{href:picture.url,x:area.x,y:area.y,width:area.w,height:area.h,preserveAspectRatio:'xMidYMid slice'}));return;}
  root.append(svg('rect',{x:area.x,y:area.y,width:area.w,height:area.h,fill:state[face+'Color'],class:'art-paper','data-face':face}));
+}
+/** 디자인 그림을 그립니다. 인쇄 파일과 같은 도형입니다. */
+let glowCount=0;
+function drawArt(root,items,area,attrs={}){
+ for(const {path,color,width,alpha=1,glow} of items){
+  if(glow){
+   const id='glow-'+ ++glowCount,fade=svg('radialGradient',{id,gradientUnits:'userSpaceOnUse',cx:glow.x,cy:glow.y,r:glow.r});
+   fade.append(svg('stop',{offset:0,'stop-color':color,'stop-opacity':alpha}),svg('stop',{offset:1,'stop-color':color,'stop-opacity':0}));
+   root.append(fade,svg('rect',{x:area.x,y:area.y,width:area.w,height:area.h,fill:`url(#${id})`,...attrs}));
+  }else root.append(svg('path',width?{d:pathData(path),fill:'none',stroke:color,'stroke-width':roundMm(width*10)/10,'stroke-linejoin':'round',...attrs}:{d:pathData(path),fill:color,'fill-opacity':alpha,...attrs}));
+ }
 }
 /** 면(도련 포함) 밖으로 나간 부분은 잘라 보여 줍니다. */
 function clipTo(root,area){const n=svg('svg',{x:area.x,y:area.y,width:area.w,height:area.h,viewBox:[area.x,area.y,area.w,area.h].join(' ')});root.append(n);return n;}
@@ -71,8 +107,8 @@ function drawShape(root,l){
  if(!SHAPES[l.shape].open)n.append(svg('polygon',{points:boxPoints(l,r,Math.max(0,(grip*px-Math.min(l.width,l.height))/2)).join(' '),fill:'#000','fill-opacity':0,'pointer-events':'all'}));
  clipTo(root,g.areas[l.face]).append(n);
 }
-function drawText(root,l){
- const r=g.rects[l.face];if(!r||r.w<=0||!l.text)return;
+function drawText(root,l,r=g.rects[l.face]){
+ if(!r||r.w<=0||!l.text)return;
  const t=textRuns(l,r),node=svg('text',{'font-family':FONTS[l.font],'font-size':t.size,'font-weight':l.bold?'700':'400',fill:l.color,'text-anchor':({left:'start',center:'middle',right:'end'})[t.vertical?'center':l.align],class:'art-text','data-layer':l.id});
  if(t.rotate)node.setAttribute('transform',`rotate(90 ${t.x} ${t.y})`);
  for(const run of t.runs)node.append(svg('tspan',{x:run.x,y:run.y},run.text.replace(/ /g,'\u00a0')||'\u00a0'));
@@ -157,7 +193,7 @@ function inspect(){
    continue;
   }
   if(!l.text.trim())continue;
-  if(SAMPLE_TEXTS.includes(l.text.trim()))stops.push([l.id,`${faces[l.face]}에 예시 문구가 남아 있습니다. 내용을 바꾸거나 삭제해 주세요.`]);
+  if(isSample(l))stops.push([l.id,`${faces[l.face]}에 예시 문구가 남아 있습니다. 내용을 바꾸거나 삭제해 주세요.`]);
   const font=loadedFont(l.font,l.bold);
   if(font){const missing=missingGlyphs(font,l.text);if(missing.length)stops.push([l.id,`"${missing.join(' ')}" 글자는 이 글꼴로 인쇄할 수 없습니다. 다른 글자로 바꾸거나 사진으로 넣어 주세요.`]);}
   try{
@@ -208,7 +244,7 @@ function renderLayers(){
   $('shape-weight-label').hidden=!s.stroked;$('shape-weight').value=l.weight;return;
  }
  $('writing-control').hidden=l.face!=='spine';
- for(const k of textFields)if(k==='bold')$('layer-bold').checked=l.bold;else if($('layer-'+k).value!==String(l[k]))$('layer-'+k).value=l[k];
+ for(const k of textFields)if(k==='bold')$('layer-bold').checked=l.bold;else{const v=String(k==='text'?source(l):l[k]);if($('layer-'+k).value!==v)$('layer-'+k).value=v;}
 }
 function render(){
  syncControls();$('undo').disabled=!history.length;$('redo').disabled=!future.length;
@@ -216,9 +252,9 @@ function render(){
  $('sheet-count').textContent=g.sheets;$('spine-width').textContent=g.spine;$('cover-dimensions').textContent=`${g.totalWidth} × ${g.totalHeight} mm (도련 포함)`;
  draw();renderLayers();
  const report=inspect();$('cover-warning').textContent=[...report.warnings,...fontErrors].join('\n');
- $('download-pdf').disabled=$('attach-pdf').disabled=busy||!templateKeys().every(k=>TEMPLATES.includes(state[k])||assets.has(state[k]));
+ $('download-pdf').disabled=$('attach-pdf').disabled=busy||!templateKeys().every(k=>TEMPLATES.includes(state[k])||designOf(state[k])||assets.has(state[k]));
  for(const b of $('template-gallery').children)b.setAttribute('aria-pressed',String(templateKeys().every(k=>state[k]===b.dataset.template)));
- for(const l of state.layers)if(l.type==='text'&&!loadedFont(l.font,l.bold)&&!fontErrors.size)loadCoverFont(l.font,l.bold).then(scheduleRender,e=>{fontErrors.add(e.message);scheduleRender();});
+ for(const l of state.layers)if(l.type==='text'&&!loadedFont(l.font,l.bold)&&!fontErrors.size)loadCoverFont(l.font,l.bold).then(()=>{if(!drag)place();scheduleRender();},e=>{fontErrors.add(e.message);scheduleRender();});
 }
 let scheduled=false;
 function scheduleRender(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;if(!drag)render();});}
@@ -257,18 +293,22 @@ for(const k of fields)$(k).addEventListener('change',()=>{
 });
 function setText(l,text){
  // 제목을 바꾸면 같은 문구를 쓰던 책등 글자도 함께 바꿉니다.
- if(l.face==='front'&&l.text.trim())for(const s of state.layers)if(s.face==='spine'&&s.type==='text'&&s.text===l.text.replace(/\n/g,' '))s.text=text.replace(/\n/g,' ');
- l.text=text;
+ const before=source(l).replace(/\n/g,' '),write=(x,value)=>{x.text=value;if(x.spot)x.flow=value;};
+ if(l.face==='front'&&before.trim())for(const s of state.layers)if(s.face==='spine'&&s.type==='text'&&source(s)===before)write(s,text.replace(/\n/g,' '));
+ write(l,text);
 }
 // 글자는 치는 동안 바로 보여 주고, 실행 취소는 한 번에 되돌립니다.
-$('layer-text').addEventListener('input',()=>{const l=current();if(l?.type!=='text')return;if(!typing){snapshot();typing=true;}setText(l,$('layer-text').value);render();});
+$('layer-text').addEventListener('input',()=>{const l=current();if(l?.type!=='text')return;if(!typing){snapshot();typing=true;}setText(l,$('layer-text').value);place();render();});
 for(const type of ['change','blur'])$('layer-text').addEventListener(type,()=>{typing=false;});
 for(const k of [...textFields,...placeFields].filter(k=>k!=='text'))$('layer-'+k).addEventListener('change',()=>{
  const l=current(),el=$('layer-'+k);if(!l)return;const v=k==='bold'?el.checked:el.type==='number'?Number(el.value):el.value;
  if(el.type==='number'&&(el.value===''||!Number.isFinite(v)||v<Number(el.min)||v>Number(el.max))){msg('입력 범위를 확인해 주세요.',true);render();return;}
  // 책등 글자는 크기나 방향을 바꿔도 책등 안에서 좌우 위치를 지킵니다.
  change(()=>{
-  const before=l.type==='text'&&l.face==='spine'&&k!=='x'&&k!=='y'&&g?layerBox(l):null;l[k]=v;
+  const before=l.type==='text'&&l.face==='spine'&&k!=='x'&&k!=='y'&&g&&(k==='size'||!placed(l))?layerBox(l):null;
+  // 디자인이 놓은 책등 글자는 제목과 이름의 방향을 함께 바꿉니다.
+  if(k==='writing'&&placed(l))for(const s of state.layers)if(s.face==='spine'&&placed(s))s.writing=v;
+  l[k]=v;
   if(before){draw();const after=layerBox(l);if(after)shift(l,'x',before.x+before.w/2-after.x-after.w/2);}
  });
 });
@@ -331,7 +371,7 @@ $('own-cover').onchange=async()=>{
   const placed=ownFaces(g,files,$('own-face').value),covered=new Set(placed.flatMap(p=>p.face==='all'?['front','back','spine','all']:[p.face,'all'])),fits=[];
   change(()=>{
    // 새 표지가 덮는 면의 이전 표지와 예시 문구는 치우고, 배경은 흰색으로 둡니다.
-   state.layers=state.layers.filter(l=>!(l.own&&covered.has(l.face))&&!(l.type==='text'&&covered.has(l.face)&&SAMPLE_TEXTS.includes(l.text.trim())));
+   state.layers=state.layers.filter(l=>!(l.own&&covered.has(l.face))&&!(l.type==='text'&&covered.has(l.face)&&isSample(l)));
    for(const p of placed){const file=files[p.file],id=crypto.randomUUID(),{fit,...place}=ownPlacement(g,p.face,file);images.set(id,file);fits.push(fit);const key=crypto.randomUUID();if(p===placed[0])selected=key;state.layers.unshift({id:key,type:'image',own:true,face:p.face,image:id,name:file.name,ratio:roundMm(file.ratio*100)/100,...place,x:clamp(place.x),y:clamp(place.y)});}
    state.frontTemplate=state.backTemplate='plain';state.frontColor=state.backColor=state.spineColor='#ffffff';
   });
@@ -386,7 +426,7 @@ $('undo').onclick=()=>{if(!history.length)return;nudged=0;future.push(copy(state
 $('redo').onclick=()=>{if(!future.length)return;history.push(copy(state));state=future.pop();render();};
 // 단축키: 입력 칸에서 글을 쓰는 동안에는 쓰지 않습니다.
 document.addEventListener('keydown',e=>{
- if(e.isComposing||busy||drag||e.target.closest('input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=file]),select,textarea'))return;
+ if(e.isComposing||busy||drag||$('design-dialog').open||e.target.closest('input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=file]),select,textarea'))return;
  const key=e.key.toLowerCase(),command=e.ctrlKey||e.metaKey;
  if(command){const run=key==='z'?(e.shiftKey?'redo':'undo'):key==='y'?'redo':key==='d'?'copy-layer':'';if(run){e.preventDefault();$(run).click();}return;}
  if(e.altKey||!current()||e.target.closest('input,.template-gallery,.layer-list'))return;
@@ -464,6 +504,66 @@ $('cover-stage').addEventListener('dragover',e=>{if(e.dataTransfer.types.include
 $('cover-stage').addEventListener('drop',e=>{const id=e.dataTransfer.getData('text/x-cover-shape');if(!Object.hasOwn(SHAPES,id)||!g)return;e.preventDefault();const p=position(e),face=faceAt(p);addShape(id,face&&{x:p.x,y:p.y,face});});
 new ResizeObserver(()=>{if(g&&!drag)draw();}).observe($('cover-stage'));
 
+/* 디자인 고르기 창과 고른 디자인 꾸미기 */
+let designGroup='all';
+function designCard(design){
+ const b=button('',{design:design.key}),name=document.createElement('span'),view=coverGeometry({...state,mode:'front',bleed:0}),area=view.areas.front,colors={...state,...designColors(design),spineColor:'#ffffff'},node=svg('svg',{viewBox:`0 0 ${area.w} ${area.h}`,'aria-hidden':'true'});
+ const [title,subtitle,org]=design.say,looks=Object.fromEntries(['title','subtitle','org'].map(id=>[id,designLook(design,id)]));
+ drawArt(node,designArt(design,'front',view,colors),area);
+ for(const [id,t] of Object.entries(designTexts(design,{title,subtitle,org},looks,view,colors)))drawText(node,{...looks[id],...t,id:'sample',face:'front'},view.front);
+ name.textContent=design.name;b.setAttribute('aria-pressed',String(designOf(state.frontTemplate)===design));b.append(node,name);b.onclick=()=>{applyDesign(design);$('design-dialog').close();};return b;
+}
+function showDesigns(){
+ for(const b of $('design-groups').children)b.setAttribute('aria-pressed',String(b.dataset.group===designGroup));
+ $('design-list').replaceChildren(...DESIGNS.filter(d=>designGroup==='all'||d.group===designGroup||d.also?.includes(designGroup)).map(designCard));$('design-list').scrollTop=0;
+}
+function openDesigns(){if(!g){msg('책 크기를 먼저 확인해 주세요.',true);return;}$('design-dialog').showModal();showDesigns();}
+function applyDesign(design){
+ const own=state.layers.some(l=>l.own);
+ change(()=>{
+  state.frontTemplate=state.backTemplate=designId(design);Object.assign(state,designColors(design));state.spineColor=state.designMain;
+  // 부제목 칸은 비워 두면 넣지 않습니다. 예시 문구는 꼭 필요한 제목에만 남깁니다.
+  state.layers=state.layers.filter(l=>!l.own&&!(l.id===photoId&&l.spot)&&!(l.id==='subtitle'&&isSample(l)));
+  for(const l of state.layers)if(l.type==='text'&&designTextFaces[l.id]===l.face){l.flow=source(l);l.text=l.flow;Object.assign(l,designLook(design,l.id));l.spot=[l.x,l.y,l.size,l.color];}
+ });
+ msg(`"${design.name}" 디자인을 넣었습니다. 제목과 색을 바꿔 보세요.${own?' 직접 올린 표지는 치웠습니다. 되돌리려면 실행 취소를 눌러 주세요.':''}`);
+ if(matchMedia('(max-width:1100px)').matches)$('design-editor').scrollIntoView({behavior:'smooth'});
+}
+/** 디자인 칸에 쓴 문구를 표지에 넣습니다. 비우면 제목은 예시 문구로 돌아가고, 나머지는 빠집니다. */
+function setWord(id,text){
+ const design=designOf(state.frontTemplate),find=key=>state.layers.find(l=>l.id===key),value=id==='title'&&!text.trim()?SAMPLE_TEXTS[0]:text;if(!design)return;
+ const add=key=>{if(state.layers.length>=MAX_LAYERS)return;const color=inkOn('#ffffff');state.layers.push({id:key,type:'text',face:designTextFaces[key],text:value,flow:value,size:12,color,x:50,y:50,writing:find('spine')?.writing||'rotated',lineHeight:1.25,...designLook(design,key),spot:[50,50,12,color]});};
+ if(!value.trim()){const partner=find(id)&&flat(source(find(id)));state.layers=state.layers.filter(l=>l.id!==id&&!(id==='org'&&l.id==='spine-org'&&source(l)===partner));}
+ else if(find(id))setText(find(id),value);
+ else{add(id);if(id==='title'&&!find('spine')||id==='org'&&!find('spine-org')&&g?.spine>=5)add(id==='title'?'spine':'spine-org');}
+}
+function syncDesign(){
+ const design=designOf(state.frontTemplate)||designOf(state.backTemplate);$('design-editor').hidden=!design;$('design-open').textContent=design?'다른 디자인 고르기':`완성 디자인 ${DESIGNS.length}종 보기`;if(!design)return;
+ $('design-name').textContent=design.name;const words=!!designOf(state.frontTemplate)&&visibleFace('front');$('design-words').hidden=!words;
+ Object.entries(wordFields).forEach(([id,field],i)=>{const l=state.layers.find(x=>x.id===id),v=!l||isSample(l)?'':flat(source(l));$(field).placeholder='예: '+design.say[i];if(document.activeElement!==$(field)&&$(field).value!==v)$(field).value=v;});
+ for(const k of colorFields){$(k).value=state[k];$(k+'-label').hidden=!usesColor(design,{designPaper:'paper',designMain:'main',designPoint:'point'}[k]);}
+ for(const b of $('design-palettes').children)b.setAttribute('aria-pressed',String(PALETTES[b.dataset.index].slice(1).every((c,i)=>c===state[colorFields[i]])));
+ $('design-photo').hidden=!design.slot||!words;
+}
+function recolor(next){const linked=state.spineColor===state.designMain;Object.assign(state,next);if(linked)state.spineColor=state.designMain;}
+function buildDesigns(){
+ $('design-groups').replaceChildren(...Object.entries({all:`전체 ${DESIGNS.length}`,...DESIGN_GROUPS}).map(([k,name])=>{const b=button(name,{group:k});b.onclick=()=>{designGroup=k;showDesigns();};return b;}));
+ $('design-palettes').replaceChildren(...PALETTES.map(([name,...colors],i)=>{const b=button('',{index:i});b.append(...[colors[1],colors[2],colors[0]].map(c=>{const dot=document.createElement('i');dot.style.background=c;return dot;}),name);b.onclick=()=>change(()=>recolor(Object.fromEntries(colorFields.map((k,j)=>[k,colors[j]]))));return b;}));
+ for(const id of ['design-open','design-quick'])$(id).onclick=openDesigns;$('design-close').onclick=()=>$('design-dialog').close();
+ $('design-dialog').addEventListener('click',e=>{if(e.target===$('design-dialog'))$('design-dialog').close();});
+ for(const k of colorFields){$(k).addEventListener('input',()=>{if(sliding!==k){snapshot();sliding=k;}recolor({[k]:$(k).value});place();render();});$(k).addEventListener('change',()=>{sliding='';});}
+ for(const [id,field] of Object.entries(wordFields)){$(field).addEventListener('input',()=>{if(sliding!==field){snapshot();sliding=field;}setWord(id,$(field).value);place();render();});$(field).addEventListener('blur',()=>{sliding='';syncDesign();});} // 목록을 다시 그리면 이어서 누른 단추가 먹히지 않습니다.
+ $('design-clear').onclick=()=>{change(()=>{state.frontTemplate=state.backTemplate='plain';state.frontColor=state.backColor=state.spineColor='#ffffff';});msg('디자인을 뺐습니다. 글자는 그대로 있습니다.');};
+ $('design-photo-file').onchange=async()=>{
+  const file=$('design-photo-file').files[0],design=designOf(state.frontTemplate);$('design-photo-file').value='';if(!file||!design?.slot||!g?.front)return;
+  try{
+   msg('사진을 읽는 중입니다…');const slot=designSlot(design,g),image=await cropCoverImage(await readCoverImage(file,file.name),slot.h/slot.w),id=crypto.randomUUID();images.set(id,image);
+   if(!state.layers.some(l=>l.id===photoId)&&full())return;
+   change(()=>{const ratio=image.pixels.h/image.pixels.w;state.layers=[{id:photoId,type:'image',face:'front',image:id,name:image.name,ratio,...slotPlacement(slot,g.front,ratio)},...state.layers.filter(l=>l.id!==photoId)];selected=photoId;});msg('사진 칸에 맞춰 넣었습니다.');
+  }catch(e){msg(e.message,true);}
+ };
+}
+
 const available=()=>[...TEMPLATES,...catalog.map(t=>t.id)];
 const save=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
 $('save-project').onclick=()=>{try{
@@ -517,7 +617,7 @@ function applySpec(){
   state.pages=spec.sections.reduce((sum,s)=>sum+s.pages,0);state.sides=first.sides;state.paper=first.paper;state.caliper=papers.find(p=>p.key===first.paper)?.caliper||.1;state.spineMode=single?'auto':'manual';state.adjust=single?state.adjust:0;
   specNote='';if(!single){state.manualSpine=spineFromSections(spec.sections,papers,spec.interleaf);specNote='견적에 넣은 내지 구간과 간지를 모두 더한 두께입니다. 최종 두께는 매장에서 확인합니다.';}
  }
- render();
+ place();render();
 }
 window.addEventListener('message',e=>{
  if(!embedded||e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='cover-spec')return;
@@ -525,7 +625,7 @@ window.addEventListener('message',e=>{
  const same=spec&&JSON.stringify({...spec,title:''})===JSON.stringify({...next,title:''});spec=next;if(!same)applySpec();
 });
 
-rebuildPapers();buildShapes();rebuildGallery();render();
+rebuildPapers();buildShapes();buildDesigns();rebuildGallery();render();
 if(embedded)window.parent.postMessage({type:'studio-ready',kind:'cover'},location.origin);
 void loadStudioSettings().then(async settings=>{
  if(!settings)return;
@@ -533,5 +633,5 @@ void loadStudioSettings().then(async settings=>{
  const results=await Promise.all(settings.templates.map(async t=>{try{const image=new Image();image.src=t.url;await image.decode();assets.set(t.id,t);return t;}catch{return null;}}));
  catalog=results.filter(Boolean);
  if(!touched){Object.assign(state,settings.cover);const p=papers.find(x=>x.key===state.paper);if(p)state.caliper=p.caliper;if(spec)applySpec();}
- rebuildGallery();render();if(results.some(t=>!t))msg('매장에서 등록한 일부 디자인을 불러오지 못했습니다. 다른 기능은 그대로 쓸 수 있습니다.');
+ rebuildGallery();place();render();if(results.some(t=>!t))msg('매장에서 등록한 일부 디자인을 불러오지 못했습니다. 다른 기능은 그대로 쓸 수 있습니다.');
 });

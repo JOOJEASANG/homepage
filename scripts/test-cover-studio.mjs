@@ -103,6 +103,40 @@ assert.equal(normalizeCover({...s,layers:[{...photo,own:true}]}).layers[0].own,t
  assert.equal(normalizeCover({...s,frontTemplate:'corner'}).frontTemplate,'plain');assert.equal(normalizeCover({...s,frontColor:'#123456',backColor:'x'}).frontColor,'#123456');assert.equal(normalizeCover({...s,backColor:'x'}).backColor,'#ffffff');
 }
 
+// 완성 디자인: 어떤 책 크기에서도 도련까지 채우고, 글자가 안전선 안에서 겹치지 않는다
+{
+ const {DESIGNS,GROUPS,PALETTES,designOf,designId,designColors,usesColor,inkOn,designArt,designSlot,designLook,designTexts}=await import('../assets/js/pages/print-studio/cover-designs.js'),{textBox}=await import('../assets/js/pages/print-studio/cover-text.js');
+ assert.ok(DESIGNS.length>=98);assert.equal(new Set(DESIGNS.map(d=>d.key)).size,DESIGNS.length);assert.equal(new Set(DESIGNS.map(d=>d.name)).size,DESIGNS.length);
+ for(const group of Object.keys(GROUPS))assert.ok(DESIGNS.some(d=>d.group===group),group);for(const [,...c] of PALETTES)for(const v of c)assert.match(v,/^#[0-9a-f]{6}$/);
+ const ends=p=>p.flatMap(([,...v])=>v.length?[v.slice(-2)]:[]),ids=['title','subtitle','org','spine','spine-org'];
+ const wide=(text,size)=>Array.from(text).length*size*.9; // 실제 글꼴보다 넉넉하게 잡은 폭
+ for(const [w,h] of [[210,297],[148,210],[182,257],[297,210],[210,210],[120,297]])for(const mode of ['spread','both'])for(const d of DESIGNS){
+  const state={...s,mode,size:'CUSTOM',width:w,height:h,...designColors(d)},geo=coverGeometry(state),m=[d.key,w,h,mode].join();state.spineColor=state.designMain;
+  for(const face of ['front','back']){
+   const a=geo.areas[face],art=designArt(d,face,geo,state);assert.deepEqual(ends(art[0].path),[[a.x,a.y],[a.x+a.w,a.y],[a.x+a.w,a.y+a.h],[a.x,a.y+a.h]],m);
+   for(const item of art){assert.match(item.color,/^#[0-9a-f]{6}$/,m);if(item.glow){assert.ok(item.glow.r>0);continue;}assert.doesNotMatch(pathData(item.path),/NaN|undefined|e/,m);assert.ok(item.alpha==null||item.alpha>0&&item.alpha<=1,m);assert.ok(item.width==null||item.width>0&&item.width<40,m);}
+  }
+  // 가장자리에 닿는 네모는 도련 끝까지 이어진다
+  const edge=designArt(d,'front',geo,state).slice(1)[(d.front.findIndex(([k,x,,rw])=>k==='r'&&x===0&&rw===1))];if(edge){const xs=ends(edge.path).map(p=>p[0]);assert.deepEqual([Math.min(...xs),Math.max(...xs)],[geo.areas.front.x,geo.areas.front.x+geo.areas.front.w],m);}
+  const looks=Object.fromEntries(ids.map(id=>[id,{lineHeight:1.25,writing:'rotated',...designLook(d,id)}]));
+  for(const [title,subtitle,org] of [d.say,['2027학년도 겨울방학 중학교 수학 집중 특강 교재','개념부터 심화까지 여섯 주 완성','푸른수학학원 교재개발팀']]){
+   const texts=designTexts(d,{title,subtitle,org,spine:title,'spine-org':org},looks,geo,state,wide),r=geo.front,boxes={};assert.deepEqual(Object.keys(texts).sort(),(mode==='spread'?ids:ids.slice(0,3)).slice().sort(),m);
+   for(const [id,t] of Object.entries(texts)){
+    const face=id.startsWith('spine')?'spine':'front',l={...looks[id],...t,type:'text',face};assert.equal(t.text.replace(/\n/g,' '),{title,subtitle,org,spine:title,'spine-org':org}[id],m);assert.deepEqual(normalizeCover({...state,layers:[{...l,id,spot:[t.x,t.y,t.size,t.color],flow:t.text}]}).layers[0].spot,[t.x,t.y,t.size,t.color]);
+    boxes[id]=textBox(l,geo.rects[face],Math.max(...t.text.split('\n').map(row=>wide(row,t.size*25.4/72))));
+   }
+   for(const id of ids.slice(0,3)){const b=boxes[id];assert.ok(b.x>=r.x+geo.m-.1&&b.x+b.w<=r.x+r.w-geo.m+.3&&b.y>=r.y+geo.m-.1&&b.y+b.h<=r.y+r.h-geo.m+.1,m+id+JSON.stringify(b));}
+   assert.ok(boxes.title.y+boxes.title.h<=boxes.subtitle.y&&boxes.subtitle.y+boxes.subtitle.h<=boxes.org.y+.01,m+' 글자가 겹칩니다');
+   if(mode==='spread'){const sr=geo.rects.spine,a=boxes.spine,b=boxes['spine-org'];assert.ok(a.x>=sr.x&&a.x+a.w<=sr.x+sr.w&&a.y>=sr.y+geo.m-.1&&a.y+a.h<=b.y&&b.y+b.h<=sr.y+sr.h-geo.m+.1,m+' 책등');}
+  }
+  const slot=designSlot(d,geo);assert.equal(!!slot,!!d.slot);if(slot)assert.ok(slot.w>w*.25&&slot.h>h*.25,m);
+ }
+ assert.equal(designSlot(designOf('design-bz-photo'),g).w,g.areas.front.w);assert.equal(usesColor(designOf('design-side-band'),'point'),false);assert.equal(usesColor(designOf('design-tb-season'),'point'),true);
+ assert.equal(inkOn('#1f3354'),'#ffffff');assert.equal(inkOn('#fff6ea'),'#1f2933');assert.equal(designOf('plain'),null);assert.equal(designOf('design-constructor'),null);
+ const kept=normalizeCover({...s,frontTemplate:designId(DESIGNS[0]),backTemplate:'design-none',designMain:'#123456',designPoint:'red'});assert.deepEqual([kept.frontTemplate,kept.backTemplate,kept.designMain,kept.designPoint],['design-'+DESIGNS[0].key,'plain','#123456',s.designPoint]);
+ assert.equal(normalizeCover({...s,layers:[{...byId('title'),spot:[1,'x',2,'#ffffff']}]}).layers[0].spot,undefined);
+}
+
 // 글자 배치
 const spine=textRuns({...byId('spine'),text:'가나 다'},g.spineRect);assert.deepEqual(spine.runs.map(r=>r.text),['가','나',' ','다']);assert.equal(spine.rotate,0);assert.ok(spine.runs.every(r=>r.x===218));
 assert.equal(textRuns({...byId('spine'),writing:'rotated'},g.spineRect).rotate,90);

@@ -295,3 +295,54 @@ test('customers can place their own cover file and see the copyright notice',asy
  await own.setInputFiles({name:'깨짐.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 x')});await expect(status).toHaveClass(/is-error/);await expect(rows).toHaveCount(2);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
 });
+
+test('a ready-made design fills the cover, refits its words and prints as vector art',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await open(page);
+ const text=id=>page.locator(`#cover-svg [data-layer="${id}"]`),at=id=>text(id).evaluate(n=>['x','y'].map(k=>Number(n.querySelector('tspan').getAttribute(k))).concat(Number(n.getAttribute('font-size')))),art=page.locator('#cover-svg .art-design');
+ await page.locator('#design-quick').click();
+ await expect(page.locator('#design-dialog')).toBeVisible();await expect(page.locator('#design-list button')).toHaveCount(98);
+ await page.locator('#design-groups button',{hasText:'보고서'}).click();expect(await page.locator('#design-list button').count()).toBeLessThan(40);
+ await page.keyboard.press('Escape');await expect(page.locator('#design-dialog')).toBeHidden();await expect(art).toHaveCount(0);
+ await page.locator('#design-open').click();await page.locator('#design-groups button').first().click();await page.locator('[data-design="tb-season"]').click();
+ await expect(page.locator('#design-dialog')).toBeHidden();await expect(page.locator('#design-name')).toHaveText('계절 특강');await expect(art).toHaveCount(2);
+ // 제목 칸에 쓰면 표지와 책등에 함께 들어가고, 길면 줄을 바꾼다
+ await page.locator('#word-title').fill('2027 겨울방학 중등 수학 집중 특강 교재');
+ await expect.poll(()=>text('title').locator('tspan').count()).toBeGreaterThan(1);
+ await expect(text('spine').locator('tspan').first()).toHaveText('2');
+ await page.locator('#word-subtitle').fill('6주 완성');await page.locator('#word-org').fill('푸른학원');await expect(text('org')).toHaveText('푸른학원');await expect(text('spine-org').locator('tspan')).toHaveText(['푸','른','학','원']);
+ await expect(page.locator('#cover-warning')).toHaveText('');
+ // 색 묶음은 그림, 책등, 글자색을 함께 바꾸고 한 번에 되돌린다
+ const main=()=>art.first().locator('path').first().getAttribute('fill'),before=await main();
+ await page.locator('#design-palettes button',{hasText:'와인'}).click();expect(await main()).toBe('#7a2e3d');await expect(page.locator('#spineColor')).toHaveValue('#7a2e3d');
+ await page.locator('#undo').click();expect(await main()).toBe(before);
+ const file=await download(page);expect(file.pages).toEqual([[436,303,3,430,297]]);
+ // 손으로 옮긴 글자는 책 크기가 바뀌어도 옮긴 자리를 지키고, 나머지는 새 크기에 맞춘다
+ await page.locator('.layer-select').filter({hasText:'6주 완성'}).click();await page.locator('#layer-y').fill('60');await page.locator('#layer-y').blur();
+ const large=await at('title');await page.locator('#size').selectOption('A5');const small=await at('title');expect(small[2]).toBeLessThan(large[2]*.8);
+ await expect(page.locator('#layer-y')).toHaveValue('60');
+ const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save-project').click()]),project=readFileSync(await saved.path());
+ await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('#download-pdf')).toBeEnabled();
+ await page.locator('#load-project').setInputFiles({name:'cover.json',mimeType:'application/json',buffer:project});
+ await expect(art).toHaveCount(2);await expect(page.locator('#word-title')).toHaveValue('2027 겨울방학 중등 수학 집중 특강 교재');await expect.poll(()=>at('title')).toEqual(small);
+ // 와이어처럼 책등이 없어도, 디자인을 빼도 그대로 쓸 수 있다
+ await page.locator('#mode').selectOption('both');expect((await download(page)).pages).toHaveLength(2);
+ // 문구를 쓰다가 바로 삭제를 눌러도 한 번에 지워진다
+ await page.locator('#word-title').fill('겨울 특강');await page.locator('.layer-row').filter({hasText:'앞표지 · 푸른학원'}).locator('.layer-delete').click();await expect(text('org')).toHaveCount(0);await expect(page.locator('#word-org')).toHaveValue('');
+ await page.locator('#design-clear').click();await expect(art).toHaveCount(0);await expect(page.locator('#design-editor')).toBeHidden();await expect(text('title')).toBeVisible();
+ expect(errors).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+});
+
+test('a photo design crops the customer photo into its window',async({page})=>{
+ await open(page);
+ await page.locator('#design-quick').click();await page.locator('[data-design="bz-photo"]').click();
+ await page.locator('#design-photo-file').setInputFiles(await picture(page,2000,3000));
+ const box=()=>page.locator('#cover-svg image.art-image').evaluate(n=>['x','y','width','height'].map(k=>Number(n.getAttribute(k))));
+ await expect(page.locator('#cover-svg image.art-image')).toHaveCount(1);
+ let [x,y,w,h]=await box();expect(x).toBeLessThanOrEqual(223.01);expect(x+w).toBeGreaterThanOrEqual(435.99);expect(y).toBeLessThanOrEqual(.01);expect(y+h).toBeGreaterThan(168);expect(y+h).toBeLessThan(171);
+ await page.locator('#size').selectOption('B5');[x,y,w,h]=await box();expect(w).toBeGreaterThan(184);expect(w).toBeLessThan(188);
+ // 다른 디자인을 고르면 사진 칸의 사진도 함께 빠진다
+ await page.locator('#design-quick').click();await page.locator('[data-design="tb-check"]').click();await expect(page.locator('#cover-svg image.art-image')).toHaveCount(0);await expect(page.locator('#design-photo')).toBeHidden();
+ await page.locator('#word-title').fill('사진 책');await expect(page.locator('#cover-svg [data-layer="subtitle"]')).toHaveCount(0); // 비워 둔 부제목은 넣지 않는다
+ expect((await download(page)).pages).toEqual([[380,263,3,374,257]]);
+});

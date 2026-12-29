@@ -1,6 +1,7 @@
 import {SHAPES} from './cover-shapes.js';
+import {designOf} from './cover-designs.js';
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
-// 바탕 그림. plain은 바탕색만 칠합니다. 매장에서 등록한 디자인(custom-…)은 설정에서 더해집니다.
+// 바탕 그림. plain은 바탕색만 칠합니다. 완성 디자인은 design-…, 매장에서 등록한 디자인은 custom-…입니다.
 export const TEMPLATES=['plain'];
 export const MAX_LAYERS=150;
 export const FONTS={sans:'"Cover Sans","Noto Sans KR","Malgun Gothic",sans-serif',serif:'"Cover Serif","Noto Serif KR","Batang",serif'};
@@ -52,7 +53,7 @@ export function spineFromSections(sections,papers,interleaf=0){
   return roundMm(sections.reduce((sum,s)=>sum+Math.ceil(s.pages/s.sides)*(papers.find(p=>p.key===s.paper)?.caliper||.1),0)+interleaf*INTERLEAF_CALIPER);
 }
 export function defaultCover(){
-  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'plain',backTemplate:'plain',frontColor:'#ffffff',backColor:'#ffffff',spineColor:'#ffffff',ordered:true,layers:[ // 뒤에 있는 항목일수록 위에 그립니다.
+  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'plain',backTemplate:'plain',frontColor:'#ffffff',backColor:'#ffffff',spineColor:'#ffffff',designPaper:'#ffffff',designMain:'#1f3354',designPoint:'#d9a441',ordered:true,layers:[ // 뒤에 있는 항목일수록 위에 그립니다.
     {id:'spine',type:'text',face:'spine',writing:'vertical',text:SAMPLE_TEXTS[0],font:'sans',size:10,color:'#1f2933',align:'center',bold:false,x:50,y:50,lineHeight:1.25},
     {id:'subtitle',type:'text',face:'front',text:SAMPLE_TEXTS[1],font:'sans',size:14,color:'#475569',align:'center',bold:false,x:50,y:42,lineHeight:1.25},
     {id:'title',type:'text',face:'front',text:SAMPLE_TEXTS[0],font:'sans',size:28,color:'#1f2933',align:'center',bold:true,x:50,y:30,lineHeight:1.25}
@@ -61,21 +62,23 @@ export function defaultCover(){
 const hex=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
 function normalizeLayer(l,id){
   const x=num(l.x,0,100,'가로 위치'),y=num(l.y,0,100,'세로 위치');
-  if(l.type==='image')return {id,type:'image',face:['front','back','all'].includes(l.face)?l.face:'front',image:String(l.image||''),name:String(l.name||'사진').slice(0,120),width:num(l.width,1,2000,'사진 크기'),ratio:num(l.ratio,.01,100,'사진 비율'),x,y,...(l.own===true?{own:true}:{})};
+  if(l.type==='image')return {id,type:'image',face:['front','back','all'].includes(l.face)?l.face:'front',image:String(l.image||''),name:String(l.name||'사진').slice(0,120),width:num(l.width,1,2000,'사진 크기'),ratio:num(l.ratio,.01,100,'사진 비율'),x,y,...(l.own===true?{own:true}:{}),...(Array.isArray(l.spot)&&l.spot.length===3&&l.spot.every(Number.isFinite)?{spot:[...l.spot]}:{})};
   if(l.type==='shape'){
     if(!Object.hasOwn(SHAPES,l.shape))return null;
     const turn=num(l.rotate??0,-360,360,'돌린 각도');
     return {id,type:'shape',shape:l.shape,face:['front','back','spine'].includes(l.face)?l.face:'front',color:hex(l.color,SHAPES[l.shape].color),color2:hex(l.color2,''),width:num(l.width,.5,1200,'모양 가로'),height:num(l.height,.5,1200,'모양 세로'),rotate:turn>180?turn-360:turn<=-180?turn+360:turn,flip:!!l.flip,weight:num(l.weight??1,.2,5,'선 굵기'),x,y};
   }
-  return {id,type:'text',face:['front','back','spine'].includes(l.face)?l.face:'front',text:String(l.text||'').slice(0,1200),font:Object.hasOwn(FONTS,l.font)?l.font:'sans',size:num(l.size,4,120,'글자 크기'),color:hex(l.color,'#222222'),align:['left','center','right'].includes(l.align)?l.align:'center',bold:!!l.bold,x,y,lineHeight:num(l.lineHeight??1.25,.8,3,'줄 간격'),writing:l.writing==='vertical'?'vertical':'rotated'};
+  // spot: 디자인이 놓은 자리·크기·색. 손으로 옮기지 않았는지 알아보는 데 씁니다. flow: 자동으로 줄을 바꾸기 전의 문구
+  const spot=Array.isArray(l.spot)&&l.spot.length===4&&l.spot.slice(0,3).every(Number.isFinite)?{spot:[...l.spot.slice(0,3),hex(l.spot[3],'')],flow:String(l.flow??l.text??'').slice(0,1200)}:{};
+  return {id,type:'text',face:['front','back','spine'].includes(l.face)?l.face:'front',text:String(l.text||'').slice(0,1200),font:Object.hasOwn(FONTS,l.font)?l.font:'sans',size:num(l.size,4,120,'글자 크기'),color:hex(l.color,'#222222'),align:['left','center','right'].includes(l.align)?l.align:'center',bold:!!l.bold,x,y,lineHeight:num(l.lineHeight??1.25,.8,3,'줄 간격'),writing:l.writing==='vertical'?'vertical':'rotated',...spot};
 }
 export function normalizeCover(raw,availableTemplates=TEMPLATES){
   if(!raw||raw.version!==1||!Array.isArray(raw.layers)||raw.layers.length>MAX_LAYERS)throw Error('지원하지 않는 편집 파일입니다.');
   const d=defaultCover(),s={};for(const key of Object.keys(d))s[key]=raw[key]??d[key];
   s.mode=Object.hasOwn(MODES,s.mode)?s.mode:'spread';s.size=Object.hasOwn(PAPER_SIZES,raw.size)?raw.size:'CUSTOM';s.spineMode=raw.spineMode==='manual'?'manual':'auto';s.paper=raw.paper==null?'':String(raw.paper).slice(0,100);
   if(s.size!=='CUSTOM') [s.width,s.height]=PAPER_SIZES[s.size];
-  for(const key of ['frontTemplate','backTemplate']){if(String(s[key]).startsWith('custom-')&&!availableTemplates.includes(s[key]))throw Error('편집 파일의 등록 디자인을 사용할 수 없습니다. 관리자에게 문의해 주세요.');s[key]=availableTemplates.includes(s[key])?s[key]:'plain';}
-  for(const key of ['frontColor','backColor','spineColor'])s[key]=hex(s[key],d[key]);
+  for(const key of ['frontTemplate','backTemplate']){if(String(s[key]).startsWith('custom-')&&!availableTemplates.includes(s[key]))throw Error('편집 파일의 등록 디자인을 사용할 수 없습니다. 관리자에게 문의해 주세요.');s[key]=availableTemplates.includes(s[key])||designOf(s[key])?s[key]:'plain';}
+  for(const key of ['frontColor','backColor','spineColor','designPaper','designMain','designPoint'])s[key]=hex(s[key],d[key]);
   const ids=new Set();
   s.layers=raw.layers.map((l,i)=>{let id=String(l.id||'layer-'+i);if(ids.has(id))id='layer-'+i+'-'+ids.size;ids.add(id);return normalizeLayer(l,id);}).filter(Boolean);
   // 순서를 바꿀 수 없던 예전 편집 파일은 그때처럼 전체 사진, 면 사진, 글자 순으로 둡니다.

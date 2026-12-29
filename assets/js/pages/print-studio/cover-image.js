@@ -40,6 +40,16 @@ export async function readCoverImage(blob,name){
   return {name:String(name||'사진').slice(0,120),type,bytes,pixels,url:URL.createObjectURL(preview)};
  }finally{bitmap.close();}
 }
+/** 사진 칸의 세로÷가로 비율에 맞게 가운데를 잘라 냅니다. 화소는 줄이지 않습니다. */
+export async function cropCoverImage(image,ratio){
+ const bitmap=await createImageBitmap(new Blob([image.bytes],{type:image.type==='png'?'image/png':'image/jpeg'}));
+ try{
+  const w=Math.max(1,Math.round(Math.min(bitmap.width,bitmap.height/ratio))),h=Math.max(1,Math.round(Math.min(bitmap.height,bitmap.width*ratio))),canvas=document.createElement('canvas');
+  if(w>=bitmap.width-1&&h>=bitmap.height-1)return image;
+  canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(bitmap,(w-bitmap.width)/2,(h-bitmap.height)/2);
+  return await readCoverImage(await toBlob(canvas,image.type==='png'?'image/png':'image/jpeg',.95),image.name);
+ }finally{bitmap.close();}
+}
 const CHUNK=0x8000;
 export function toBase64(bytes){let s='';for(let i=0;i<bytes.length;i+=CHUNK)s+=String.fromCharCode(...bytes.subarray(i,i+CHUNK));return btoa(s);}
 export const fromBase64=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
