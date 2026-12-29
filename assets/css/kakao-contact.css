@@ -1,0 +1,27 @@
+/* 카카오톡 친구 추가 안내
+   PC에서는 QR코드를 휴대폰으로 찍고, 휴대폰·태블릿에서는 버튼을 눌러 바로 엽니다. */
+.kakao-contact { display: flex; align-items: center; gap: 22px; padding: 18px 24px; border: 1px solid var(--ux-line); border-radius: var(--ux-radius); background: #fff; }
+.kakao-contact__qr { flex: none; width: 132px; height: 132px; border: 1px solid var(--ux-line); border-radius: 12px; background: #fff; }
+.kakao-contact__text { min-width: 0; }
+.kakao-contact h2 { font-size: 21px; font-weight: 800; line-height: 1.4; letter-spacing: -.02em; color: var(--ux-ink); }
+.kakao-contact p { margin-top: 6px; font-size: 16px; line-height: 1.65; color: var(--ux-muted); word-break: keep-all; }
+.kakao-contact :is(.kakao-contact__tap, .kakao-contact__button) { display: none; }
+.kakao-contact__button { align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 10px 20px; border-radius: 12px; background: #fee500; color: #191919; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.kakao-contact__button:focus-visible { outline: 3px solid var(--ux-ink); outline-offset: 2px; }
+.kakao-contact-section { padding: 0 0 64px; background: #fff; }
+.support-page .kakao-contact { margin-bottom: 18px; }
+
+@media (hover: none), (pointer: coarse) {
+  .kakao-contact { justify-content: space-between; padding: 18px; }
+  .kakao-contact :is(.kakao-contact__qr, .kakao-contact__scan) { display: none; }
+  .kakao-contact .kakao-contact__tap { display: block; }
+  .kakao-contact .kakao-contact__button { display: inline-flex; flex: none; }
+}
+@media (max-width: 640px) {
+  .kakao-contact { gap: 14px; }
+  .kakao-contact h2 { font-size: 19px; }
+  .kakao-contact-section { padding-bottom: 38px; }
+}
+@media (max-width: 640px) and (hover: none), (max-width: 640px) and (pointer: coarse) {
+  .kakao-contact { flex-direction: column; align-items: stretch; }
+}

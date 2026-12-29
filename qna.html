@@ -15,6 +15,7 @@
         .faq-answer { max-height: 0; overflow: hidden; transition: max-height 0.25s ease; }
     </style>
     <link id="ux-refresh-style" rel="stylesheet" href="assets/css/ux-refresh.css?v=20261226-shapes">
+    <link rel="stylesheet" href="assets/css/kakao-contact.css?v=1">
     <script src="assets/js/responsive-ui.js?v=20261002" defer></script>
 </head>
 <body data-page="qna" class="antialiased">
@@ -26,6 +27,16 @@
             <h1>고객센터</h1>
             <p>궁금한 점을 남겨 주시면 답변해 드립니다. 급하시면 <a href="tel:041-571-4370">041-571-4370</a>으로 전화해 주세요. 파일은 <span class="qna-email-address">winwork@hanmail.net</span>으로 보내셔도 됩니다.</p>
         </header>
+
+        <section class="kakao-contact" aria-labelledby="kakao-contact-title">
+            <img class="kakao-contact__qr" src="assets/img/kakao-friend-qr.png" width="132" height="132" loading="lazy" alt="그린오피스 카카오톡 친구 추가 QR코드">
+            <div class="kakao-contact__text">
+                <h2 id="kakao-contact-title">카카오톡으로도 문의하세요</h2>
+                <p class="kakao-contact__scan">휴대폰 카메라로 QR코드를 찍으면 그린오피스를 친구로 추가할 수 있습니다.</p>
+                <p class="kakao-contact__tap">버튼을 누르면 그린오피스를 친구로 추가할 수 있습니다.</p>
+            </div>
+            <a class="kakao-contact__button" href="https://qr.kakao.com/talk/I6PQWRarVACQaXGm412FzlFmyJo-" target="_blank" rel="noopener noreferrer"><i class="fas fa-comment" aria-hidden="true"></i>카카오톡 친구 추가</a>
+        </section>
 
         <div class="support-tabs" role="tablist" aria-label="고객센터 메뉴">
             <button id="tab-compose" type="button" role="tab" aria-selected="true" aria-controls="qna-compose" data-qna-section="compose">문의하기</button>

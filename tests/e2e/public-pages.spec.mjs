@@ -205,6 +205,25 @@ test('critical page controls expose accessible names', async ({ page }) => {
   await expect(page.locator('#mobileNavModal a[href="qna.html"]')).toContainText('고객');
 });
 
+test('customers can add the shop on KakaoTalk by QR on a computer and by button on a phone', async ({ page }) => {
+  const url = 'https://qr.kakao.com/talk/I6PQWRarVACQaXGm412FzlFmyJo-';
+  for (const path of ['/index.html', '/qna.html']) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const card = page.locator('.kakao-contact'), qr = card.locator('img'), button = card.locator('a');
+    await card.scrollIntoViewIfNeeded();
+    await expect(button).toHaveAttribute('href', url);
+    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+      await expect(button).toBeVisible(); await expect(qr).toBeHidden();
+      await page.locator('#site-header button[aria-label="메뉴 열기"]').click();
+      await expect(page.locator(`#site-header a[href="${url}"]`)).toBeVisible();
+    } else {
+      await expect(qr).toBeVisible(); await expect(button).toBeHidden();
+      await expect.poll(() => qr.evaluate(img => img.naturalWidth)).toBeGreaterThan(400);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test('homepage footer contains contact details once, matches header logo and does not duplicate legal links', async ({ page }) => {
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
   const footer = page.locator('.site-footer');
