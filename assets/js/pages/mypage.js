@@ -15,7 +15,7 @@ import { app, auth, db, storage,
          collection, onSnapshot, query, where, doc, getDoc, updateDoc,
          addDoc, serverTimestamp, orderBy, deleteDoc,
          Timestamp, getDocs, limit, ref, uploadBytesResumable,
-         getDownloadURL, deleteObject,
+         getDownloadURL, deleteObject, runTransaction,
 } from "../firebase.js";
 import { initHeader } from "../header.js";
 import { accountText } from "./shared/company-accounts.js";
