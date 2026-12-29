@@ -7,13 +7,23 @@ const PREFIX='design-',byKey=new Map(DESIGNS.map(d=>[d.key,d]));
 export const designOf=id=>String(id).startsWith(PREFIX)&&byKey.get(String(id).slice(PREFIX.length))||null;
 export const designId=design=>PREFIX+design.key;
 export const designColors=design=>({designPaper:design.colors[0],designMain:design.colors[1],designPoint:design.colors[2]||'#1f2933'});
+export const faceDesignState=(state,face)=>({...state,...state.faceColors?.[face]});
 const pick=(state,key)=>state[{paper:'designPaper',main:'designMain',point:'designPoint'}[key]];
+// 기존 뒷면 디자인은 유지, 단색 뒷면에는 앞면의 조형 언어와 어울리는 작은 장식을 추가합니다.
+export function backShapes(d){
+ if(d.back?.length)return d.back;
+ const base=d.bg[1],accent=base==='main'?'paper':'main',point=d.colors.length>2?'point':accent;
+ if(['shape','seminar','subject'].includes(d.group))return [['c',.13,.88,.19,accent,.16],['c',.13,.88,.105,point,.8],['r',.1,.95,.24,.008,accent]];
+ if(['line','report','business'].includes(d.group))return [['r',.1,.78,.8,.003,accent,.65],['r',.1,.8,.18,.008,point],['r',0,.97,1,.03,accent,.25]];
+ if(['picture','archive','texture','literary'].includes(d.group))return [['p',[[0,.86],[.27,.81],[.54,.88],[.79,.83],[1,.86],[1,1],[0,1]],accent,.17],['p',[[0,.94],[.31,.9],[.62,.95],[1,.89],[1,1],[0,1]],accent,.35],['r',.1,.76,.13,.006,point]];
+ return [['r',0,.91,1,.09,accent,.15],['r',.1,.84,.19,.008,point]];
+}
 const colorAt=s=>({r:s[5],l:s[2],p:s[2],c:s[4],g:s[4]})[s[0]];
 /** 이 디자인이 쓰는 색인지. 쓰지 않는 색은 고르는 칸도 보여 주지 않습니다. */
-export const usesColor=(design,key)=>[...design.bg,design.text.on,design.text.orgOn,...[...design.front,...design.back||[]].map(colorAt)].includes(key);
-const bright=hex=>[.3,.59,.11].reduce((sum,k,i)=>sum+parseInt(hex.slice(1+i*2,3+i*2),16)*k,0);
+export const usesColor=(design,key)=>[...design.bg,design.text.on,design.text.orgOn,...[...design.front,...backShapes(design)].map(colorAt)].includes(key);
+const luminance=hex=>[.2126,.7152,.0722].reduce((sum,k,i)=>{const v=parseInt(hex.slice(1+i*2,3+i*2),16)/255;return sum+k*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);},0);
 /** 바탕색 위에서 잘 보이는 글자색 */
-export const inkOn=hex=>bright(hex)<140?'#ffffff':'#1f2933';
+export const inkOn=hex=>(1.05/(luminance(hex)+.05))>((luminance(hex)+.05)/(luminance('#1f2933')+.05))?'#ffffff':'#1f2933';
 
 /** 그림이 차지하는 자리(0~1). 마주 보는 두 끝에 모두 닿거나 글자를 감싸는 그림은 따로 떼지 않습니다(null). */
 function motifOf(design,shapes){
@@ -46,7 +56,21 @@ const circle=(x,y,r)=>{const k=CIRCLE*r;return [['M',x,y-r],['C',x+k,y-r,x+r,y-k
  * @returns {{path,color,width?,alpha?}|{glow:{x,y,r},color,alpha}}[]
  */
 export function designArt(design,face,g,state){
- const r=g.rects[face],area=g.areas[face],shapes=design[face]||[],{unit,X,Y}=placer(design,shapes,r,area),box=(x,y,x2,y2)=>line([[x,y],[x2,y],[x2,y2],[x,y2]],true);
+ state=faceDesignState(state,face);
+ const r=g.rects[face],area=g.areas[face];
+ if(face==='spine'){
+  if(!r||r.w<=0)return [];
+  const box=(x,y,w,h)=>line([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],true);
+  const main=state.designMain,point=design.colors.length>2?state.designPoint:state.designPaper;
+  const h=Math.min(r.h*.045,8),edge=Math.min(r.w*.1,.65);
+  const top=r.y+h,bottom=r.y+r.h-h;
+  const base={path:box(area.x,area.y,area.w,area.h),color:main};
+  const cap=(y,height,color=point,alpha=1)=>({path:box(area.x,y,area.w,height),color,alpha});
+  if(['literary','archive','picture','texture'].includes(design.group))return [base,cap(area.y,g.b+h*.55,point,.85),cap(bottom+h*.45,g.b+h*.55,point,.85),cap(top+1,edge,point,.5)];
+  if(['premium','business','report','line'].includes(design.group))return [base,cap(area.y,g.b+h*.35),cap(r.y+h*.64,edge),cap(bottom+h*.65,g.b+h*.35),cap(bottom,edge)];
+  return [base,cap(area.y,g.b+h),cap(bottom,g.b+h),...(r.w>=6?[{path:box(r.x+edge,top+2,edge,r.h-2*h-4),color:point,alpha:.24}]:[])];
+ }
+ const shapes=face==='back'?backShapes(design):design.front,{unit,X,Y}=placer(design,shapes,r,area),box=(x,y,x2,y2)=>line([[x,y],[x2,y],[x2,y2],[x,y2]],true);
  return [{path:box(area.x,area.y,area.x+area.w,area.y+area.h),color:pick(state,design.bg[face==='front'?0:1])},...shapes.map(([kind,...a])=>{
   if(kind==='r')return {path:box(X(a[0]),Y(a[1]),X(a[0]+a[2]),Y(a[1]+a[3])),color:pick(state,a[4]),alpha:a[5]??1};
   if(kind==='c')return {path:circle(X(a[0]),Y(a[1]),a[2]*unit),color:pick(state,a[3]),alpha:a[4]??1};
@@ -68,6 +92,9 @@ const wrap=(text,room,width)=>text.split('\n').flatMap(row=>wrapRow(row,room,wid
 const r2=v=>Math.round(v*100)/100,percent=v=>r2(Math.max(0,Math.min(100,v*100)));
 const points=(mm,step=1)=>Math.max(4,Math.min(120,Math.floor(mm/PT/step)*step));
 /** 디자인에 맞는 글꼴. 제목은 굵게, 부제목은 보통 굵기입니다. */
+export function backLayout(design){
+ return {...design,text:{x:design.key==='ch-grace'?.23:.13,w:design.key==='ch-grace'?.64:.74,y:.2,v:'top',on:design.bg[1],orgY:.69,size:.045,align:'left',font:'sans'}};
+}
 export function designLook(design,id){
  const serif=/myeongjo|batang/.test(design.text.font||'')?'serif':'sans',align=design.text.align||'left';
  return {title:{font:serif,bold:true,align,lineHeight:1.22},subtitle:{font:serif,bold:false,align,lineHeight:1.4},org:{font:'sans',bold:true,align,lineHeight:1.3},spine:{font:'sans',bold:true,align:'left'},'spine-org':{font:'sans',bold:false,align:'right'}}[id];
@@ -103,12 +130,12 @@ export function designTexts(design,words,looks,g,state,measure=guessWidth){
   }
  }
  if(s&&s.w>0){
-  const long=s.h-2*g.m,both=words.spine&&words['spine-org'],most=Math.max(4*PT,Math.min((s.w-2.1)/1.2,s.w*.55,9.8));
+  const insetMargin=Math.max(g.m,Math.min(s.h*.045,8)+2),long=Math.max(1,s.h-2*insetMargin),both=words.spine&&words['spine-org'],most=Math.max(4*PT,Math.min((s.w-2.1)/1.2,s.w*.55,9.8));
   for(const [id,share,scale] of [['spine',both?.62:1,1],['spine-org',both?.32:1,.85]]){
    const text=words[id]?.replace(/\s*\n\s*/g,' '),k=looks[id];if(!text)continue;
    const upright=k.writing==='vertical',count=Array.from(text).length;let size=most*scale;
    while(size>5*PT&&(upright?((count-1)*k.lineHeight+1)*size:measure(text,size,k))>long*share)size*=.94;size=points(size,.5)*PT;
-   const inset=upright?size/2:0,y=k.align==='right'?s.h-g.m-inset:k.align==='center'?s.h/2:g.m+inset;
+   const inset=upright?size/2:0,y=k.align==='right'?s.h-insetMargin-inset:k.align==='center'?s.h/2:insetMargin+inset;
    out[id]={text,x:percent(upright?.5:.5-size*CENTER[k.font]/s.w),y:percent(y/s.h),size:r2(size/PT),color:inkOn(state.spineColor)};
   }
  }

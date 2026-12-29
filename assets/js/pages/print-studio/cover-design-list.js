@@ -1,12 +1,12 @@
 // 완성 디자인 목록: 용도, 색, 그림, 문구 자리. 그림은 모두 도형이라 어떤 크기로 인쇄해도 또렷합니다.
 export const GROUPS = {
   textbook: '학원교재', subject: '과목별', report: '보고서', seminar: '세미나·행사', business: '제안·회사', archive: '자료집·문집',
-  color: '색면', shape: '도형', line: '선', picture: '그림 한 점', texture: '질감'
+  color: '색면', shape: '도형', line: '선', picture: '그림 한 점', texture: '질감', premium: '프리미엄', literary: '문학·예술', church: '교회·기관', education: '학교·교육'
 };
 export const PALETTES = [
   ['민트', '#ffffff', '#3db199', '#111827'], ['네이비', '#f7f5f0', '#1f3354', '#d9a441'], ['테라코타', '#faf4ec', '#c4623f', '#2f3e46'],
   ['숲', '#f4f3ec', '#2f5d50', '#d8b26e'], ['먹', '#f5f4f1', '#22252b', '#c8452f'], ['하늘', '#f6f9fb', '#4c86b8', '#f0b35a'],
-  ['와인', '#f8f3ef', '#7a2e3d', '#c9a27c'], ['라벤더', '#f7f5fa', '#6f63a6', '#e58f7b']
+  ['와인', '#f8f3ef', '#7a2e3d', '#c9a27c'], ['라벤더', '#f7f5fa', '#6f63a6', '#e58f7b'], ['샴페인', '#f5efe4', '#73614d', '#bc985d'], ['세이지', '#f6f5ee', '#526f62', '#a9bc95'], ['인디고', '#f4f6fa', '#243d75', '#9bb4d8'], ['로즈', '#fcf5f2', '#944b59', '#d6a099']
 ];
 
 const span = (n, fn) => Array.from({length: n}, (_, i) => fn(i, n > 1 ? i / (n - 1) : 0));
@@ -301,4 +301,37 @@ const ALSO = {
 };
 BASIC.forEach(design => { design.also = Object.keys(ALSO).filter(group => ALSO[group].split(' ').includes(design.key)); });
 
-export const DESIGNS = [...MORE, ...BASIC];
+// 새 디자인 세트: 양면 여백과 인쇄용 대비를 먼저 설계하고, 세밀한 선·면·패턴을 배치합니다.
+const SIGNATURE = [
+ {key:'pr-gallery',name:'갤러리 에디션',group:'premium',say:['작품 도록','선과 색의 기록','문화예술재단'],colors:['#f5f2e9','#233e3a','#bf9e69'],bg:['paper','paper'],
+  front:[['r',.075,.07,.004,.86,'main'],['r',.1,.07,.8,.004,'main'],['p',oval(.68,.7,.27,.19,35),'main'],['p',oval(.72,.74,.19,.12,-35),'point'],['r',.1,.91,.12,.007,'main']],
+  back:[['r',.9,.07,.004,.86,'main'],['r',.1,.07,.8,.004,'main'],['p',oval(.23,.84,.105,.065,35),'main'],['c',.265,.86,.055,'point']],text:{...TOP,x:.15,w:.72,y:.14,orgY:.42,font:'myeongjo'}},
+ {key:'pr-linework',name:'황금 비례선',group:'premium',say:['비전과 전략','2027 사업계획','전략기획본부'],colors:['#f9f4e9','#182b3a','#c6a363'],bg:['main','main'],
+  front:[...span(9,i=>['l',arc(.94,.81,.17+i*.062,112,285),'point',.0025]),['r',.1,.1,.15,.005,'point']],
+  back:[['r',.1,.76,.8,.002,'point'],...span(5,i=>['l',arc(.05,1,.12+i*.045,180,350),'point',.002])],text:{...TOP,on:'main',orgY:.48,w:.72,y:.16}},
+ {key:'pr-monograph',name:'모노그래프',group:'premium',say:['연구 성과집','사유와 실천','연구개발원'],colors:['#f8f8f5','#32373e','#b9bdc1'],bg:['paper','paper'],
+  front:[['r',.08,.49,.84,.43,'main'],...span(7,i=>['l',[[.08,.52+i*.06],[.92,.72+i*.03]],'paper',.0018]),['r',.1,.94,.8,.004,'point']],
+  back:[['r',.1,.8,.8,.06,'main'],['r',.1,.88,.43,.004,'point']],text:{...TOP,orgY:.43}},
+ {key:'pr-folio',name:'클래식 폴리오',group:'premium',say:['창립 기념집','기억에서 미래로','기념사업위원회'],colors:['#f9f5e9','#643a42','#b99d6a'],bg:['paper','paper'],
+  front:[['l',[[.08,.06],[.92,.06],[.92,.94],[.08,.94],[.08,.06]],'main',.004],['l',[[.105,.078],[.895,.078],[.895,.922],[.105,.922],[.105,.078]],'point',.002],['p',poly(.5,.27,.047,4),'point'],['r',.32,.68,.36,.004,'point']],
+  back:[['l',[[.08,.06],[.92,.06],[.92,.94],[.08,.94],[.08,.06]],'main',.004],['p',poly(.5,.85,.035,4),'point']],text:{x:.18,w:.64,y:.46,v:'middle',on:'paper',orgY:.82,align:'center',font:'myeongjo',size:.055}},
+ {key:'lt-morning',name:'고요한 아침',group:'literary',say:['빛이 머무는 자리','짧은 산문집','작은글방'],colors:['#fbf6e9','#567768','#d8a679'],bg:['paper','paper'],
+  front:[['c',.72,.61,.14,'point'],['p',under(wave(.76,.035,.62,.1)),'main',.55],['p',under(wave(.88,.025,.8,.45)),'main']],
+  back:[['p',under(wave(.85,.02,.65,.2)),'main',.3],['c',.16,.77,.045,'point']],text:{...TOP,align:'center',font:'myeongjo',orgY:.47}},
+ {key:'lt-ribbon',name:'흐르는 리본',group:'literary',say:['우리의 계절','오래 남을 이야기','문예동아리'],colors:['#fcf5ef','#8e4e60','#d3ab94'],bg:['paper','paper'],
+  front:[['p',[...wave(.63,.12,.78,.1),...wave(.73,.12,.78,.1).reverse()],'main',.86],['p',[...wave(.77,.065,.8,.65),...wave(.83,.065,.8,.65).reverse()],'point',.8]],
+  back:[['p',[...wave(.83,.045,.8,.2),...wave(.88,.045,.8,.2).reverse()],'main',.55]],text:{...TOP,font:'myeongjo',orgY:.43}},
+ {key:'ch-grace',name:'은혜의 여백',group:'church',say:['정기총회 자료집','2027년도','교회'],colors:['#f9f7f1','#516c61','#c7a76a'],bg:['paper','paper'],
+  front:[['p',[[.82,0],[1,0],[1,1],[.93,1],[.76,.57]],'main',.88],['l',wave(.81,.02,.55,.1).map(([x,y])=>[.69+x*.31,y]),'point',.006],['r',.1,.1,.13,.006,'point']],
+  back:[['p',[[0,0],[.11,0],[.19,.47],[.07,1],[0,1]],'main',.7],['r',.16,.85,.17,.004,'point']],text:{...TOP,w:.61,y:.15,orgY:.86}},
+ {key:'ch-light',name:'빛과 소망',group:'church',say:['말씀으로 자라는 우리','겨울 수련회','중고등부'],colors:['#f8f3ee','#485870','#be9a60'],bg:['paper','paper'],
+  front:[['g',.72,.76,.47,'point',.55],['p',[[.48,.72],[.62,.72],[.62,.51],[.69,.51],[.69,.72],[.83,.72],[.83,.77],[.69,.77],[.69,.98],[.62,.98],[.62,.77],[.48,.77]],'main'],['l',[[.1,.51],[.9,.51]],'point',.003]],
+  back:[['g',.2,.89,.36,'point',.35],['r',.1,.78,.8,.003,'main',.6]],text:{...TOP,align:'center',orgY:.41}},
+ {key:'ed-architect',name:'배움의 구조',group:'education',say:['교육과정 운영계획','2027학년도','교육지원청'],colors:['#f4f7f8','#284d75','#b5d7ca'],bg:['paper','paper'],
+  front:[...span(9,i=>['r',.07+i*.1,.87-(i%4)*.075,.07,.13+(i%4)*.075,i%3===2?'point':'main',i%2?.8:1]),['l',[[.1,.51],[.9,.51]],'main',.003]],
+  back:[['r',0,.87,1,.13,'main'],['r',.1,.79,.22,.012,'point']],text:{...TOP,orgY:.43}},
+ {key:'ed-mosaic',name:'컬러 모듈',group:'education',say:['학생 실습 지침서','실무와 현장을 잇다','대학교'],colors:['#f8f6f1','#306e86','#dfb56a'],bg:['paper','paper'],
+  front:[...span(4,i=>span(3,j=>['r',.1+i*.205,.55+j*.12,.18,.105,(i+j)%3===1?'point':'main',.55+(i+j)%2*.45])).flat(),['r',.1,.94,.8,.006,'main']],
+  back:[...span(4,i=>['r',.1+i*.2,.83,.175,.06,i%2?'point':'main',.65]),['r',.1,.93,.8,.004,'main']],text:{...TOP,orgY:.43}}
+];
+export const DESIGNS = [...SIGNATURE, ...MORE, ...BASIC];

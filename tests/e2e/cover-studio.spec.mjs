@@ -301,11 +301,11 @@ test('a ready-made design fills the cover, refits its words and prints as vector
  await open(page);
  const text=id=>page.locator(`#cover-svg [data-layer="${id}"]`),at=id=>text(id).evaluate(n=>['x','y'].map(k=>Number(n.querySelector('tspan').getAttribute(k))).concat(Number(n.getAttribute('font-size')))),art=page.locator('#cover-svg .art-design');
  await page.locator('#design-quick').click();
- await expect(page.locator('#design-dialog')).toBeVisible();await expect(page.locator('#design-list button')).toHaveCount(98);
+ await expect(page.locator('#design-dialog')).toBeVisible();await expect(page.locator('#design-list button')).toHaveCount(108);
  await page.locator('#design-groups button',{hasText:'보고서'}).click();expect(await page.locator('#design-list button').count()).toBeLessThan(40);
  await page.keyboard.press('Escape');await expect(page.locator('#design-dialog')).toBeHidden();await expect(art).toHaveCount(0);
  await page.locator('#design-open').click();await page.locator('#design-groups button').first().click();await page.locator('[data-design="tb-season"]').click();
- await expect(page.locator('#design-dialog')).toBeHidden();await expect(page.locator('#design-name')).toHaveText('계절 특강');await expect(art).toHaveCount(2);
+ await expect(page.locator('#design-dialog')).toBeHidden();await expect(page.locator('#design-name')).toHaveText('계절 특강');await expect(art).toHaveCount(3);
  // 제목 칸에 쓰면 표지와 책등에 함께 들어가고, 길면 줄을 바꾼다
  await page.locator('#word-title').fill('2027 겨울방학 중등 수학 집중 특강 교재');
  await expect.poll(()=>text('title').locator('tspan').count()).toBeGreaterThan(1);
@@ -324,7 +324,7 @@ test('a ready-made design fills the cover, refits its words and prints as vector
  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save-project').click()]),project=readFileSync(await saved.path());
  await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('#download-pdf')).toBeEnabled();
  await page.locator('#load-project').setInputFiles({name:'cover.json',mimeType:'application/json',buffer:project});
- await expect(art).toHaveCount(2);await expect(page.locator('#word-title')).toHaveValue('2027 겨울방학 중등 수학 집중 특강 교재');await expect.poll(()=>at('title')).toEqual(small);
+ await expect(art).toHaveCount(3);await expect(page.locator('#word-title')).toHaveValue('2027 겨울방학 중등 수학 집중 특강 교재');await expect.poll(()=>at('title')).toEqual(small);
  // 와이어처럼 책등이 없어도, 디자인을 빼도 그대로 쓸 수 있다
  await page.locator('#mode').selectOption('both');expect((await download(page)).pages).toHaveLength(2);
  // 문구를 쓰다가 바로 삭제를 눌러도 한 번에 지워진다
@@ -345,4 +345,36 @@ test('a photo design crops the customer photo into its window',async({page})=>{
  await page.locator('#design-quick').click();await page.locator('[data-design="tb-check"]').click();await expect(page.locator('#cover-svg image.art-image')).toHaveCount(0);await expect(page.locator('#design-photo')).toBeHidden();
  await page.locator('#word-title').fill('사진 책');await expect(page.locator('#cover-svg [data-layer="subtitle"]')).toHaveCount(0); // 비워 둔 부제목은 넣지 않는다
  expect((await download(page)).pages).toEqual([[380,263,3,374,257]]);
+});
+
+test('each cover face has an independent design, text and palette; PDF export follows selected face',async({page})=>{
+ await open(page);
+ const art=face=>page.locator(`#cover-svg .art-design[data-face="${face}"]`);
+ const face=key=>page.locator(`#cover-face-tabs [data-face="${key}"]`).click();
+ await page.locator('#design-open').click();await page.locator('#design-search').fill('갤러리 에디션');
+ await expect(page.locator('#design-list button')).toHaveCount(1);await page.locator('[data-design="pr-gallery"]').click();
+ await page.locator('#word-title').fill('2027 작품 도록');
+ const frontColor=await art('front').locator('path').first().getAttribute('fill');
+ await face('back');await expect(art('front')).toHaveCount(0);
+ await page.locator('#design-quick').click();await page.locator('#design-search').fill('고요한 아침');await page.locator('[data-design="lt-morning"]').click();
+ await page.locator('#word-title').fill('책 소개');await page.locator('#word-subtitle').fill('우리 동네의 소중한 기록입니다.');
+ await page.locator('#design-palettes button',{hasText:'세이지'}).click();
+ await face('spine');await page.locator('#word-title').fill('독립 책등 제목');
+ await page.locator('#design-quick').click();await page.locator('#design-search').fill('황금 비례선');await page.locator('[data-design="pr-linework"]').click();
+ await expect(page.locator('#link-spine')).not.toBeChecked();
+ await face('all');await expect(art('front').locator('path').first()).toHaveAttribute('fill',frontColor);
+ await expect(page.locator('#cover-svg [data-layer="back-title"]')).toHaveText('책 소개');
+ const spine=page.locator('#cover-svg [data-layer="spine"]');await expect.poll(async()=> (await spine.textContent()).replace(/\u00a0/g,' ')).toBe('독립 책등 제목');
+ await page.locator('#word-title').fill('수정한 작품 도록');await expect.poll(async()=> (await spine.textContent()).replace(/\u00a0/g,' ')).toBe('독립 책등 제목');
+ for(const [key,filename,w,trim] of [['front','앞표지',216,210],['back','뒷표지',216,210],['spine','책등',16,10],['all','무선제본',436,430]]){
+  await page.locator('#export-face').selectOption(key);
+  const file=await download(page);expect(file.name).toContain(filename);expect(file.pages).toEqual([[w,303,3,trim,297]]);
+ }
+ const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save-project').click()]);
+ const data=readFileSync(await saved.path()),project=JSON.parse(data);
+ expect([project.frontTemplate,project.backTemplate,project.spineTemplate]).toEqual(['design-pr-gallery','design-lt-morning','design-pr-linework']);
+ expect(project.faceColors.front.designMain).not.toEqual(project.faceColors.back.designMain);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load-project').setInputFiles({name:'cover.json',mimeType:'application/json',buffer:data});
+ await expect(art('spine')).toHaveCount(1);await expect(art('front').locator('path').first()).toHaveAttribute('fill',frontColor);
+ await page.locator('#mode').selectOption('fold');await expect(page.locator('#cover-face-tabs [data-face="spine"]')).toBeHidden();
 });
