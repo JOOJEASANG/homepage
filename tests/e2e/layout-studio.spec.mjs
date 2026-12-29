@@ -85,3 +85,15 @@ test('print quote opens the check, compares the chosen size and attaches the che
  await frame.locator('#layout-attach').click();await expect(dialog).toBeHidden();expect(await files()).toEqual(['전단지.pdf','수정본.pdf']);
  await expect(page.locator('#print-attachments-list')).toContainText('수정본.pdf');
 });
+test('a file picked while the quote file arrives is kept',async({page})=>{
+ await servePDF(page);await page.goto('/quote-print.html',{waitUntil:'domcontentloaded'});
+ // 견적 화면 역할을 하는 창에서, 고객이 고른 파일을 읽는 순간에 견적의 파일을 보낸다.
+ await page.evaluate(()=>{document.body.innerHTML='<iframe id="check" src="layout-studio.html?embed=1" style="width:100%;height:900px"></iframe>';return new Promise(done=>addEventListener('message',e=>{if(e.data?.type==='studio-ready')done();}));});
+ const own=await pdf('고른파일.pdf',[[154,216]]),old=await pdf('견적파일.pdf',[[154,216]]),frame=page.frameLocator('#check');
+ await page.evaluate(([a,b])=>{const file=(x)=>new File([Uint8Array.from(atob(x.data),c=>c.charCodeAt(0))],x.name,{type:'application/pdf'}),win=document.getElementById('check').contentWindow,input=win.document.getElementById('file-front'),box=new DataTransfer();
+  box.items.add(file(a));input.files=box.files;input.dispatchEvent(new Event('change'));win.postMessage({type:'print-spec',chosen:null,file:file(b)},location.origin);
+ },[own,old].map(x=>({name:x.name,data:x.buffer.toString('base64')})));
+ await expect(frame.locator('#summary-front')).toContainText('1/1쪽');await page.waitForTimeout(500);await expect(frame.locator('#summary-front')).toContainText('고른파일.pdf');
+ await frame.locator('#clear-front').click();await page.evaluate(b=>{document.getElementById('check').contentWindow.postMessage({type:'print-spec',chosen:null,file:new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],'견적파일.pdf',{type:'application/pdf'})},location.origin);},old.buffer.toString('base64'));
+ await expect(frame.locator('#summary-front')).toContainText('견적파일.pdf');
+});
