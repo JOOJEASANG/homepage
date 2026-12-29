@@ -301,7 +301,7 @@ test('a ready-made design fills the cover, refits its words and prints as vector
  await open(page);
  const text=id=>page.locator(`#cover-svg [data-layer="${id}"]`),at=id=>text(id).evaluate(n=>['x','y'].map(k=>Number(n.querySelector('tspan').getAttribute(k))).concat(Number(n.getAttribute('font-size')))),art=page.locator('#cover-svg .art-design');
  await page.locator('#design-quick').click();
- await expect(page.locator('#design-dialog')).toBeVisible();await expect(page.locator('#design-list button')).toHaveCount(108);
+ await expect(page.locator('#design-dialog')).toBeVisible();await expect(page.locator('#design-list button')).toHaveCount(124);
  await page.locator('#design-groups button',{hasText:'보고서'}).click();expect(await page.locator('#design-list button').count()).toBeLessThan(40);
  await page.keyboard.press('Escape');await expect(page.locator('#design-dialog')).toBeHidden();await expect(art).toHaveCount(0);
  await page.locator('#design-open').click();await page.locator('#design-groups button').first().click();await page.locator('[data-design="tb-season"]').click();

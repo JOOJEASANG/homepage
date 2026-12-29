@@ -1,8 +1,8 @@
-import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,coverExportPages,spineFromSections,defaultCover,normalizeCover,MAX_LAYERS,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=8';
-import {GROUPS as DESIGN_GROUPS,PALETTES,DESIGNS,designOf,designId,designColors,faceDesignState,backLayout,usesColor,inkOn,designArt,designSlot,designLook,designTexts,guessWidth} from './cover-designs.js';
+import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,coverExportPages,spineFromSections,defaultCover,normalizeCover,MAX_LAYERS,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=9';
+import {GROUPS as DESIGN_GROUPS,PALETTES,DESIGNS,designOf,designId,designColors,faceDesignState,backLayout,usesColor,inkOn,designArt,designSlot,designLook,designTexts,guessWidth} from './cover-designs.js?v=20261230-1';
 import {textRuns,textBox} from './cover-text.js';
 import {loadCoverFont,loadedFont,missingGlyphs} from './cover-fonts.js';
-import {createCoverPDF} from './cover-export.js';
+import {createCoverPDF} from './cover-export.js?v=20261230-1';
 import {readCoverImage,cropCoverImage,toBase64,fromBase64} from './cover-image.js';
 import {readOwnCover} from './cover-own.js';
 import {SHAPES,SHAPE_GROUPS,newShape,edgePlacement,wrapPlacement,shapeBox,shapeCenter,shapePaths,shapeThumbnail,pathData,softColor} from './cover-shapes.js';
@@ -19,7 +19,7 @@ let typing=false,sliding='',nudged=0,group=Object.keys(SHAPE_GROUPS)[0];
 const assets=new Map(),images=new Map(),fontErrors=new Set();
 const fields=['size','width','height','mode','pages','sides','paper','caliper','adjust','spineMode','manualSpine','bleed','margin','frontTemplate','backTemplate','frontColor','backColor','spineColor'];
 const COLORS={먹색:'#1f2933',회색:'#64748b',연회색:'#c3ccd4',흰색:'#ffffff',남색:'#24405e',파랑:'#2f6c94',청록:'#1d7a80',초록:'#3f7d5b',연녹색:'#8fb5a5',금색:'#e0a030',주황:'#e8893f',산호색:'#e4674f',와인색:'#a83246',분홍:'#d46a86',보라:'#6a4c93',갈색:'#8a5a3c'};
-const textFields=['text','font','size','color','bold','lineHeight','writing'],placeFields=['x','y'];
+const textFields=['text','font','size','color','bold','lineHeight','tracking','writing'],placeFields=['x','y'];
 const wordFields={title:'word-title',subtitle:'word-subtitle',org:'word-org'},designTextFaces={title:'front',subtitle:'front',org:'front','back-title':'back','back-subtitle':'back','back-org':'back',spine:'spine','spine-org':'spine'},colorFields=['designPaper','designMain','designPoint'],photoId='design-photo';
 const copy=s=>JSON.parse(JSON.stringify(s)),clamp=(v,digits=2)=>Math.round(Math.max(0,Math.min(100,v))*10**digits)/10**digits;
 const msg=(text,error=false)=>{$('studio-status').textContent=text;$('studio-status').classList.toggle('is-error',error);};
@@ -43,7 +43,7 @@ const placed=l=>!!l.spot&&['x','y',l.type==='image'?'width':'size'].every((k,i)=
 /** 자동으로 줄을 바꾸기 전의 문구 */
 const source=l=>placed(l)?l.flow:l.text;
 const flat=text=>text.replace(/\s*\n\s*/g,' '),isSample=l=>SAMPLE_TEXTS.includes(flat(source(l)).trim());
-function measureText(text,size,{font,bold}){const f=loadedFont(font,bold);return f?Array.from(text).reduce((sum,ch)=>sum+(f.charToGlyph(ch).advanceWidth||0),0)*size/f.unitsPerEm:guessWidth(text,size);}
+function measureText(text,size,{font,bold,tracking=0}){const f=loadedFont(font,bold),n=Array.from(text).length;return (f?Array.from(text).reduce((sum,ch)=>sum+(f.charToGlyph(ch).advanceWidth||0),0)*size/f.unitsPerEm:guessWidth(text,size))+Math.max(0,n-1)*size*tracking/100;}
 function place(){
  let geo;try{geo=coverGeometry(state);}catch{return;}
  for(const face of ['front','back','spine']){
@@ -101,7 +101,7 @@ function drawArt(root,items,area,attrs={}){
    const id='glow-'+ ++glowCount,fade=svg('radialGradient',{id,gradientUnits:'userSpaceOnUse',cx:glow.x,cy:glow.y,r:glow.r});
    fade.append(svg('stop',{offset:0,'stop-color':color,'stop-opacity':alpha}),svg('stop',{offset:1,'stop-color':color,'stop-opacity':0}));
    root.append(fade,svg('rect',{x:area.x,y:area.y,width:area.w,height:area.h,fill:`url(#${id})`,...attrs}));
-  }else root.append(svg('path',width?{d:pathData(path),fill:'none',stroke:color,'stroke-width':roundMm(width*10)/10,'stroke-linejoin':'round',...attrs}:{d:pathData(path),fill:color,'fill-opacity':alpha,...attrs}));
+  }else root.append(svg('path',width?{d:pathData(path),fill:'none',stroke:color,'stroke-width':roundMm(width),'stroke-opacity':alpha,'stroke-linejoin':'round','stroke-linecap':'round',...attrs}:{d:pathData(path),fill:color,'fill-opacity':alpha,...attrs}));
  }
 }
 /** 면(도련 포함) 밖으로 나간 부분은 잘라 보여 줍니다. */
@@ -127,7 +127,7 @@ function drawShape(root,l){
 }
 function drawText(root,l,r=g.rects[l.face]){
  if(!r||r.w<=0||!l.text)return;
- const t=textRuns(l,r),node=svg('text',{'font-family':FONTS[l.font],'font-size':t.size,'font-weight':l.bold?'700':'400',fill:l.color,'text-anchor':({left:'start',center:'middle',right:'end'})[t.vertical?'center':l.align],class:'art-text','data-layer':l.id});
+ const t=textRuns(l,r),node=svg('text',{'font-family':FONTS[l.font],'font-size':t.size,'font-weight':l.bold?'700':'400','letter-spacing':t.vertical?'0':t.size*(l.tracking||0)/100,fill:l.color,'text-anchor':({left:'start',center:'middle',right:'end'})[t.vertical?'center':l.align],class:'art-text','data-layer':l.id});
  if(t.rotate)node.setAttribute('transform',`rotate(90 ${t.x} ${t.y})`);
  for(const run of t.runs)node.append(svg('tspan',{x:run.x,y:run.y},run.text.replace(/ /g,'\u00a0')||'\u00a0'));
  root.append(node);
@@ -265,7 +265,7 @@ function renderLayers(){
   $('shape-weight-label').hidden=!s.stroked;$('shape-weight').value=l.weight;return;
  }
  $('writing-control').hidden=l.face!=='spine';
- for(const k of textFields)if(k==='bold')$('layer-bold').checked=l.bold;else{const v=String(k==='text'?source(l):l[k]);if($('layer-'+k).value!==v)$('layer-'+k).value=v;}
+ for(const k of textFields)if(k==='bold')$('layer-bold').checked=l.bold;else{const v=String(k==='text'?source(l):l[k]??0);if($('layer-'+k).value!==v)$('layer-'+k).value=v;}
 }
 function render(){
  $('undo').disabled=!history.length;$('redo').disabled=!future.length;
@@ -374,7 +374,7 @@ function addShape(id,spot){
 }
 $('add-text').onclick=()=>{
  if(full())return;
- change(()=>{const face=$('add-face').value;selected=crypto.randomUUID();state.layers.push({id:selected,type:'text',face,text:'새 문구',font:'sans',size:14,color:'#1f2933',align:'center',bold:false,x:50,y:55,lineHeight:1.25,writing:face==='spine'?'vertical':'rotated'});});
+ change(()=>{const face=$('add-face').value;selected=crypto.randomUUID();state.layers.push({id:selected,type:'text',face,text:'새 문구',font:'sans',size:14,color:'#1f2933',align:'center',bold:false,tracking:0,x:50,y:55,lineHeight:1.25,writing:face==='spine'?'vertical':'rotated'});});
  $('layer-text').focus();$('layer-text').select();
 };
 $('add-image').onchange=async()=>{
@@ -541,9 +541,9 @@ function designCard(design){
  for(const face of (all?MODES[mode].faces:[target]))if(view.areas[face]?.w>0){
   drawArt(clipTo(node,view.areas[face]),designArt(design,face,view,colors),view.areas[face]);
  }
- const texts=designTexts(design,{title,subtitle,org,spine:title,'spine-org':org},looks,view,colors);
+ const texts=designTexts(design,{title,subtitle,org,spine:title,'spine-org':org},looks,view,colors,measureText);
  for(const [id,t] of Object.entries(texts)){const face=id.startsWith('spine')?'spine':'front';if(all||face===target)drawText(node,{...looks[id],...t,id:'sample',face},view.rects[face]);}
- if(target==='back'){const d=backLayout(design),v={...view,rects:{...view.rects,front:view.back,spine:null}},l=designLook(d,'title'),t=designTexts(d,{title:'책 소개'},{title:l},v,colors).title;drawText(node,{...l,...t,id:'sample',face:'back'},view.back);}
+ if(target==='back'){const d=backLayout(design),v={...view,rects:{...view.rects,front:view.back,spine:null}},l=designLook(d,'title'),t=designTexts(d,{title:'책 소개'},{title:l},v,colors,measureText).title;drawText(node,{...l,...t,id:'sample',face:'back'},view.back);}
  name.textContent=design.name;b.setAttribute('aria-pressed',String(targetFaces().every(f=>designOf(state[f+'Template'])===design)));b.append(node,name);b.onclick=()=>{applyDesign(design);$('design-dialog').close();};return b;
 }
 function showDesigns(){
@@ -553,7 +553,10 @@ function showDesigns(){
  $('design-list').classList.toggle('spread-gallery',activeTarget()==='all');$('design-list').classList.toggle('spine-gallery',activeTarget()==='spine');
  $('design-list').replaceChildren(...list.map(designCard));if(!list.length){const el=document.createElement('p');el.textContent='검색 결과가 없습니다. 다른 검색어를 입력해 주세요.';$('design-list').append(el);}$('design-list').scrollTop=0;
 }
-function openDesigns(){if(!g){msg('책 크기를 먼저 확인해 주세요.',true);return;}$('design-dialog-target').textContent=activeTarget()==='all'?'전체 세트 적용':faces[activeTarget()]+'만 적용';$('design-search').value='';$('design-dialog').showModal();showDesigns();}
+function openDesigns(){if(!g){msg('책 크기를 먼저 확인해 주세요.',true);return;}$('design-dialog-target').textContent=activeTarget()==='all'?'전체 세트 적용':faces[activeTarget()]+'만 적용';$('design-search').value='';$('design-dialog').showModal();showDesigns();
+ const missing=['sans','serif'].flatMap(font=>[false,true].filter(bold=>!loadedFont(font,bold)).map(bold=>loadCoverFont(font,bold)));
+ if(missing.length)Promise.allSettled(missing).then(results=>{if($('design-dialog').open&&results.some(r=>r.status==='fulfilled')){const sc=$('design-list').scrollTop;showDesigns();$('design-list').scrollTop=sc;}});
+}
 function applyDesign(design){
  const targets=targetFaces(),all=activeTarget()==='all',own=state.layers.some(l=>l.own&&(targets.includes(l.face)||l.face==='all'));
  change(()=>{

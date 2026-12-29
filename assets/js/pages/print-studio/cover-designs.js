@@ -1,5 +1,5 @@
 // 완성 디자인을 표지 크기에 맞춰 그림과 글자 자리로 바꿉니다. 화면(SVG)과 PDF가 같은 결과를 씁니다. 좌표는 mm입니다.
-import {GROUPS,PALETTES,DESIGNS} from './cover-design-list.js';
+import {GROUPS,PALETTES,DESIGNS} from './cover-design-list.js?v=20261230-1';
 export {GROUPS,PALETTES,DESIGNS};
 const A4=1.414,PT=25.4/72,CIRCLE=.5522847498,CENTER={sans:.3555,serif:.3};
 const PREFIX='design-',byKey=new Map(DESIGNS.map(d=>[d.key,d]));
@@ -8,7 +8,11 @@ export const designOf=id=>String(id).startsWith(PREFIX)&&byKey.get(String(id).sl
 export const designId=design=>PREFIX+design.key;
 export const designColors=design=>({designPaper:design.colors[0],designMain:design.colors[1],designPoint:design.colors[2]||'#1f2933'});
 export const faceDesignState=(state,face)=>({...state,...state.faceColors?.[face]});
-const pick=(state,key)=>state[{paper:'designPaper',main:'designMain',point:'designPoint'}[key]];
+const pick=(state,key)=>{
+ if(!Array.isArray(key))return state[{paper:'designPaper',main:'designMain',point:'designPoint'}[key]];
+ const [a,b,t]=key,x=pick(state,a),y=pick(state,b);
+ return '#'+[1,3,5].map(i=>Math.round(parseInt(x.slice(i,i+2),16)*(1-t)+parseInt(y.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
+};
 // 기존 뒷면 디자인은 유지, 단색 뒷면에는 앞면의 조형 언어와 어울리는 작은 장식을 추가합니다.
 export function backShapes(d){
  if(d.back?.length)return d.back;
@@ -18,9 +22,9 @@ export function backShapes(d){
  if(['picture','archive','texture','literary'].includes(d.group))return [['p',[[0,.86],[.27,.81],[.54,.88],[.79,.83],[1,.86],[1,1],[0,1]],accent,.17],['p',[[0,.94],[.31,.9],[.62,.95],[1,.89],[1,1],[0,1]],accent,.35],['r',.1,.76,.13,.006,point]];
  return [['r',0,.91,1,.09,accent,.15],['r',.1,.84,.19,.008,point]];
 }
-const colorAt=s=>({r:s[5],l:s[2],p:s[2],c:s[4],g:s[4]})[s[0]];
+const colorAt=s=>({r:s[5],l:s[2],p:s[2],b:s[2],s:s[2],c:s[4],g:s[4]})[s[0]];
 /** 이 디자인이 쓰는 색인지. 쓰지 않는 색은 고르는 칸도 보여 주지 않습니다. */
-export const usesColor=(design,key)=>[...design.bg,design.text.on,design.text.orgOn,...[...design.front,...backShapes(design)].map(colorAt)].includes(key);
+export const usesColor=(design,key)=>[...design.bg,design.text.on,design.text.orgOn,...[...design.front,...backShapes(design)].flatMap(shape=>{const c=colorAt(shape);return Array.isArray(c)?c.slice(0,2):[c];})].includes(key);
 const luminance=hex=>[.2126,.7152,.0722].reduce((sum,k,i)=>{const v=parseInt(hex.slice(1+i*2,3+i*2),16)/255;return sum+k*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);},0);
 /** 바탕색 위에서 잘 보이는 글자색 */
 export const inkOn=hex=>(1.05/(luminance(hex)+.05))>((luminance(hex)+.05)/(luminance('#1f2933')+.05))?'#ffffff':'#1f2933';
@@ -40,6 +44,7 @@ function motifOf(design,shapes){
  * A4와 비율이 다른 표지에서도 그림이 찌그러지지 않게, 표지를 가로지르지 않는 그림은 비율을 지켜 놓습니다. 가장자리에 닿는 그림은 도련 끝까지 이어집니다.
  */
 function placer(design,shapes,r,area){
+ if(design.collection==='signature')return {unit:area.w,X:v=>area.x+v*area.w,Y:v=>area.y+v*area.h};
  const edge=(v,at,low,high)=>v<=0?Math.min(low,at):v>=1?Math.max(high,at):at,near=(x,y)=>({X:v=>edge(v,x(v),area.x,area.x+area.w),Y:v=>edge(v,y(v),area.y,area.y+area.h)});
  const unit=Math.min(r.w,r.h/A4),same=Math.abs(r.h/r.w/A4-1)<.03,m=!same&&motifOf(design,shapes);
  if(m){
@@ -65,6 +70,7 @@ export function designArt(design,face,g,state){
   const h=Math.min(r.h*.045,8),edge=Math.min(r.w*.1,.65);
   const top=r.y+h,bottom=r.y+r.h-h;
   const base={path:box(area.x,area.y,area.w,area.h),color:main};
+  if(design.collection==='signature')return [base];
   const cap=(y,height,color=point,alpha=1)=>({path:box(area.x,y,area.w,height),color,alpha});
   if(['literary','archive','picture','texture'].includes(design.group))return [base,cap(area.y,g.b+h*.55,point,.85),cap(bottom+h*.45,g.b+h*.55,point,.85),cap(top+1,edge,point,.5)];
   if(['premium','business','report','line'].includes(design.group))return [base,cap(area.y,g.b+h*.35),cap(r.y+h*.64,edge),cap(bottom+h*.65,g.b+h*.35),cap(bottom,edge)];
@@ -75,8 +81,12 @@ export function designArt(design,face,g,state){
   if(kind==='r')return {path:box(X(a[0]),Y(a[1]),X(a[0]+a[2]),Y(a[1]+a[3])),color:pick(state,a[4]),alpha:a[5]??1};
   if(kind==='c')return {path:circle(X(a[0]),Y(a[1]),a[2]*unit),color:pick(state,a[3]),alpha:a[4]??1};
   if(kind==='g')return {glow:{x:X(a[0]),y:Y(a[1]),r:a[2]*(r.w+r.h/A4)/2},color:pick(state,a[3]),alpha:a[4]};
+  if(kind==='b'||kind==='s'){
+   const path=a[0].map(([cmd,...coords])=>[cmd,...coords.map((v,i)=>i%2?Y(v):X(v))]);
+   return kind==='b'?{path,color:pick(state,a[1]),alpha:a[2]??1}:{path,color:pick(state,a[1]),width:a[2]*unit,alpha:a[3]??1};
+  }
   const points=a[0].map(([x,y])=>[X(x),Y(y)]);
-  return kind==='p'?{path:line(points,true),color:pick(state,a[1]),alpha:a[2]??1}:{path:line(points),color:pick(state,a[1]),width:a[2]*unit};
+  return kind==='p'?{path:line(points,true),color:pick(state,a[1]),alpha:a[2]??1}:{path:line(points),color:pick(state,a[1]),width:a[2]*unit,alpha:a[3]??1};
  })];
 }
 /** 사진을 넣는 칸(mm). 가장자리에 닿는 칸은 도련 끝까지입니다. */
@@ -96,8 +106,8 @@ export function backLayout(design){
  return {...design,text:{x:design.key==='ch-grace'?.23:.13,w:design.key==='ch-grace'?.64:.74,y:.2,v:'top',on:design.bg[1],orgY:.69,size:.045,align:'left',font:'sans'}};
 }
 export function designLook(design,id){
- const serif=/myeongjo|batang/.test(design.text.font||'')?'serif':'sans',align=design.text.align||'left';
- return {title:{font:serif,bold:true,align,lineHeight:1.22},subtitle:{font:serif,bold:false,align,lineHeight:1.4},org:{font:'sans',bold:true,align,lineHeight:1.3},spine:{font:'sans',bold:true,align:'left'},'spine-org':{font:'sans',bold:false,align:'right'}}[id];
+ const L=design.text,serif=/myeongjo|batang/.test(L.font||'')?'serif':'sans',align=L.align||'left';
+ return {title:{font:serif,bold:(L.weight??700)>=700,align,lineHeight:L.titleLine||1.22,tracking:L.titleGap||0},subtitle:{font:serif,bold:(L.subWeight??400)>=700,align,lineHeight:L.subLine||1.4,tracking:L.subGap||0},org:{font:'sans',bold:(L.orgWeight??700)>=700,align,lineHeight:1.3,tracking:L.orgGap||0},spine:{font:'sans',bold:true,align:'left',tracking:0},'spine-org':{font:'sans',bold:false,align:'right',tracking:0}}[id];
 }
 /**
  * 제목·부제목·기관 이름과 책등 글자의 자리, 크기, 줄바꿈을 정합니다.
@@ -114,17 +124,18 @@ export function designTexts(design,words,looks,g,state,measure=guessWidth){
   const {title,subtitle:sub,org}=words;let below=0;
   if(title||sub){
    const rowsOf=(id,size)=>words[id]?wrap(words[id],w,t=>measure(t,size,looks[id])):[],longest=size=>title?Math.max(...title.split(/\s+/).map(word=>measure(word,size,looks.title))):0;
-   const at=L.y*r.h,room={top:r.h-safe-at-(org?r.w*.06:0),middle:r.h*.5,bottom:at-safe}[L.v],least=Math.max(r.w*.03,4*PT);
-   const plan=size=>{const small=Math.max(size*.42,3.2),rows=rowsOf('title',size),subs=rowsOf('subtitle',small),gap=title&&sub?size*.45:0;return {small,rows,subs,gap,high:rows.length*size*1.22+gap+subs.length*small*1.4};};
+   const at=L.y*r.h,start=Math.max(safe,(L.start||0)*r.h),end=Math.min(r.h-safe,(L.end||1)*r.h);
+   const room=L.end?Math.max(5,{top:end-Math.max(at,start),middle:2*Math.min(at-start,end-at),bottom:at-start}[L.v]):{top:r.h-safe-at-(org?r.w*.06:0),middle:r.h*.5,bottom:at-safe}[L.v],least=L.end?4*PT:Math.max(Math.min(r.w,r.h)*.03,4*PT);
+   const plan=size=>{const small=Math.max(size*(L.subScale||.42),L.end?2.6:3.2),rows=rowsOf('title',size),subs=rowsOf('subtitle',small),gap=title&&sub?size*(L.titleSubGap||.40):0;return {small,rows,subs,gap,high:rows.length*size*(looks.title?.lineHeight||1.22)+gap+subs.length*small*(looks.subtitle?.lineHeight||1.4)};};
    let size=Math.min(r.w,r.h)*(L.size||.078);
    while(size>least&&(longest(size)>w||plan(size).rows.length>Math.max(3,(title||'').split('\n').length)||plan(size).high>room))size*=.94;
-   size=points(size)*PT;const p=plan(size),small=points(p.small,.5)*PT,top=Math.max(safe,Math.min({top:at,middle:at-p.high/2,bottom:at-p.high}[L.v],Math.max(safe,r.h-safe-p.high)));
+   size=points(size)*PT;const p=plan(size),small=points(p.small,.5)*PT,top=Math.max(start,Math.min({top:at,middle:at-p.high/2,bottom:at-p.high}[L.v],Math.max(start,(L.end?end:r.h-safe)-p.high)));
    if(title)put('title',p.rows,size,top,L.on);
    if(sub)put('subtitle',p.subs,small,top+p.rows.length*size*looks.title.lineHeight+p.gap,L.on);
    below=top+p.high+size*.5;
   }
   if(org){
-   let size=Math.max(r.w*.027,3.2);const longest=v=>Math.max(...org.split('\n').map(t=>measure(t,v,looks.org)));while(size>2.4&&longest(size)>w)size*=.94;size=points(size,.5)*PT;
+   let size=Math.max(Math.min(r.w,r.h)*(L.orgSize||.027),L.end?2.6:3.2);const longest=v=>Math.max(...org.split('\n').map(t=>measure(t,v,looks.org)));while(size>2.4&&longest(size)>w)size*=.94;size=points(size,.5)*PT;
    const h=size*1.3*org.split('\n').length,top=Math.max(safe,Math.min(Math.max((L.orgY||.92)*r.h-h,below),r.h-safe-h));
    put('org',org.split('\n'),size,top,L.orgOn||L.on);
   }

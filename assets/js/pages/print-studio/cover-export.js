@@ -1,13 +1,13 @@
 // 표지를 인쇄용 PDF로 만듭니다. 글자는 윤곽선, 사진은 원본 화소 그대로 넣습니다.
-import {coverGeometry,coverExportPages,imageBox} from './cover-model.js?v=8';
-import {designOf,designArt} from './cover-designs.js';
+import {coverGeometry,coverExportPages,imageBox} from './cover-model.js?v=9';
+import {designOf,designArt} from './cover-designs.js?v=20261230-1';
 import {textRuns} from './cover-text.js';
 import {shapePaths} from './cover-shapes.js';
 import {PT,getEngine,embedPdfPage} from './pdf-embed.js';
 const n=v=>Math.round(v*10000)/10000;
 const rectPath=(x,y,w,h)=>[['M',x,y],['L',x+w,y],['L',x+w,y+h],['L',x,y+h],['Z']];
-function glyphRun(font,run,size){
- const glyphs=Array.from(run.text).map(ch=>font.charToGlyph(ch)),scale=size/font.unitsPerEm,total=glyphs.reduce((sum,g)=>sum+(g.advanceWidth||0)*scale,0);
+function glyphRun(font,run,size,tracking=0){
+ const glyphs=Array.from(run.text).map(ch=>font.charToGlyph(ch)),scale=size/font.unitsPerEm,gap=size*tracking/100,total=glyphs.reduce((sum,g)=>sum+(g.advanceWidth||0)*scale,0)+Math.max(0,glyphs.length-1)*gap;
  let x=run.x-({left:0,center:total/2,right:total})[run.anchor];const out=[];
  for(const glyph of glyphs){
   let px=0,py=0;
@@ -18,7 +18,7 @@ function glyphRun(font,run,size){
    else out.push([c.type,c.x,c.y]);
    if(c.type!=='Z'){px=c.x;py=c.y;}
   }
-  x+=(glyph.advanceWidth||0)*scale;
+  x+=(glyph.advanceWidth||0)*scale+gap;
  }
  return out;
 }
@@ -63,7 +63,7 @@ export async function createCoverPDF(state,resources,providedEngine,target='all'
       const mask=out.context.register(out.context.flateStream('/S0 sh',{Type:'XObject',Subtype:'Form',FormType:1,BBox:box,Group:{S:'Transparency',CS:'DeviceGray'},Resources:{Shading:{S0:shading}}}));
       return {Type:'ExtGState',SMask:{Type:'Mask',S:'Luminosity',G:mask}};
      },()=>fill(rectPath(area.x,area.y,area.w,area.h),hex));
-    }else if(width){op(lib.setStrokingRgbColor(...color(hex)),lib.setLineWidth(n(width)));trace(path);op(lib.stroke());}
+    }else if(width){const draw=()=>{op(lib.setStrokingRgbColor(...color(hex)),lib.setLineWidth(n(width)),lib.setLineCap(lib.LineCapStyle.Round));trace(path);op(lib.stroke());};if(alpha<1)withState('stroke'+alpha,()=>({Type:'ExtGState',CA:alpha}),draw);else draw();}
     else if(alpha<1)withState('alpha'+alpha,()=>({Type:'ExtGState',ca:alpha}),()=>fill(path,hex));
     else fill(path,hex);
    }
@@ -100,7 +100,7 @@ export async function createCoverPDF(state,resources,providedEngine,target='all'
    const t=textRuns(l,r),font=resources.font(l.font,l.bold);
    await clipped(areas[l.face],()=>{
    if(t.rotate)op(lib.pushGraphicsState(),lib.concatTransformationMatrix(0,1,-1,0,n(t.x+t.y),n(t.y-t.x)));
-   for(const run of t.runs)fill(glyphRun(font,run,t.size),l.color);
+   for(const run of t.runs)fill(glyphRun(font,run,t.size,t.vertical?0:l.tracking||0),l.color);
    if(t.rotate)op(lib.popGraphicsState());
    });
   }

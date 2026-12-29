@@ -1,5 +1,5 @@
 import {SHAPES} from './cover-shapes.js';
-import {designOf} from './cover-designs.js';
+import {designOf} from './cover-designs.js?v=20261230-1';
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
 // 바탕 그림. plain은 바탕색만 칠합니다. 완성 디자인은 design-…, 매장에서 등록한 디자인은 custom-…입니다.
 export const TEMPLATES=['plain'];
@@ -70,7 +70,7 @@ function normalizeLayer(l,id){
   }
   // spot: 디자인이 놓은 자리·크기·색. 손으로 옮기지 않았는지 알아보는 데 씁니다. flow: 자동으로 줄을 바꾸기 전의 문구
   const spot=Array.isArray(l.spot)&&l.spot.length===4&&l.spot.slice(0,3).every(Number.isFinite)?{spot:[...l.spot.slice(0,3),hex(l.spot[3],'')],flow:String(l.flow??l.text??'').slice(0,1200)}:{};
-  return {id,type:'text',face:['front','back','spine'].includes(l.face)?l.face:'front',text:String(l.text||'').slice(0,1200),font:Object.hasOwn(FONTS,l.font)?l.font:'sans',size:num(l.size,4,120,'글자 크기'),color:hex(l.color,'#222222'),align:['left','center','right'].includes(l.align)?l.align:'center',bold:!!l.bold,x,y,lineHeight:num(l.lineHeight??1.25,.8,3,'줄 간격'),writing:l.writing==='vertical'?'vertical':'rotated',...spot};
+  return {id,type:'text',face:['front','back','spine'].includes(l.face)?l.face:'front',text:String(l.text||'').slice(0,1200),font:Object.hasOwn(FONTS,l.font)?l.font:'sans',size:num(l.size,4,120,'글자 크기'),color:hex(l.color,'#222222'),align:['left','center','right'].includes(l.align)?l.align:'center',bold:!!l.bold,x,y,lineHeight:num(l.lineHeight??1.25,.8,3,'줄 간격'),tracking:num(l.tracking??0,-20,30,'자간'),writing:l.writing==='vertical'?'vertical':'rotated',...spot};
 }
 export function normalizeCover(raw,availableTemplates=TEMPLATES){
   if(!raw||raw.version!==1||!Array.isArray(raw.layers)||raw.layers.length>MAX_LAYERS)throw Error('지원하지 않는 편집 파일입니다.');
