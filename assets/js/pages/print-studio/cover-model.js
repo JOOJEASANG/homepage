@@ -53,7 +53,7 @@ export function spineFromSections(sections,papers,interleaf=0){
   return roundMm(sections.reduce((sum,s)=>sum+Math.ceil(s.pages/s.sides)*(papers.find(p=>p.key===s.paper)?.caliper||.1),0)+interleaf*INTERLEAF_CALIPER);
 }
 export function defaultCover(){
-  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'plain',backTemplate:'plain',frontColor:'#ffffff',backColor:'#ffffff',spineColor:'#ffffff',designPaper:'#ffffff',designMain:'#1f3354',designPoint:'#d9a441',ordered:true,layers:[ // 뒤에 있는 항목일수록 위에 그립니다.
+  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'plain',backTemplate:'plain',spineTemplate:'plain',faceColors:{},linkSpineText:true,frontColor:'#ffffff',backColor:'#ffffff',spineColor:'#ffffff',designPaper:'#ffffff',designMain:'#1f3354',designPoint:'#d9a441',ordered:true,layers:[ // 뒤에 있는 항목일수록 위에 그립니다.
     {id:'spine',type:'text',face:'spine',writing:'vertical',text:SAMPLE_TEXTS[0],font:'sans',size:10,color:'#1f2933',align:'center',bold:false,x:50,y:50,lineHeight:1.25},
     {id:'subtitle',type:'text',face:'front',text:SAMPLE_TEXTS[1],font:'sans',size:14,color:'#475569',align:'center',bold:false,x:50,y:42,lineHeight:1.25},
     {id:'title',type:'text',face:'front',text:SAMPLE_TEXTS[0],font:'sans',size:28,color:'#1f2933',align:'center',bold:true,x:50,y:30,lineHeight:1.25}
@@ -62,7 +62,7 @@ export function defaultCover(){
 const hex=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
 function normalizeLayer(l,id){
   const x=num(l.x,0,100,'가로 위치'),y=num(l.y,0,100,'세로 위치');
-  if(l.type==='image')return {id,type:'image',face:['front','back','all'].includes(l.face)?l.face:'front',image:String(l.image||''),name:String(l.name||'사진').slice(0,120),width:num(l.width,1,2000,'사진 크기'),ratio:num(l.ratio,.01,100,'사진 비율'),x,y,...(l.own===true?{own:true}:{}),...(Array.isArray(l.spot)&&l.spot.length===3&&l.spot.every(Number.isFinite)?{spot:[...l.spot]}:{})};
+  if(l.type==='image')return {id,type:'image',face:['front','back','spine','all'].includes(l.face)?l.face:'front',image:String(l.image||''),name:String(l.name||'사진').slice(0,120),width:num(l.width,.1,2000,'사진 크기'),ratio:num(l.ratio,.001,1000,'사진 비율'),x,y,...(l.own===true?{own:true}:{}),...(Array.isArray(l.spot)&&l.spot.length===3&&l.spot.every(Number.isFinite)?{spot:[...l.spot]}:{})};
   if(l.type==='shape'){
     if(!Object.hasOwn(SHAPES,l.shape))return null;
     const turn=num(l.rotate??0,-360,360,'돌린 각도');
@@ -78,6 +78,9 @@ export function normalizeCover(raw,availableTemplates=TEMPLATES){
   s.mode=Object.hasOwn(MODES,s.mode)?s.mode:'spread';s.size=Object.hasOwn(PAPER_SIZES,raw.size)?raw.size:'CUSTOM';s.spineMode=raw.spineMode==='manual'?'manual':'auto';s.paper=raw.paper==null?'':String(raw.paper).slice(0,100);
   if(s.size!=='CUSTOM') [s.width,s.height]=PAPER_SIZES[s.size];
   for(const key of ['frontTemplate','backTemplate']){if(String(s[key]).startsWith('custom-')&&!availableTemplates.includes(s[key]))throw Error('편집 파일의 등록 디자인을 사용할 수 없습니다. 관리자에게 문의해 주세요.');s[key]=availableTemplates.includes(s[key])||designOf(s[key])?s[key]:'plain';}
+  s.spineTemplate=designOf(s.spineTemplate)?s.spineTemplate:'plain';
+  s.linkSpineText=s.linkSpineText!==false;
+  s.faceColors=Object.fromEntries(['front','back','spine'].filter(face=>raw.faceColors?.[face]&&typeof raw.faceColors[face]==='object').map(face=>[face,Object.fromEntries(['designPaper','designMain','designPoint'].filter(key=>/^#[0-9a-f]{6}$/i.test(raw.faceColors[face][key])).map(key=>[key,raw.faceColors[face][key]]))]));
   for(const key of ['frontColor','backColor','spineColor','designPaper','designMain','designPoint'])s[key]=hex(s[key],d[key]);
   const ids=new Set();
   s.layers=raw.layers.map((l,i)=>{let id=String(l.id||'layer-'+i);if(ids.has(id))id='layer-'+i+'-'+ids.size;ids.add(id);return normalizeLayer(l,id);}).filter(Boolean);
@@ -126,7 +129,16 @@ export const coversArea=(layer,g)=>{const b=imageBox(layer,g.rects[layer.face]),
 export const ownSpineGap=(g,mm)=>roundMm(mm.w-(mm.h-g.h)-g.trimWidth);
 export const imageBox=(layer,r)=>{const h=layer.width*layer.ratio;return {x:r.x+r.w*layer.x/100-layer.width/2,y:r.y+r.h*layer.y/100-h/2,w:layer.width,h};};
 export const imageDpi=(layer,pixels)=>Math.round(pixels.w/(layer.width/25.4));
-export function coverFileName(s,title=''){
+/** 개별 출력은 현재 펼침의 재단 영역을 그대로 사용하고 사방 도련을 포함합니다.
+ * 개별 배경은 사방 도련까지 확장하고 인접 면의 요소는 출력하지 않습니다. */
+export function coverExportPages(g,target='all'){
+  if(target==='all')return g.pages;
+  const r=g.rects[target];
+  if(!r||r.w<=0||target==='all')throw Error('출력할 표지 면이 없습니다.');
+  const spec=g.pages.find(p=>p.faces.includes(target));
+  return [{...spec,faces:[target],x:r.x-g.b,w:roundMm(r.w+2*g.b),h:g.totalHeight,target}];
+}
+export function coverFileName(s,title='',target='all'){
   const clean=String(title).replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
-  return ['표지',clean,s.size==='CUSTOM'?s.width+'x'+s.height:s.size,MODES[s.mode].name.replace(/ /g,'-')].filter(Boolean).join('_')+'.pdf';
+  return ['표지',clean,s.size==='CUSTOM'?s.width+'x'+s.height:s.size,(target==='all'?MODES[s.mode].name.replace(/ /g,'-'):{front:'앞표지',back:'뒷표지',spine:'책등'}[target])].filter(Boolean).join('_')+'.pdf';
 }

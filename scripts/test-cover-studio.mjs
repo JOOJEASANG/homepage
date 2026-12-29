@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {MODES,SAMPLE_TEXTS,defaultCover,coverGeometry,normalizeCover,mergePapers,spineFromSections,fillPlacement,imageBox,imageDpi,coverFileName,ownFaces,ownPlacement,ownSpineGap,coversArea} from '../assets/js/pages/print-studio/cover-model.js';
+import {MODES,SAMPLE_TEXTS,defaultCover,coverGeometry,coverExportPages,normalizeCover,mergePapers,spineFromSections,fillPlacement,imageBox,imageDpi,coverFileName,ownFaces,ownPlacement,ownSpineGap,coversArea} from '../assets/js/pages/print-studio/cover-model.js';
 import {textRuns} from '../assets/js/pages/print-studio/cover-text.js';
 import {SHAPES,SHAPE_GROUPS,newShape,shapePaths,shapeBox,shapeThumbnail,edgePlacement,wrapPlacement,softColor,pathData} from '../assets/js/pages/print-studio/cover-shapes.js';
 import {jpegOrientation,toBase64,fromBase64} from '../assets/js/pages/print-studio/cover-image.js';
@@ -164,3 +164,31 @@ const key=o=>coverSpecKey(coverSpecFor(item(o)).spec);
 assert.notEqual(key(),key({innerSections:[inner('bw_duplex',20)]}));assert.equal(key({orderName:'x'}),key());
 assert.equal(key({bindingType:'saddle'}),key({bindingType:'saddle',innerSections:[inner('bw_duplex',20)]}));
 console.log('quote to cover spec passed');
+
+// Independent face palettes, legacy project compatibility, standalone PDF geometry.
+{
+ const {DESIGNS,designId,designColors,designArt,faceDesignState}=await import('../assets/js/pages/print-studio/cover-designs.js');
+ assert.equal(DESIGNS.length,108);
+ const [front,back,spine]=DESIGNS;
+ const state={...s,frontTemplate:designId(front),backTemplate:designId(back),spineTemplate:designId(spine),faceColors:{front:designColors(front),back:designColors(back),spine:designColors(spine)},linkSpineText:false};
+ const next=normalizeCover(state);
+ assert.deepEqual(next.faceColors,state.faceColors);assert.equal(next.linkSpineText,false);assert.equal(next.spineTemplate,state.spineTemplate);
+ assert.equal(normalizeCover({...state,faceColors:{front:{designMain:'url(x)'}}}).faceColors.front.designMain,undefined);
+ assert.equal(normalizeCover({...s,spineTemplate:undefined,faceColors:undefined}).spineTemplate,'plain');
+ assert.equal(faceDesignState(next,'back').designMain,designColors(back).designMain);
+ for(const d of DESIGNS){
+  const c={...s,...designColors(d)};
+  assert.ok(designArt(d,'back',g,c).length>1,d.key+' back');
+  const items=designArt(d,'spine',g,c);assert.ok(items.length>=3);assert.equal(items[0].color,c.designMain);
+  assert.ok(items.every(i=>!pathData(i.path).includes('NaN')));
+ }
+ for(const mode of Object.keys(MODES))for(const face of ['front','back','spine']){
+  const geo=coverGeometry({...s,mode}),r=geo.rects[face];
+  if(!r){assert.throws(()=>coverExportPages(geo,face),/출력할/);continue;}
+  const [page]=coverExportPages(geo,face);
+  assert.equal(page.w,r.w+2*geo.b);assert.equal(page.h,geo.totalHeight);assert.equal(page.x,r.x-geo.b);assert.equal(page.target,face);
+ }
+ assert.throws(()=>coverExportPages(coverGeometry({...s,pages:0}),'spine'),/출력할/);
+ assert.match(coverFileName(s,'','spine'),/책등.pdf$/);
+}
+console.log('independent cover faces, palettes and partial output geometry passed');

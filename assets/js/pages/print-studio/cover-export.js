@@ -1,5 +1,5 @@
 // 표지를 인쇄용 PDF로 만듭니다. 글자는 윤곽선, 사진은 원본 화소 그대로 넣습니다.
-import {coverGeometry,imageBox} from './cover-model.js?v=7';
+import {coverGeometry,coverExportPages,imageBox} from './cover-model.js?v=8';
 import {designOf,designArt} from './cover-designs.js';
 import {textRuns} from './cover-text.js';
 import {shapePaths} from './cover-shapes.js';
@@ -26,7 +26,7 @@ function glyphRun(font,run,size){
  * @param state 표지 편집 상태
  * @param resources {template(key)→{bytes,type,width,height}|null(바탕색만), image(id)→{bytes,type,page?}, font(font,bold)→opentype Font}
  */
-export async function createCoverPDF(state,resources,providedEngine){
+export async function createCoverPDF(state,resources,providedEngine,target='all'){
  const lib=providedEngine||await getEngine(),g=coverGeometry(state),out=await lib.PDFDocument.create(),embeds=new Map();
  out.setTitle('표지');out.setProducer('greenoffice cover');
  const embed=async source=>{
@@ -42,7 +42,8 @@ export async function createCoverPDF(state,resources,providedEngine){
   return embeds.get(source);
  };
  const stateNames=new Map();
- for(const spec of g.pages){
+ for(const spec of coverExportPages(g,target)){
+  const areas=spec.target?{...g.areas,[spec.target]:{x:spec.x,y:0,w:spec.w,h:spec.h}}:g.areas,artGeometry={...g,areas};
   const page=out.addPage([spec.w*PT,spec.h*PT]),op=(...ops)=>page.pushOperators(...ops),names=new Map();
   // 이후 좌표는 모두 화면과 같은 mm(위→아래)입니다.
   op(lib.pushGraphicsState(),lib.concatTransformationMatrix(PT,0,0,-PT,-spec.x*PT,spec.h*PT));
@@ -78,19 +79,18 @@ export async function createCoverPDF(state,resources,providedEngine){
    op(lib.pushGraphicsState(),lib.concatTransformationMatrix(n(box.w),0,0,-n(box.h),n(box.x),n(box.y+box.h)),lib.drawObject(names.get(image)),lib.popGraphicsState());
   };
   for(const face of spec.faces){
-   const area=g.areas[face];if(!area||area.w<=0)continue;
-   if(face==='spine'){fill(rectPath(area.x,area.y,area.w,area.h),state.spineColor);continue;}
-   const design=designOf(state[face+'Template']);if(design){await clipped(area,()=>art(designArt(design,face,g,state),area));continue;}
-   const t=resources.template(state[face+'Template']),paper=state[face+'Color'];
+   const area=areas[face];if(!area||area.w<=0)continue;
+   const design=designOf(state[face+'Template']);if(design){await clipped(area,()=>art(designArt(design,face,artGeometry,state),area));continue;}
+   const t=face==='spine'?null:resources.template(state[face+'Template']),paper=state[face+'Color'];
    if(!t){if(paper!=='#ffffff')fill(rectPath(area.x,area.y,area.w,area.h),paper);continue;}
    await clipped(area,async()=>{const scale=Math.max(area.w/t.width,area.h/t.height),w=t.width*scale,h=t.height*scale;await picture(t,{x:area.x+(area.w-w)/2,y:area.y+(area.h-h)/2,w,h});});
   }
-  const layers=state.layers.filter(l=>spec.faces.includes(l.face)||(l.face==='all'&&g.all));
+  const layers=state.layers.filter(l=>(spec.target?l.face===spec.target:spec.faces.includes(l.face))||(l.face==='all'&&g.all));
   for(const l of layers){
    const r=g.rects[l.face];if(!r||r.w<=0)continue;
-   if(l.type==='image'){const source=await resources.image(l.image);await clipped(g.areas[l.face],()=>picture(source,imageBox(l,r)));continue;}
+   if(l.type==='image'){const source=await resources.image(l.image);await clipped(areas[l.face],()=>picture(source,imageBox(l,r)));continue;}
    if(l.type==='shape'){
-    await clipped(g.areas[l.face],()=>{
+    await clipped(areas[l.face],()=>{
      op(lib.setLineCap(lib.LineCapStyle.Round),lib.setLineJoin(lib.LineJoinStyle.Round));
      for(const p of shapePaths(l,r)){if(!p.width){fill(p.path,p.color);continue;}op(lib.setStrokingRgbColor(...color(p.color)),lib.setLineWidth(n(p.width)));trace(p.path);op(lib.stroke());}
     });
@@ -98,9 +98,11 @@ export async function createCoverPDF(state,resources,providedEngine){
    }
    if(!l.text.trim())continue;
    const t=textRuns(l,r),font=resources.font(l.font,l.bold);
+   await clipped(areas[l.face],()=>{
    if(t.rotate)op(lib.pushGraphicsState(),lib.concatTransformationMatrix(0,1,-1,0,n(t.x+t.y),n(t.y-t.x)));
    for(const run of t.runs)fill(glyphRun(font,run,t.size),l.color);
    if(t.rotate)op(lib.popGraphicsState());
+   });
   }
   op(lib.popGraphicsState());
   const b=g.b*PT;page.setBleedBox(0,0,spec.w*PT,spec.h*PT);page.setTrimBox(b,b,spec.w*PT-2*b,spec.h*PT-2*b);
