@@ -21,7 +21,7 @@ const paired=()=>shared()&&$('duplex').checked;
 const step=()=>paired()?2:1;
 const sheets=()=>Math.max(1,...names.map(n=>Math.ceil((slots[n].source?.pages||0)/(shared()?step():1))));
 function release(source){if(source?.kind==='pdf'&&!names.some(n=>slots[n].source===source))void source.doc.destroy().catch(()=>{});}
-function clearSlot(n){const a=slots[n],old=a.source;++a.token;++a.loading;Object.assign(a,{source:null,preview:null,sizes:[],page:1});release(old);}
+function clearSlot(n){const a=slots[n],old=a.source;++a.token;++a.loading;Object.assign(a,{source:null,preview:null,sizes:[],page:1,busy:false});release(old);}
 /** 지금 장에 맞춰 앞뒤 쪽을 다시 정하고 필요한 면만 그립니다. */
 function arrange(force=false){
  const {front,back}=slots,isShared=shared();
@@ -93,7 +93,7 @@ function draw(){
 async function load(n,file){
  const a=slots[n];
  if(n==='front'&&slots.back.source===a.source)Object.assign(slots.back,{source:null,preview:null});
- clearSlot(n);const job=a.loading;sheet=0;arrange();status(`${file.name} 파일을 읽는 중입니다…`);
+ clearSlot(n);const job=a.loading;a.busy=true;sheet=0;arrange();status(`${file.name} 파일을 읽는 중입니다…`);
  let source;
  try{
   source=await openSource(file);const sizes=[];
@@ -104,7 +104,7 @@ async function load(n,file){
  }catch(e){
   if(source)release(source);if(a.loading!==job)return;
   status(e?.name==='PasswordException'?'비밀번호가 걸린 PDF입니다. 비밀번호를 풀고 다시 올려 주세요.':/[가-힣]/.test(e.message)?e.message:'파일을 읽지 못했습니다. 손상되지 않았는지 확인해 주세요.',true);draw();
- }
+ }finally{if(a.loading===job)a.busy=false;}
 }
 for(const n of names){
  $('file-'+n).onchange=()=>{const f=$('file-'+n).files[0];$('file-'+n).value='';if(f)void load(n,f);};
@@ -123,12 +123,14 @@ $('layout-attach').onclick=async()=>{
  if(files.length>1||!/\.pdf$/i.test(files[0].name)){status('사진이나 앞뒤 파일이 따로인 경우는 디지털출력 견적 화면에서 직접 첨부해 주세요.',true);return;}
  try{status('견적 화면으로 옮기는 중입니다…');await sendStudioFile('print',files[0]);}catch(e){status(e.message,true);}
 };
+// 고객이 고른 파일을 읽는 동안 견적의 파일이 넘어와도 덮어쓰지 않습니다.
 window.addEventListener('message',e=>{
  if(!embedded||e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='print-spec')return;
  const c=e.data.chosen;chosen=c&&c.w>0&&c.h>0?{name:String(c.name).slice(0,30),w:c.w,h:c.h}:null;
- if(e.data.file instanceof File&&!slots.front.source)void load('front',e.data.file);else draw();
+ if(e.data.file instanceof File&&!slots.front.source&&!slots.front.busy)void load('front',e.data.file);else draw();
 });
 selectFace(activeFace);reset();
+for(const n of names)if($('file-'+n).files[0])$('file-'+n).onchange(); // 화면이 준비되기 전에 고른 파일
 for(const type of ['input','change'])document.querySelector('main').addEventListener(type,e=>{if(e.target.type!=='file')touched=true;},{capture:true});
 if(embedded)window.parent.postMessage({type:'studio-ready',kind:'print'},location.origin);
 void loadStudioSettings().then(settings=>{if(!settings)return;defaults.bleed=settings.layout.bleed;defaults.compensation=settings.layout.compensation;if(!touched)reset();});
