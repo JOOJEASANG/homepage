@@ -164,3 +164,12 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 .design-list button span{font-weight:700;color:#26333d}
 .design-list button:hover{box-shadow:0 3px 10px #142f2615}
 @media(max-width:640px){.design-browser-tools{padding:0 14px 10px;gap:8px}.design-list,.design-list.spread-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.design-list.spine-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.cover-app .cover-face-tabs button{font-size:13px}.cover-app .export-scope select{max-width:100px}}
+
+/* 출판 편집 시안을 실제 제목과 조형을 살펴볼 수 있는 크기로 전시 */
+.design-dialog{width:min(1480px,calc(100vw - 40px))}
+.design-list{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.design-list.spread-gallery{grid-template-columns:repeat(auto-fill,minmax(350px,1fr))}
+.design-list.spine-gallery{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
+.design-list button{padding:13px;gap:12px;background:white}
+.design-list button svg{background:#efede8;max-height:265px}
+@media(max-width:640px){.design-dialog{width:100vw}.design-list,.design-list.spread-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.design-list button{padding:9px}.design-list.spine-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -26,3 +26,6 @@
 Homepage studio section hidden; direct URLs retained, quote file-selection studio links removed. Full-width workspace. Layout review shows both original faces at the same scale with trim, bleed, fold and 10 mm default safety guides. No repeat imposition, PDF creation or order handoff controls in layout review. Legacy export code retained for rollback.
 
 Both quote forms no longer offer email file receipt; customer/admin receipt controls and customer write permissions retired. Historical order fields are retained. Existing explicit cover PDF handoff remains available from the standalone editor.
+
+### 2026-12-30 · 시그니처 표지 디자인
+- program-tool과 같은 원본 벡터 시안 16종 (건축 판화, 타이포그래피, 산수·식물 선화, 편집 그리드, 리넨). 3차 베지어 곡선·팔레트 혼합색·선 투명도와 자간을 화면/PDF에서 공통 지원. 기존 면별 적용과 출력 및 원본 보관을 유지.
