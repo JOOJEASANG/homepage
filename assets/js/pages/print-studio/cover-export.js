@@ -1,8 +1,8 @@
 // 표지를 인쇄용 PDF로 만듭니다. 글자는 윤곽선, 사진은 원본 화소 그대로 넣습니다.
-import {coverGeometry,coverExportPages,imageBox} from './cover-model.js?v=10';
-import {designOf,designArt} from './cover-designs.js?v=20261230-spine';
+import {coverGeometry,coverExportPages,imageBox} from './cover-model.js?v=11';
+import {designOf,designArt} from './cover-designs.js?v=20261230-white';
 import {textRuns} from './cover-text.js';
-import {shapePaths} from './cover-shapes.js';
+import {shapePaths} from './cover-shapes.js?v=20261230-editorial';
 import {PT,getEngine,embedPdfPage} from './pdf-embed.js';
 const n=v=>Math.round(v*10000)/10000;
 const rectPath=(x,y,w,h)=>[['M',x,y],['L',x+w,y],['L',x+w,y+h],['L',x,y+h],['Z']];

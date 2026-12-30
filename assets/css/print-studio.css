@@ -170,3 +170,14 @@ input::placeholder,textarea::placeholder{color:#596779;opacity:1}
 .design-list button{padding:13px;gap:12px;background:white}
 .design-list button svg{background:#efede8;max-height:265px}
 @media(max-width:640px){.design-dialog{width:100vw}.design-list,.design-list.spread-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.design-list button{padding:9px}}
+
+/* 편집용 장식 라이브러리 */
+.cover-app #shape-groups{gap:5px}
+.cover-app #shape-groups button{font-size:12px;padding:5px 8px;min-height:32px}
+.cover-app .shape-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:460px}
+.cover-app .shape-gallery button{border-radius:9px;padding:5px 4px 9px;background:#fff;min-width:0}
+.cover-app .shape-gallery button:hover{background:#eef7f2;border-color:#147d54}
+.cover-app .shape-gallery img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#f8fafb;border-radius:5px}
+.cover-app .shape-gallery span{font-size:12px;line-height:1.35;margin-top:5px}
+#design-background-note:empty{display:none}
+@media(max-width:640px){.cover-app .shape-gallery{grid-template-columns:repeat(3,minmax(0,1fr));}}

@@ -1,5 +1,5 @@
 // 완성 디자인을 표지 크기에 맞춰 그림과 글자 자리로 바꿉니다. 화면(SVG)과 PDF가 같은 결과를 씁니다. 좌표는 mm입니다.
-import {GROUPS,PALETTES,DESIGNS} from './cover-design-list.js?v=20261230-1';
+import {GROUPS,PALETTES,DESIGNS} from './cover-design-list.js?v=20261230-white';
 export {GROUPS,PALETTES,DESIGNS};
 const A4=1.414,PT=25.4/72,CIRCLE=.5522847498,CENTER={sans:.3555,serif:.3};
 const PREFIX='design-',byKey=new Map(DESIGNS.map(d=>[d.key,d]));
@@ -10,6 +10,15 @@ export const designColors=design=>({designPaper:design.colors[0],designMain:desi
 /** 책등 포인트에 쓰는 색. 두 가지 색으로 된 디자인은 바탕색을 씁니다. */
 export const spinePointKey=design=>design.colors.length>2?'designPoint':'designPaper';
 export const faceDesignState=(state,face)=>({...state,...state.faceColors?.[face]});
+// 원래 저장된 프로젝트는 기존 색상을 유지하고 새 디자인은 흰 종이 위의 그래픽으로 바꿉니다.
+export const backgroundMode=(state,face)=>state.faceBackgrounds?.[face]||'original';
+export function designFaceState(design,state,face){
+ const colors=faceDesignState(state,face);
+ if(face==='spine'||backgroundMode(state,face)==='original')return colors;
+ const role=design.bg[face==='front'?0:1];
+ if(role==='main')return {...colors,designPaper:colors.designMain,designMain:'#ffffff'};
+ return {...colors,designPaper:'#ffffff'};
+}
 const pick=(state,key)=>{
  if(!Array.isArray(key))return state[{paper:'designPaper',main:'designMain',point:'designPoint'}[key]];
  const [a,b,t]=key,x=pick(state,a),y=pick(state,b);
@@ -63,7 +72,8 @@ const circle=(x,y,r)=>{const k=CIRCLE*r;return [['M',x,y-r],['C',x+k,y-r,x+r,y-k
  * @returns {{path,color,width?,alpha?}|{glow:{x,y,r},color,alpha}}[]
  */
 export function designArt(design,face,g,state){
- state=faceDesignState(state,face);
+ const mode=backgroundMode(state,face);
+ state=designFaceState(design,state,face);
  const r=g.rects[face],area=g.areas[face];
  if(face==='spine'){
   if(!r||r.w<=0)return [];
@@ -73,7 +83,7 @@ export function designArt(design,face,g,state){
   return [{path:box(area.x,area.y,area.w,area.h),color:state.designMain},{path:box(area.x,bottom,area.w,area.y+area.h-bottom),color:state[spinePointKey(design)]}];
  }
  const shapes=face==='back'?backShapes(design):design.front,{unit,X,Y}=placer(design,shapes,r,area),box=(x,y,x2,y2)=>line([[x,y],[x2,y],[x2,y2],[x,y2]],true);
- return [{path:box(area.x,area.y,area.x+area.w,area.y+area.h),color:pick(state,design.bg[face==='front'?0:1])},...shapes.map(([kind,...a])=>{
+ return [...(mode==='transparent'?[]:[{path:box(area.x,area.y,area.x+area.w,area.y+area.h),color:mode==='white'?'#ffffff':pick(state,design.bg[face==='front'?0:1])}]),...shapes.map(([kind,...a])=>{
   if(kind==='r')return {path:box(X(a[0]),Y(a[1]),X(a[0]+a[2]),Y(a[1]+a[3])),color:pick(state,a[4]),alpha:a[5]??1};
   if(kind==='c')return {path:circle(X(a[0]),Y(a[1]),a[2]*unit),color:pick(state,a[3]),alpha:a[4]??1};
   if(kind==='g')return {glow:{x:X(a[0]),y:Y(a[1]),r:a[2]*(r.w+r.h/A4)/2},color:pick(state,a[3]),alpha:a[4]};

@@ -176,8 +176,75 @@ const GROUPS={
   sunrise:['해돋이','#e8893f',140,44,[F(arc(70,40,30,-90,90)+' Z'),L(line(1,41,139,41),1.4),...range(5,i=>L(line(...at(70,40,34,-60+i*30),...at(70,40,40,-60+i*30)),1.6,1))],90],
  },
 };
+// 새 목록은 인쇄용 편집 디자인에 맞춘 장식만 제공합니다. 예전 ID는 저장 파일 렌더링을 위해 아래에서 유지합니다.
+const EDITORIAL_GROUPS={
+ '편집 프레임':{
+  'ed-editorial-frame':['에디토리얼 이중 프레임',NAVY,100,141,[L(rect(0,0,100,141),.55),L(rect(2,2,96,137),.25,1)],195,{page:1,open:1}],
+  'ed-corner-keys':['절제된 코너 프레임',NAVY,100,141,[L(path('M',0,16,'L',0,0,18,0,'M',82,0,'L',100,0,100,16,'M',100,125,'L',100,141,82,141,'M',18,141,'L',0,141,0,125),1),L(path('M',3,12,'L',3,3,13,3,'M',87,3,'L',97,3,97,12,'M',97,129,'L',97,138,87,138,'M',13,138,'L',3,138,3,129),.45,1)],195,{page:1,open:1}],
+  'ed-arch-frame':['아치 갤러리 프레임',PLUM,100,141,[L(path('M',1,140,'L',1,50,'C',1,-15,99,-15,99,50,'L',99,140,'Z'),.7),L(line(13,133,87,133),.8,1)],195,{page:1,open:1}],
+  'ed-index-frame':['인덱스 편집 테두리',TEAL,100,141,[L(rect(0,0,100,141),.55),F(rect(0,0,20,2.4),1),F(rect(98,115,2,26),1)],195,{page:1,open:1}],
+  'ed-offset-frame':['엇갈린 라인 프레임',NAVY,100,141,[L(path('M',0,136,'L',0,0,93,0,'M',100,5,'L',100,141,7,141),.75),L(path('M',4,131,'L',4,4,91,4,'M',96,10,'L',96,137,9,137),.35,1)],195,{page:1,open:1}],
+  'ed-catalog-frame':['도록 마운트 프레임','#70665d',100,141,[L(rect(0,0,100,141),.4),L(rect(5,5,90,116),.6,1),L(line(5,132,95,132),.4)],195,{page:1,open:1}],
+ },
+ '타이틀 포인트':{
+  'ed-title-frame':['타이틀 더블 라인',NAVY,120,46,[L(rect(0,0,120,46),.65),L(line(5,4,115,4),.35,1),L(line(5,42,115,42),.35,1)],112,{wrap:'all',open:1}],
+  'ed-title-brackets':['타이틀 브래킷',TEAL,120,46,[L(path('M',16,0,'L',0,0,0,46,16,46,'M',104,0,'L',120,0,120,46,104,46),1.1),F(rect(0,0,5,2),1),F(rect(115,44,5,2),1)],110,{wrap:'all',open:1}],
+  'ed-title-rules':['여백형 상하 구분선',NAVY,120,44,[L(line(0,0,120,0),.65),L(line(0,44,120,44),.65),F(rect(0,0,24,2),1),F(rect(96,42,24,2),1)],115,{wrap:'all',open:1}],
+  'ed-title-arch':['아치 타이틀 장식',GOLD,120,64,[L(path('M',0,64,'L',0,44,'C',0,-14,120,-14,120,44,'L',120,64),.7),L(line(34,59,86,59),.5,1)],114,{wrap:'all',open:1}],
+  'ed-title-dash':['장절 구분 에디션',NAVY,100,12,[F(rect(0,5,27,2)),L(line(32,6,100,6),.7,1),F(circle(50,6,2))],100],
+  'ed-label-tab':['간결한 라벨 띠',PLUM,100,19,[L(round(0,0,100,19,3),.65),F(rect(5,4,4,11),1),L(line(91,5,91,14),.75)],75,{open:1}],
+ },
+ '곡선·리본':{
+  'ed-flow-base':['새틴 플로우 하단',TEAL,140,42,[F(path('M',0,32,'C',43,32,66,5,106,6,'C',123,6,132,13,140,12,'L',140,42,0,42,'Z')),F(path('M',0,40,'C',44,38,76,26,112,19,'C',126,17,133,23,140,24,'L',140,42,0,42,'Z'),1)],213,{at:[.5,1],fill:'w'}],
+  'ed-ribbon-side':['세로 트위스트 리본',PLUM,48,141,[F(path('M',48,0,'L',32,0,'C',-18,38,67,88,24,141,'L',48,141,'Z')),F(path('M',48,0,'L',39,0,'C',15,42,58,102,36,141,'L',48,141,'Z'),1)],66,{at:[1,.5],fill:'h'}],
+  'ed-silk-corner':['실크 코너 곡면',CORAL,100,100,[F(path('M',100,0,'C',94,51,39,69,0,100,'L',100,100,'Z')),F(path('M',100,28,'C',81,72,44,91,25,100,'L',100,100,'Z'),1)],130,{at:[1,1]}],
+  'ed-thread-wave':['실선 오버레이 웨이브',NAVY,120,48,range(9,i=>L(path('M',0,5+i*3.6,'C',33,0+i*3.6,47,41+i*.5,78,29+i*1.2,'C',92,24+i*1.7,104,14+i*2.4,120,14+i*2.4),.55,i%3===0?0:1)),124,{open:1}],
+  'ed-orbit-rings':['가느다란 궤도',NAVY,100,74,range(7,i=>L(ellipse(50,37,49-i*5.5,36-i*3.5),.5,i%2)),100,{open:1}],
+  'ed-paper-knot':['폴디드 페이퍼 매듭',TEAL,100,80,[F(path('M',1,40,'C',25,-9,69,-9,99,40,'C',73,17,28,65,1,40,'Z')),F(path('M',1,40,'C',28,15,74,66,99,40,'C',70,89,25,89,1,40,'Z'),1)],78],
+ },
+ '모서리·색면':{
+  'ed-mosaic-stamp':['모듈 컬러 스탬프',NAVY,100,100,[F(rect(0,0,100,100)),F(poly(0,100,100,0,100,100),1),F(circle(28,28,17),1)],65],
+  'ed-pane-corner':['컬러 패널 모서리',TEAL,100,100,[F(rect(48,0,52,100)),F(rect(0,63,48,37),1),F(rect(0,0,22,27))],112,{at:[1,1]}],
+  'ed-diagonal-fold':['폴드 에디션 모서리',NAVY,100,100,[F(poly(0,100,100,0,100,100)),F(poly(34,100,100,34,100,100),1),L(line(21,100,100,21),.65)],114,{at:[1,1]}],
+  'ed-index-edge':['색인형 사이드 탭',PLUM,16,141,[F(rect(0,0,6,141)),F(rect(6,12,10,28),1),F(rect(6,64,7,24)),F(rect(6,111,10,18),1)],25,{at:[0,.5],fill:'h'}],
+  'ed-arch-panels':['아치 블록 콜라주',CORAL,120,56,[F(path(arc(29,29,28,-90,90),'L',57,56,1,56,'Z')),F(path(arc(87,29,28,-90,90),'L',115,56,59,56,'Z'),1),F(rect(25,43,8,13),1)],118,{at:[.5,1]}],
+  'ed-print-foot':['하단 인쇄 마감띠',NAVY,100,12,[F(rect(0,0,100,12)),F(rect(0,0,32,2.2),1)],213,{at:[.5,1],fill:'w'}],
+ },
+ '섬세한 선화':{
+  'ed-petalmark':['페탈 콜라주',PLUM,100,100,[F(leaf(50,50,-46,-46,.24)),F(leaf(50,50,46,46,.24)),F(leaf(50,50,46,-46,.24),1),F(leaf(50,50,-46,46,.24),1)],76],
+  'ed-botanical':['보태니컬 가지 선화',GREEN,100,104,[L(path('M',16,104,'C',39,78,50,48,83,0),1),...range(6,i=>L(leaf(24+i*9,86-i*12,i%2?27:-20,-25,.27),.85,i%2))],79,{open:1}],
+  'ed-contours':['지형도 등고선 패널',GREEN,100,100,range(11,i=>L(smooth(range(19,j=>{const a=j*Math.PI/18,r=4+i*4.1;return [50+(r+2*Math.sin(j*.7+i*.4))*Math.cos(a),50+(r+2*Math.cos(j*.8+i*.3))*Math.sin(a)];})),.65,i%3===0?0:1)),112,{open:1}],
+  'ed-music-staff':['리듬 오선 흐름',NAVY,120,66,[...range(5,i=>L(path('M',0,13+i*8,'C',36,-2+i*8,71,28+i*8,120,14+i*8),.65)),F(circle(44,28,4),1),F(circle(85,39,4),1),L(line(48,28,48,5),.8,1),L(line(89,39,89,16),.8,1)],105,{open:1}],
+  'ed-architecture':['건축 도면 라인',NAVY,100,100,[L(path('M',8,92,'L',8,28,50,4,92,28,92,92,8,92,'M',8,28,'L',50,50,92,28,'M',50,50,'L',50,92),.9),L(path('M',19,84,'L',19,38,50,20,81,38,81,84,'M',19,56,'L',50,73,81,56),.5,1)],70,{open:1}],
+  'ed-sunburst':['정제된 광선 선화',GOLD,100,100,[L(circle(50,50,24),.7),...range(32,i=>L(line(...at(50,50,29,i*11.25),...at(50,50,i%2?38:49,i*11.25)),.55,i%2))],80,{open:1}],
+ },
+ '패턴·텍스처':{
+  'ed-dots-matrix':['도트 그라데이션 행렬',TEAL,100,80,range(80,i=>F(circle(5+10*(i%10),8+9*Math.floor(i/10),.7+(i%10)*.24),i%4===0?1:0)),100],
+  'ed-grid-lines':['그래픽 그리드 패널',NAVY,100,100,[...range(11,i=>L(line(i*10,0,i*10,100),.42,i%5===0?0:1)),...range(11,i=>L(line(0,i*10,100,i*10),.42,i%5===0?0:1))],104,{open:1}],
+  'ed-deco-fan':['아르데코 부채 패턴',GOLD,100,56,range(11,i=>L(arc(50,55,5+4.45*i,-90,90),.65,i%2)),100,{open:1}],
+  'ed-crosshatch':['사선 인그레이빙',NAVY,100,100,range(19,i=>L(line(Math.max(0,i*10-100),Math.min(100,i*10),Math.min(100,i*10),Math.max(0,i*10-100)),.55,i%3===0?0:1)),100,{open:1}],
+  'ed-horizon':['평행 파장 패턴',TEAL,120,70,range(12,i=>L(wave(0,5+i*5,40,3,2.4),.48,i%3===0?0:1)),114,{open:1}],
+  'ed-microtiles':['마이크로 모듈 패턴',PLUM,100,80,range(20,i=>{const x=5+i%5*20,y=5+Math.floor(i/5)*20;return F(i%3===0?rect(x,y,10,10):i%3===1?circle(x+5,y+5,5):poly(x,y+10,x+10,y,x+10,y+10),i%2);}),96],
+ },
+ '책등·마감':{
+  'ed-colophon':['콜로폰 구분 마크',NAVY,100,24,[L(line(0,12,40,12),.8),L(line(60,12,100,12),.8),F(poly(50,4,58,12,50,20,42,12),1)],70],
+  'ed-spine-ticks':['책등 에디션 라인',NAVY,100,22,[F(rect(0,1,100,6)),F(rect(0,11,100,3),1),L(line(0,21,100,21),.6)],55],
+  'ed-spine-mark':['미니 에디션 인장',PLUM,100,100,[L(circle(50,50,47),1.5),F(poly(50,17,83,50,50,83,17,50),1),F(circle(50,50,12))],24],
+  'ed-page-marker':['책장 포인트 마크',TEAL,100,100,[F(poly(0,0,100,0,100,70,50,100,0,70)),F(poly(12,12,88,12,88,64,50,86,12,64),1)],22],
+  'ed-endline':['판권용 이중 마감선',NAVY,100,12,[L(line(0,3,100,3),.8),L(line(0,9,100,9),.4,1)],100],
+  'ed-folio':['폴리오 넘버 프레임',GOLD,60,60,[L(circle(30,30,27),1),L(path('M',30,0,'L',30,8,'M',60,30,'L',52,30,'M',30,60,'L',30,52,'M',0,30,'L',8,30),1.3,1)],28,{open:1}],
+ },
+};
 export const SHAPES={},SHAPE_GROUPS={};
-for(const [group,items] of Object.entries(GROUPS)){SHAPE_GROUPS[group]=Object.keys(items);for(const [id,[name,color,w,h,parts,size,flags]] of Object.entries(items))SHAPES[id]={name,group,color,w,h,size,...flags,parts,twoTone:parts.some(p=>p[1]===1)&&parts.some(p=>p[1]===0),stroked:parts.some(p=>p[2])};}
+function register(groups,visible){
+ for(const [group,items] of Object.entries(groups)){
+  if(visible)SHAPE_GROUPS[group]=Object.keys(items);
+  for(const [id,[name,color,w,h,parts,size,flags]] of Object.entries(items))SHAPES[id]={name,group,color,w,h,size,...flags,parts,twoTone:parts.some(p=>p[1]===1)&&parts.some(p=>p[1]===0),stroked:parts.some(p=>p[2])};
+ }
+}
+register(GROUPS,false);
+export const LEGACY_SHAPE_IDS=Object.freeze(Object.keys(SHAPES));
+register(EDITORIAL_GROUPS,true);
 /** 두 번째 색을 따로 고르지 않으면 기본 색을 옅게 씁니다. */
 export const softColor=(hex,t=.62)=>'#'+[1,3,5].map(i=>{const v=parseInt(hex.slice(i,i+2),16);return Math.round(v+(255-v)*t).toString(16).padStart(2,'0');}).join('');
 const parsed=new Map();
@@ -220,9 +287,9 @@ export function wrapPlacement(id,box,face,margin){
  return {width:w,height:s.wrap==='title'||s.keep?s.h*w/s.w:Math.max(box.h+26*k,34*k),cx,cy};
 }
 /** 고르기 목록의 작은 그림. 면 장식은 표지에 붙은 모습으로 보여 줍니다. */
-export function shapeThumbnail(id){
- const s=SHAPES[id],w=100,box={x:0,y:0,w,h:w},scale=86/Math.max(s.w,s.h),layer={...newShape('t',id,'front'),width:s.w*scale,height:s.h*scale};
- let page='',least=['라인 그림','제목 틀'].includes(s.group)?1.1:2;
+export function shapeThumbnail(id,colors={}){
+ const s=SHAPES[id],w=100,box={x:0,y:0,w,h:w},scale=86/Math.max(s.w,s.h),layer={...newShape('t',id,'front'),width:s.w*scale,height:s.h*scale,...colors};
+ let page='',least=id.startsWith('ed-')?.75:['라인 그림','제목 틀'].includes(s.group)?1.1:2;
  if(s.at){const area={x:18,y:5,w:64,h:90},p=edgePlacement(id,area);Object.assign(layer,{width:p.width,height:p.height,x:p.cx,y:p.cy});least=.7;page='<clipPath id="p"><rect x="18" y="5" width="64" height="90"/></clipPath><rect x="17.5" y="4.5" width="65" height="91" fill="#fff" stroke="#c3ccd4"/>';}
  // 가는 선도 작은 그림에서 보이도록 조금 굵게 그립니다.
  const marks=shapePaths(layer,box).map(p=>`<path d="${pathData(p.path)}" fill="${p.width?'none':p.color}"${p.width?` stroke="${p.color}" stroke-width="${r3(Math.max(p.width,least))}" stroke-linecap="round" stroke-linejoin="round"`:''}/>`).join('');

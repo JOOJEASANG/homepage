@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {MODES,SAMPLE_TEXTS,defaultCover,coverGeometry,coverExportPages,normalizeCover,mergePapers,spineFromSections,fillPlacement,imageBox,imageDpi,coverFileName,ownFaces,ownPlacement,ownSpineGap,coversArea} from '../assets/js/pages/print-studio/cover-model.js';
 import {textRuns} from '../assets/js/pages/print-studio/cover-text.js';
-import {SHAPES,SHAPE_GROUPS,newShape,shapePaths,shapeBox,shapeThumbnail,edgePlacement,wrapPlacement,softColor,pathData} from '../assets/js/pages/print-studio/cover-shapes.js';
+import {SHAPES,SHAPE_GROUPS,LEGACY_SHAPE_IDS,newShape,shapePaths,shapeBox,shapeThumbnail,edgePlacement,wrapPlacement,softColor,pathData} from '../assets/js/pages/print-studio/cover-shapes.js';
 import {jpegOrientation,toBase64,fromBase64} from '../assets/js/pages/print-studio/cover-image.js';
 const s=defaultCover(),byId=id=>s.layers.find(l=>l.id===id);
 assert.equal(coverGeometry(s).sheets,100);
@@ -71,7 +71,7 @@ assert.equal(normalizeCover({...s,layers:[{...photo,own:true}]}).layers[0].own,t
 {
  const {TEMPLATES,MAX_LAYERS}=await import('../assets/js/pages/print-studio/cover-model.js'),r=g.rects.front,close=(a,b,d,m)=>assert.ok(Math.abs(a-b)<=d,`${m}: ${a} ≠ ${b}`);
  assert.deepEqual(TEMPLATES,['plain']);assert.deepEqual([s.frontTemplate,s.backTemplate],['plain','plain']);
- const ids=Object.keys(SHAPES);assert.ok(ids.length>=100);assert.deepEqual(Object.values(SHAPE_GROUPS).flat(),ids);assert.equal(new Set(ids.map(id=>SHAPES[id].name)).size,ids.length);
+ const ids=Object.keys(SHAPES);assert.ok(ids.length>=100);assert.equal(Object.values(SHAPE_GROUPS).flat().length,42);assert.deepEqual([...LEGACY_SHAPE_IDS,...Object.values(SHAPE_GROUPS).flat()],ids);assert.ok(Object.values(SHAPE_GROUPS).flat().every(id=>id.startsWith('ed-')));assert.equal(new Set(ids.map(id=>SHAPES[id].name)).size,ids.length);
  assert.equal(new Set(ids.map(id=>JSON.stringify(SHAPES[id].parts))).size,ids.length);
  for(const id of ids){
   assert.match(SHAPES[id].color,/^#[0-9a-f]{6}$/);assert.doesNotMatch(shapeThumbnail(id),/NaN|undefined/);
@@ -167,10 +167,21 @@ console.log('quote to cover spec passed');
 
 // Independent face palettes, legacy project compatibility, standalone PDF geometry.
 {
- const {DESIGNS,designId,designColors,designArt,faceDesignState,spinePointKey}=await import('../assets/js/pages/print-studio/cover-designs.js');
- assert.equal(DESIGNS.length,124);
- const featured=DESIGNS.filter(d=>d.collection==='signature');assert.equal(featured.length,16);
- const artwork=designArt(featured[0],'front',g,{...s,...designColors(featured[0])});assert.ok(artwork.length>20&&artwork.some(r=>r.path?.some(([kind])=>kind==='C')));
+ const {DESIGNS,designId,designColors,designArt,faceDesignState,designFaceState,backgroundMode,spinePointKey}=await import('../assets/js/pages/print-studio/cover-designs.js');
+ assert.equal(DESIGNS.length,172);
+ const featured=DESIGNS.filter(d=>d.collection==='signature');assert.equal(featured.length,64);
+ const legacyFeatured=featured.find(d=>!d.whiteCollection);const artwork=designArt(legacyFeatured,'front',g,{...s,...designColors(legacyFeatured)});assert.ok(artwork.length>20&&artwork.some(r=>r.path?.some(([kind])=>kind==='C')));
+ assert.equal(DESIGNS.filter(d=>d.whiteCollection).length,48);
+ for(const d of DESIGNS){
+  const c={...s,...designColors(d),faceBackgrounds:{front:'white',back:'transparent'}};
+  assert.equal(designArt(d,'front',g,c)[0].color,'#ffffff');
+  const whiteBack=designArt(d,'back',g,{...c,faceBackgrounds:{back:'white'}});
+  assert.deepEqual(designArt(d,'back',g,c),whiteBack.slice(1),d.key);
+  for(const face of ['front','back'])assert.equal(designFaceState(d,c,face)[d.bg[face==='front'?0:1]==='main'?'designMain':'designPaper'],'#ffffff');
+ }
+ assert.deepEqual(normalizeCover({...s,faceBackgrounds:{front:'white',back:'transparent',spine:'original'}}).faceBackgrounds,{front:'white',back:'transparent'});
+ assert.deepEqual(normalizeCover({...s,faceBackgrounds:{front:'invalid'}}).faceBackgrounds,{});
+ assert.equal(backgroundMode(normalizeCover({...s,faceBackgrounds:undefined}),'front'),'original');
  const [front,back,spine]=DESIGNS;
  const state={...s,frontTemplate:designId(front),backTemplate:designId(back),spineTemplate:designId(spine),faceColors:{front:designColors(front),back:designColors(back),spine:designColors(spine)},linkSpineText:false};
  const next=normalizeCover(state);

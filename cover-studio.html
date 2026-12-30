@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261230-spine"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261230-white"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
 <body>
 <header class="studio-header"><a href="index.html" class="brand">그린오피스</a><nav><a href="quote-book.html">책자·제본 견적</a><a href="index.html">홈으로</a></nav></header>
 <main id="cover-app" class="studio-app cover-app">
@@ -38,6 +38,10 @@
         <div id="design-words"><label><span id="word-title-label">제목</span><input id="word-title" type="text" maxlength="200" autocomplete="off"></label><label id="word-subtitle-wrap"><span id="word-subtitle-label">부제목</span><textarea id="word-subtitle" rows="2" maxlength="500"></textarea></label><label><span id="word-org-label">학교·회사 이름</span><input id="word-org" type="text" maxlength="100" autocomplete="off"></label></div>
         <label id="link-spine-wrap" class="check"><input id="link-spine" type="checkbox" checked> 앞표지와 책등 문구 연결</label>
         <label id="design-photo" class="button" hidden>사진 칸에 내 사진 넣기<input id="design-photo-file" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
+        <label id="design-background-wrap">앞·뒷표지 바탕
+          <select id="design-background"><option value="mixed" disabled>면마다 다름</option><option value="white">흰색 (기본)</option><option value="transparent">투명 (바탕 인쇄 없음)</option><option value="original">원래 디자인 색상</option></select>
+          <span id="design-background-note" class="muted"></span>
+        </label>
         <strong class="sub-title">색 바꾸기</strong>
         <div id="design-palettes" class="design-palettes" role="group" aria-label="어울리는 색 묶음"></div>
         <div class="design-colors"><label id="designPaper-label"><span id="designPaper-name">바탕</span><input id="designPaper" type="color"></label><label id="designMain-label"><span id="designMain-name">주색</span><input id="designMain" type="color"></label><label id="designPoint-label">포인트<input id="designPoint" type="color"></label></div>
@@ -46,7 +50,7 @@
       <h2><span id="design-step">4</span>. 표지에 넣기</h2>
       <label id="add-face-label">넣을 위치<select id="add-face"><option value="front">앞표지</option><option value="back">뒷표지</option><option value="spine">책등</option></select></label>
       <div class="add-buttons"><button id="add-text" type="button">글자 넣기</button><label class="button" id="add-image-label">사진·로고 올리기<input id="add-image" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label></div>
-      <strong class="sub-title">모양과 장식</strong><p class="muted">누르면 표지에 들어갑니다. 면 장식은 가장자리에, 제목 틀은 제목 자리에 바로 놓입니다.</p>
+      <strong class="sub-title">모양과 장식</strong><p class="muted">선택한 디자인의 색상에 어울리는 벡터 장식입니다. 누르거나 끌어다 놓으세요. 프레임과 제목 장식은 자동 배치됩니다.</p>
       <div id="shape-groups" class="template-groups" role="group" aria-label="모양 종류"></div>
       <div id="shape-gallery" class="template-gallery shape-gallery" tabindex="0" role="group" aria-label="모양 목록"></div>
       <details><summary>바탕색 바꾸기</summary>
@@ -113,4 +117,4 @@
   <div id="design-groups" class="template-groups" role="group" aria-label="디자인 종류"></div>
   <div id="design-list" class="design-list" role="group" aria-label="디자인 목록" tabindex="0"></div>
 </dialog>
-<script type="module" src="assets/js/pages/print-studio/cover.js?v=17"></script></body></html>
+<script type="module" src="assets/js/pages/print-studio/cover.js?v=18"></script></body></html>

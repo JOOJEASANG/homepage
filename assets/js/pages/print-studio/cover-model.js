@@ -1,5 +1,5 @@
-import {SHAPES} from './cover-shapes.js';
-import {designOf} from './cover-designs.js?v=20261230-spine';
+import {SHAPES} from './cover-shapes.js?v=20261230-editorial';
+import {designOf} from './cover-designs.js?v=20261230-white';
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
 // 바탕 그림. plain은 바탕색만 칠합니다. 완성 디자인은 design-…, 매장에서 등록한 디자인은 custom-…입니다.
 export const TEMPLATES=['plain'];
@@ -53,7 +53,7 @@ export function spineFromSections(sections,papers,interleaf=0){
   return roundMm(sections.reduce((sum,s)=>sum+Math.ceil(s.pages/s.sides)*(papers.find(p=>p.key===s.paper)?.caliper||.1),0)+interleaf*INTERLEAF_CALIPER);
 }
 export function defaultCover(){
-  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'plain',backTemplate:'plain',spineTemplate:'plain',faceColors:{},linkSpineText:true,frontColor:'#ffffff',backColor:'#ffffff',spineColor:'#ffffff',designPaper:'#ffffff',designMain:'#1f3354',designPoint:'#d9a441',ordered:true,layers:[ // 뒤에 있는 항목일수록 위에 그립니다.
+  return {version:1,size:'A4',width:210,height:297,mode:'spread',pages:200,sides:2,paper:'mimoon80',caliper:.1,adjust:0,spineMode:'auto',manualSpine:10,bleed:3,margin:10,frontTemplate:'plain',backTemplate:'plain',spineTemplate:'plain',faceColors:{},faceBackgrounds:{},linkSpineText:true,frontColor:'#ffffff',backColor:'#ffffff',spineColor:'#ffffff',designPaper:'#ffffff',designMain:'#1f3354',designPoint:'#d9a441',ordered:true,layers:[ // 뒤에 있는 항목일수록 위에 그립니다.
     {id:'spine',type:'text',face:'spine',writing:'vertical',text:SAMPLE_TEXTS[0],font:'sans',size:10,color:'#1f2933',align:'center',bold:false,x:50,y:50,lineHeight:1.25},
     {id:'subtitle',type:'text',face:'front',text:SAMPLE_TEXTS[1],font:'sans',size:14,color:'#475569',align:'center',bold:false,x:50,y:42,lineHeight:1.25},
     {id:'title',type:'text',face:'front',text:SAMPLE_TEXTS[0],font:'sans',size:28,color:'#1f2933',align:'center',bold:true,x:50,y:30,lineHeight:1.25}
@@ -81,6 +81,7 @@ export function normalizeCover(raw,availableTemplates=TEMPLATES){
   s.spineTemplate=designOf(s.spineTemplate)?s.spineTemplate:'plain';
   s.linkSpineText=s.linkSpineText!==false;
   s.faceColors=Object.fromEntries(['front','back','spine'].filter(face=>raw.faceColors?.[face]&&typeof raw.faceColors[face]==='object').map(face=>[face,Object.fromEntries(['designPaper','designMain','designPoint'].filter(key=>/^#[0-9a-f]{6}$/i.test(raw.faceColors[face][key])).map(key=>[key,raw.faceColors[face][key]]))]));
+  s.faceBackgrounds=Object.fromEntries(['front','back'].filter(face=>['white','transparent','original'].includes(raw.faceBackgrounds?.[face])).map(face=>[face,raw.faceBackgrounds[face]]));
   for(const key of ['frontColor','backColor','spineColor','designPaper','designMain','designPoint'])s[key]=hex(s[key],d[key]);
   const ids=new Set();
   s.layers=raw.layers.map((l,i)=>{let id=String(l.id||'layer-'+i);if(ids.has(id))id='layer-'+i+'-'+ids.size;ids.add(id);return normalizeLayer(l,id);}).filter(Boolean);

@@ -1,7 +1,8 @@
+import {COLLECTION_GROUPS,WHITE_COLLECTION} from './cover-design-collection.js?v=1';
 // 완성 디자인 목록: 용도, 색, 그림, 문구 자리. 그림은 모두 도형이라 어떤 크기로 인쇄해도 또렷합니다.
 export const GROUPS = {
   textbook: '학원교재', subject: '과목별', report: '보고서', seminar: '세미나·행사', business: '제안·회사', archive: '자료집·문집',
-  color: '색면', shape: '도형', line: '선', picture: '그림 한 점', texture: '질감', premium: '시그니처 · 프리미엄', literary: '문학·예술', church: '교회·기관', education: '학교·교육'
+  color: '색면', shape: '도형', line: '선', picture: '그림 한 점', texture: '질감', premium: '시그니처 · 프리미엄', literary: '문학·예술', church: '교회·기관', education: '학교·교육', ...COLLECTION_GROUPS
 };
 export const PALETTES = [
   ['민트', '#ffffff', '#3db199', '#111827'], ['네이비', '#f7f5f0', '#1f3354', '#d9a441'], ['테라코타', '#faf4ec', '#c4623f', '#2f3e46'],
@@ -496,4 +497,4 @@ const SIGNATURE = [
     ];
   }
 
-export const DESIGNS = [...editorialCollection().map(d=>({...d,also:d.also.filter(key=>GROUPS[key])})), ...SIGNATURE, ...MORE, ...BASIC];
+export const DESIGNS = [...WHITE_COLLECTION, ...editorialCollection().map(d=>({...d,also:d.also.filter(key=>GROUPS[key])})), ...SIGNATURE, ...MORE, ...BASIC];
