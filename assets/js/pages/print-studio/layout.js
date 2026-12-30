@@ -1,7 +1,7 @@
 import {foldPanels,mmRound} from './layout-model.js';
 import {openSource,renderSource} from './layout-source.js';
 import {autoTrim,checkPages,mainSize} from './layout-check.js';
-import {loadStudioSettings} from './settings-client.js';
+import {loadStudioSettings} from './settings-client.js?v=2';
 import {sendStudioFile} from './handoff.js';
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg',MM=25.4/72;
 const embedded=new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window;

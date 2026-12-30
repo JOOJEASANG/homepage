@@ -1,10 +1,12 @@
 import {auth,db,storage,onAuthStateChanged,doc,getDoc,runTransaction,ref,uploadBytes,getDownloadURL,deleteObject} from '../../firebase.js';
-import {normalizeStudioSettings,publicStudioSettings,validatePresetRows,validTemplatePath} from './settings-model.js';
+import {normalizeStudioSettings,publicStudioSettings,validatePresetRows,validTemplatePath} from './settings-model.js?v=2';
+import {createDesignManager} from './admin-designs.js?v=1';
 const $=id=>document.getElementById(id),form=$('studio-settings-form'),button=$('studio-save');
 const privateRef=doc(db,'settings','printStudioAdmin'),publicRef=doc(db,'settings','printStudio');
 let revision=0,authEpoch=0,adminUid='',busy=false,originalPaths=[],pending=[],designs=[],stagedPaths=[];
 const status=t=>$('admin-studio-status').textContent=t;
 const trim=v=>String(v||'').trim();
+const manager=createDesignManager(()=>status(manager.changed()?'디자인 공개 설정을 바꿨습니다. ‘설정 저장’을 눌러야 고객 화면에 반영됩니다.':''));
 function control(tag,attrs={}){const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;}
 function field(row,name,value,type='text',min,max,step){const wrap=control('label');wrap.textContent=name;const input=control('input',{type,'aria-label':name});input.value=value??'';if(min!=null){input.min=min;input.max=max;input.step=step;}wrap.append(input);row.append(wrap);return input;}
 function addPreset(kind,data={}){
@@ -37,7 +39,7 @@ function fill(raw){
   for(const input of form.querySelectorAll('[data-setting]')){const [group,key]=input.dataset.setting.split('.');input.value=s[group][key];}
   for(const kind of ['paper','sheet'])$(kind+'-rows').replaceChildren();
   s.papers.forEach(x=>addPreset('paper',x));s.sheets.forEach(x=>addPreset('sheet',x));
-  for(const x of designs)if(x.localUrl)URL.revokeObjectURL(x.localUrl);designs=[];$('design-rows').replaceChildren();s.templates.forEach(addDesign);
+  for(const x of designs)if(x.localUrl)URL.revokeObjectURL(x.localUrl);designs=[];$('design-rows').replaceChildren();s.templates.forEach(addDesign);manager.fill(s.hiddenDesigns);
   originalPaths=s.templates.map(t=>t.path);pending=(Array.isArray(raw.pendingCleanup)?raw.pendingCleanup:[]).filter(validTemplatePath);revision=Number(raw.revision)||0;
   $('cleanup-status').textContent=pending.length?'삭제 재시도 대기: '+pending.length+'개. 설정 저장 시 다시 정리합니다.':'';
 }
@@ -48,6 +50,7 @@ function collect(){
   const rows=kind=>[...$(kind+'-rows').children].map(row=>Object.fromEntries([...row.querySelectorAll('[data-field]')].map(i=>[i.dataset.field,i.value])));
   s.papers=validatePresetRows(rows('paper'),'paper');s.sheets=validatePresetRows(rows('sheet'),'sheet');
   for(const t of designs)if(!trim(t.name)||(!t.file&&!t.url))throw Error('디자인 이름과 이미지 파일을 모두 입력해 주세요.');
+  s.hiddenDesigns=manager.hidden();
   return s;
 }
 async function cleanup(paths){
@@ -71,16 +74,16 @@ async function save(){
     if(normalized.templates.length!==designs.length)throw Error('저장할 디자인 파일의 주소를 확인하지 못했습니다.');
     const nextPaths=normalized.templates.map(t=>t.path),nextPending=[...new Set([...pending,...originalPaths.filter(p=>!nextPaths.includes(p)),...stagedPaths.filter(p=>!nextPaths.includes(p))])].filter(p=>!nextPaths.includes(p));
     await runTransaction(db,async tx=>{const snap=await tx.get(privateRef);if((Number(snap.exists()?snap.data().revision:0)||0)!==revision)throw Error('다른 관리자에서 설정을 변경했습니다. 새로 열어 확인해 주세요.');tx.set(privateRef,{...normalized,revision:revision+1,pendingCleanup:nextPending});tx.set(publicRef,publicStudioSettings(normalized));});
-    revision++;originalPaths=nextPaths;pending=nextPending;stagedPaths=[];status('설정이 저장되었습니다. 고객 화면을 새로 열면 반영됩니다.');
+    revision++;originalPaths=nextPaths;pending=nextPending;stagedPaths=[];manager.saved(normalized.hiddenDesigns);status('설정이 저장되었습니다. 고객 화면을 새로 열면 반영됩니다.');
     try{await cleanup(pending);}catch{ $('cleanup-status').textContent='파일 정리 기록 갱신 실패. 다음 저장에서 재시도합니다.'; }
   }catch(e){status('저장 실패: '+(e?.message||'다시 시도해 주세요.')+(stagedPaths.length?' · 업로드된 파일이 있으므로 창을 닫지 말고 다시 저장해 주세요.':''));}
   finally{busy=false;form.inert=false;button.disabled=!adminUid;}
 }
 $('add-paper').onclick=()=>addPreset('paper');$('add-sheet').onclick=()=>addPreset('sheet');$('add-design').onclick=()=>addDesign();
-window.addEventListener('beforeunload',event=>{if(busy||stagedPaths.length){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(busy||stagedPaths.length||manager.changed()){event.preventDefault();event.returnValue='';}});
 button.onclick=save;form.onsubmit=e=>{e.preventDefault();void save();};
 onAuthStateChanged(auth,async user=>{const epoch=++authEpoch;adminUid='';button.disabled=true;form.hidden=true;
   try{if(!user||user.isAnonymous)throw Error('관리자 로그인이 필요합니다.');const role=await getDoc(doc(db,'users',user.uid));if(!role.exists()||role.data().role!=='admin')throw Error('관리자 권한이 필요합니다.');
-    const snap=await getDoc(privateRef);if(epoch!==authEpoch)return;fill(snap.exists()?snap.data():{});adminUid=user.uid;form.hidden=false;button.disabled=false;status('');
+    const snap=await getDoc(privateRef);if(epoch!==authEpoch)return;fill(snap.exists()?snap.data():{});adminUid=user.uid;form.hidden=false;button.disabled=false;status('');manager.show();
   }catch(e){if(epoch===authEpoch)status(e.message);}
 });

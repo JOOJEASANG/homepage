@@ -5,6 +5,10 @@ const A4=1.414,PT=25.4/72,CIRCLE=.5522847498,CENTER={sans:.3555,serif:.3};
 const PREFIX='design-',byKey=new Map(DESIGNS.map(d=>[d.key,d]));
 /** 바탕 디자인 값(design-…)에 해당하는 디자인. 없으면 null */
 export const designOf=id=>String(id).startsWith(PREFIX)&&byKey.get(String(id).slice(PREFIX.length))||null;
+/** 분류 단추(all·new·분류 이름)에 드는 디자인인지 */
+export const inDesignGroup=(d,group)=>group==='all'||group==='new'&&!!d.whiteCollection||d.group===group||!!d.also?.includes(group);
+/** 이름·용도·예시 문구에 찾는 말이 있는지. query는 소문자입니다. */
+export const matchesDesign=(d,query)=>!query||[d.name,GROUPS[d.group],...d.say].join(' ').toLocaleLowerCase().includes(query);
 export const designId=design=>PREFIX+design.key;
 export const designColors=design=>({designPaper:design.colors[0],designMain:design.colors[1],designPoint:design.colors[2]||'#1f2933'});
 /** 책등 포인트에 쓰는 색. 두 가지 색으로 된 디자인은 바탕색을 씁니다. */
