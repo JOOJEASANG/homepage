@@ -10,6 +10,10 @@ assert.equal(publicStudioSettings({templates:[{...t,enabled:false}]}).templates.
 assert.equal(publicStudioSettings({templates:[t]}).templates[0].id,t.id);
 // 없어진 기본 디자인의 숨김 설정은 남기지 않습니다.
 assert.equal('hiddenBuiltins' in normalizeStudioSettings({hiddenBuiltins:['line']}),false);
+// 숨긴 완성 디자인은 고객 설정에도 전달하고, 잘못된 값은 버립니다.
+assert.deepEqual(publicStudioSettings({hiddenDesigns:['mint-panel','mint-panel','<b>',3,'solid']}).hiddenDesigns,['mint-panel','solid']);
+assert.deepEqual(normalizeStudioSettings({hiddenDesigns:'mint-panel'}).hiddenDesigns,[]);
+{const {DESIGNS}=await import('../assets/js/pages/print-studio/cover-designs.js'),keys=DESIGNS.map(d=>d.key);assert.deepEqual(normalizeStudioSettings({hiddenDesigns:keys}).hiddenDesigns,keys);}
 assert.throws(()=>validatePresetRows([{name:'모조',caliper:''}],'paper'),/입력 범위/);
 assert.equal(validatePresetRows([{name:'330 용지',width:330,height:480}],'sheet')[0].height,480);
 console.log('studio settings validation, public projection, URL checks passed');

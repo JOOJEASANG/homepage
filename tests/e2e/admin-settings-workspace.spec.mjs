@@ -1447,6 +1447,36 @@ test('studio admin saves measured paper, design visibility and public defaults',
   await expect.poll(()=>page.evaluate(()=>window.__fixtureChatDeletes||[])).toContain('storage:'+pub.templates[0].path);
   await expect.poll(()=>page.evaluate(()=>window.__fixtureSettings['settings/printStudioAdmin'].templates.length)).toBe(0);
 });
+test('admin hides ready-made cover designs and customers no longer see them',async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await fixture(page);await page.goto('/admin-print-studio.html',{waitUntil:'domcontentloaded'});await expect(page.locator('#studio-save')).toBeEnabled();
+  const cards=page.locator('#manage-list button'),card=key=>page.locator(`#manage-list [data-design="${key}"]`),count=page.locator('#manage-count'),total=await cards.count();
+  expect(total).toBeGreaterThan(100);await expect(count).toHaveText(`공개 ${total}종 · 숨김 0종`);await expect(card('mint-panel').locator('svg path').first()).toBeAttached();
+  await card('mint-panel').click();await expect(card('mint-panel')).toHaveAttribute('aria-pressed','true');await expect(card('mint-panel')).toContainText('숨김');
+  // 분류 하나를 통째로 숨기고, 그중 하나만 되살린다
+  await page.locator('#manage-groups button',{hasText:'교회·기관'}).click();const church=await cards.count(),back=await cards.first().getAttribute('data-design');
+  await page.locator('#manage-hide-all').click();await expect(count).toHaveText(`공개 ${total-church-1}종 · 숨김 ${church+1}종`);await card(back).click();
+  await page.locator('#manage-groups button').first().click();await page.locator('#manage-view').selectOption('hidden');await expect(cards).toHaveCount(church);await expect(page.locator('#admin-studio-status')).toContainText('설정 저장');
+  await page.locator('#studio-save').click();await expect(page.locator('#admin-studio-status')).toContainText('설정이 저장되었습니다.');
+  const settings=await page.evaluate(()=>window.__fixtureSettings),hidden=settings['settings/printStudio'].hiddenDesigns;
+  expect(hidden).toHaveLength(church);expect(hidden).toContain('mint-panel');expect(hidden).not.toContain(back);expect(settings['settings/printStudioAdmin'].hiddenDesigns).toEqual(hidden);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+  // 저장한 설정으로 고객 화면을 열면 숨긴 디자인만 목록에서 빠진다
+  await page.addInitScript(value=>{window.__fixtureSettings=value;},settings);await page.goto('/cover-studio.html',{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#design-open')).toContainText(`${total-church}종`);await page.locator('#design-open').click();
+  await expect(page.locator('#design-list button')).toHaveCount(total-church);await expect(page.locator('#design-list [data-design="mint-panel"]')).toHaveCount(0);await expect(page.locator(`#design-list [data-design="${back}"]`)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+test('a design hidden later still opens in a saved cover, and an empty category disappears',async({page})=>{
+  await fixture(page,'user');
+  const {DESIGNS,inDesignGroup}=await import('../../assets/js/pages/print-studio/cover-designs.js'),hidden=['mint-panel',...DESIGNS.filter(d=>inDesignGroup(d,'literary')).map(d=>d.key)];
+  await page.addInitScript(hiddenDesigns=>{window.__fixtureSettings={'settings/printStudio':{hiddenDesigns}};},hidden);
+  await page.goto('/cover-studio.html',{waitUntil:'domcontentloaded'});await expect(page.locator('#design-open')).toBeVisible();
+  const cover={version:1,mode:'spread',size:'A4',frontTemplate:'design-mint-panel',backTemplate:'design-mint-panel',spineTemplate:'design-mint-panel',layers:[]};
+  await page.locator('#load-project').setInputFiles({name:'cover.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cover))});
+  await expect(page.locator('#cover-svg .art-design')).toHaveCount(3);await expect(page.locator('#design-name')).toHaveText('색 바탕에 흰 판');
+  await page.locator('#design-open').click();await expect(page.locator('#design-groups [data-group="church"]')).toHaveCount(1);await expect(page.locator('#design-groups [data-group="literary"]')).toHaveCount(0);
+});
 test('customer studio receives published paper and layout defaults, not hidden templates',async({page})=>{
   await fixture(page,'user');
   const id='01234567-1234-1234-1234-012345678901',path='public/print-studio/templates/'+id+'.png';
