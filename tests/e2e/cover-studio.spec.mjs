@@ -212,9 +212,9 @@ test('shapes are placed, resized, turned, copied, recoloured, reordered and prin
  const pull=async(handle,dx,dy)=>{await page.locator('#cover-svg').scrollIntoViewIfNeeded();const b=await handle.boundingBox(),x=b.x+b.width/2,y=b.y+b.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx/2,y+dy/2);await page.mouse.move(x+dx,y+dy);await page.mouse.up();};
  const corner=page.locator('[data-handle="size"][data-x="1"][data-y="1"]'),undo=page.locator('#undo');
  // 완성된 디자인 대신 모양을 고릅니다. 매장이 등록한 디자인이 없으면 그 칸은 보이지 않습니다.
- await expect(page.locator('#shape-groups button')).toHaveText(['면 장식','제목 틀','라인 그림','꽃·잎','도형','선','무늬']);await expect(page.locator('#registered-designs')).toBeHidden();
+ await expect(page.locator('#shape-groups button')).toHaveText(['편집 프레임','타이틀 포인트','곡선·리본','모서리·색면','섬세한 선화','패턴·텍스처','책등·마감']);await expect(page.locator('#registered-designs')).toBeHidden();
  // 넣으면 바로 선택되고 글자 아래에 놓입니다.
- await add('꽃·잎','flower');await expect(shapes).toHaveCount(1);expect((await order()).at(-1)).toBe('title');await expect(page.locator('#shape-editor')).toBeVisible();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 꽃');
+ await add('섬세한 선화','ed-petalmark');await expect(shapes).toHaveCount(1);expect((await order()).at(-1)).toBe('title');await expect(page.locator('#shape-editor')).toBeVisible();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 페탈 콜라주');
  // 모서리로 크기를 바꾸면 비율과 반대쪽 모서리를 지킵니다.
  const w=await value('#shape-width'),h=await value('#shape-height'),opposite=()=>page.locator('[data-handle="size"][data-x="-1"][data-y="-1"] circle').last().boundingBox(),was=await opposite();
  await pull(corner,30,30);const w2=await value('#shape-width');expect(w2).toBeGreaterThan(w*1.2);expect(await value('#shape-height')/w2).toBeCloseTo(h/w,2);const now=await opposite();expect(Math.abs(now.x-was.x)).toBeLessThan(1.5);expect(Math.abs(now.y-was.y)).toBeLessThan(1.5);
@@ -236,24 +236,24 @@ test('shapes are placed, resized, turned, copied, recoloured, reordered and prin
  await page.locator('.layer-select').filter({hasText:'앞표지 · 제목'}).click();await page.locator('#layer-text').fill('꾸민 표지');await page.keyboard.press('Backspace');await expect(page.locator('#cover-svg [data-layer="title"]')).toHaveText('꾸민 표');
  await page.locator('#layer-text').fill('꾸민 표지');const size=await value('#layer-size');await pull(corner,40,10);expect(await value('#layer-size')).toBeGreaterThan(size);
  // 테두리는 면 크기에 맞고 안쪽 글자를 가리지 않으며, 언덕은 바닥 도련까지 닿습니다.
- await add('선','frame');expect(await value('#shape-width')).toBe(196);await page.locator('#cover-svg').scrollIntoViewIfNeeded();await page.locator('#cover-svg [data-layer="title"]').click();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 꾸민 표지');
+ await add('편집 프레임','ed-editorial-frame');expect(await value('#shape-width')).toBe(196);await page.locator('#cover-svg').scrollIntoViewIfNeeded();await page.locator('#cover-svg [data-layer="title"]').click();await expect(page.locator('.layer-select[aria-pressed="true"]')).toHaveText('앞표지 · 꾸민 표지');
  // 제목 틀은 제목과 부제목을 감싸는 자리에 놓입니다.
- await add('제목 틀','tthin');const gap=await page.locator('.art-shape').evaluateAll(n=>{const f=n.at(-1).querySelector('path').getBBox(),b=['title','subtitle'].map(id=>{const t=document.querySelector(`#cover-svg [data-layer="${id}"]`),s=Number(t.getAttribute('font-size')),y=Number(t.querySelector('tspan').getAttribute('y'))-.3555*s,x=t.getBBox();return {top:y-.46*s,bottom:y+.46*s,left:x.x,right:x.x+x.width};});return [Math.min(...b.map(v=>v.top))-f.y,f.y+f.height-Math.max(...b.map(v=>v.bottom)),Math.min(...b.map(v=>v.left))-f.x,f.x+f.width-Math.max(...b.map(v=>v.right))];});
+ await add('타이틀 포인트','ed-title-frame');const gap=await page.locator('.art-shape').evaluateAll(n=>{const f=n.at(-1).querySelector('path').getBBox(),b=['title','subtitle'].map(id=>{const t=document.querySelector(`#cover-svg [data-layer="${id}"]`),s=Number(t.getAttribute('font-size')),y=Number(t.querySelector('tspan').getAttribute('y'))-.3555*s,x=t.getBBox();return {top:y-.46*s,bottom:y+.46*s,left:x.x,right:x.x+x.width};});return [Math.min(...b.map(v=>v.top))-f.y,f.y+f.height-Math.max(...b.map(v=>v.bottom)),Math.min(...b.map(v=>v.left))-f.x,f.x+f.width-Math.max(...b.map(v=>v.right))];});
  expect(Math.abs(gap[0]-gap[1])).toBeLessThan(.3);expect(gap[0]).toBeGreaterThan(12);expect(Math.min(gap[2],gap[3])).toBeGreaterThan(5);await page.locator('#remove-text').click();
- await add('면 장식','hills');expect(await shapes.last().locator('path').last().evaluate(n=>{const b=n.getBBox();return b.y+b.height;})).toBeCloseTo(303,1);
+ await add('곡선·리본','ed-flow-base');expect(await shapes.last().locator('path').last().evaluate(n=>{const b=n.getBBox();return b.y+b.height;})).toBeCloseTo(303,1);
  const warning=page.locator('#cover-warning');await expect(warning).not.toContainText('잘리는 선');
  // 재단선에서 딱 끝나는 모양은 흰 줄이 남을 수 있어 알리고, 자석으로 도련 끝에 붙이면 사라집니다.
- await add('도형','square');await page.locator('#shape-size').fill('60');await page.locator('#layer-x').fill('85.7');await page.locator('#layer-x').blur();await expect(warning).toContainText('"사각형" 모양이 잘리는 선');
+ await add('모서리·색면','ed-mosaic-stamp');await page.locator('#shape-size').fill('60');await page.locator('#layer-x').fill('85.7');await page.locator('#layer-x').blur();await expect(warning).toContainText('"모듈 컬러 스탬프" 모양이 잘리는 선');
  await pull(shapes.last(),6*await page.locator('#cover-svg').evaluate(n=>n.getScreenCTM().a),0);await expect(warning).not.toContainText('잘리는 선');await page.locator('#remove-text').click();
  // 앞표지에서 뒷표지로 끌면 뒷표지 항목이 되고, 빈 곳을 누르면 선택이 풀립니다.
- await add('라인 그림','butterfly');const papers=await page.locator('.art-paper').evaluateAll(n=>n.map(x=>{const b=x.getBoundingClientRect();return {face:x.dataset.face,x:b.x,w:b.width};})),front=papers.find(p=>p.face==='front'),back=papers.find(p=>p.face==='back');
+ await add('곡선·리본','ed-paper-knot');const papers=await page.locator('.art-paper').evaluateAll(n=>n.map(x=>{const b=x.getBoundingClientRect();return {face:x.dataset.face,x:b.x,w:b.width};})),front=papers.find(p=>p.face==='front'),back=papers.find(p=>p.face==='back');
  await expect(shapes).toHaveCount(5);
- const book=page.locator('.layer-select').filter({hasText:'나비'}),middle=page.locator('#cover-svg .art-shape').last();
- await pull(middle,back.x-front.x,0);await expect(book).toHaveText('뒷표지 · 나비');
+ const book=page.locator('.layer-select').filter({hasText:'폴디드 페이퍼 매듭'}),middle=page.locator('#cover-svg .art-shape').last();
+ await pull(middle,back.x-front.x,0);await expect(book).toHaveText('뒷표지 · 폴디드 페이퍼 매듭');
  await page.locator('#cover-svg').scrollIntoViewIfNeeded();const paper=await page.locator('.art-paper[data-face="back"]').boundingBox();await page.mouse.click(paper.x+paper.width/2,paper.y+paper.height*.12);await expect(page.locator('.selection')).toHaveCount(0);await expect(page.locator('#add-face')).toHaveValue('back');
  // 책등에는 책등 폭에 맞게 작게 들어갑니다.
- await page.locator('#add-face').selectOption('spine');await add('면 장식','block');expect(await value('#shape-width')).toBe(10);const tall=await value('#shape-height');await page.locator('#remove-text').click();await page.locator('#add-face').selectOption('front');await add('면 장식','block');expect(await value('#shape-height')).toBe(tall);await page.locator('#remove-text').click();
- await page.locator('#add-face').selectOption('spine');await add('도형','star');expect(await value('#shape-width')).toBeLessThanOrEqual(7);
+ await page.locator('#add-face').selectOption('spine');await add('모서리·색면','ed-print-foot');expect(await value('#shape-width')).toBe(10);const tall=await value('#shape-height');await page.locator('#remove-text').click();await page.locator('#add-face').selectOption('front');await add('모서리·색면','ed-print-foot');expect(await value('#shape-height')).toBe(tall);await page.locator('#remove-text').click();
+ await page.locator('#add-face').selectOption('spine');await add('책등·마감','ed-spine-mark');expect(await value('#shape-width')).toBeLessThanOrEqual(7);
  // 저장했다 불러와도 그대로이고, 손잡이는 인쇄 파일에 들어가지 않습니다.
  await page.locator('.layer-row').filter({hasText:'부제목'}).locator('.layer-delete').click();const draw=()=>page.locator('#cover-svg .art-shape').evaluateAll(n=>n.map(x=>[...x.querySelectorAll('path')].map(p=>p.getAttribute('d')).join()));const drawn=await draw();
  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save-project').click()]),project=readFileSync(await saved.path());
@@ -301,7 +301,7 @@ test('a ready-made design fills the cover, refits its words and prints as vector
  await open(page);
  const text=id=>page.locator(`#cover-svg [data-layer="${id}"]`),at=id=>text(id).evaluate(n=>['x','y'].map(k=>Number(n.querySelector('tspan').getAttribute(k))).concat(Number(n.getAttribute('font-size')))),art=page.locator('#cover-svg .art-design');
  await page.locator('#design-quick').click();
- await expect(page.locator('#design-dialog')).toBeVisible();await expect(page.locator('#design-list button')).toHaveCount(124);
+ await expect(page.locator('#design-dialog')).toBeVisible();await expect(page.locator('#design-list button')).toHaveCount(172);
  await page.locator('#design-groups button',{hasText:'보고서'}).click();expect(await page.locator('#design-list button').count()).toBeLessThan(40);
  await page.keyboard.press('Escape');await expect(page.locator('#design-dialog')).toBeHidden();await expect(art).toHaveCount(0);
  await page.locator('#design-open').click();await page.locator('#design-groups button').first().click();await page.locator('[data-design="tb-season"]').click();
@@ -314,7 +314,7 @@ test('a ready-made design fills the cover, refits its words and prints as vector
  await expect(page.locator('#cover-warning')).toHaveText('');
  // 색 묶음은 그림, 책등, 글자색을 함께 바꾸고 한 번에 되돌린다
  const main=()=>art.first().locator('path').first().getAttribute('fill'),before=await main();
- await page.locator('#design-palettes button',{hasText:'와인'}).click();expect(await main()).toBe('#7a2e3d');await expect(page.locator('#spineColor')).toHaveValue('#7a2e3d');
+ await page.locator('#design-palettes button',{hasText:'와인'}).click();expect(await main()).toBe('#ffffff');await expect(page.locator('#designMain')).toHaveValue('#7a2e3d');await expect(page.locator('#spineColor')).toHaveValue('#7a2e3d');
  await page.locator('#undo').click();expect(await main()).toBe(before);
  const file=await download(page);expect(file.pages).toEqual([[436,303,3,430,297]]);
  // 손으로 옮긴 글자는 책 크기가 바뀌어도 옮긴 자리를 지키고, 나머지는 새 크기에 맞춘다
@@ -354,11 +354,14 @@ test('each cover face has an independent design, text and palette; PDF export fo
  await page.locator('#design-open').click();await page.locator('#design-search').fill('갤러리 에디션');
  await expect(page.locator('#design-list button')).toHaveCount(1);await page.locator('[data-design="pr-gallery"]').click();
  await page.locator('#word-title').fill('2027 작품 도록');
- const frontColor=await art('front').locator('path').first().getAttribute('fill');
+ const frontColor=await art('front').locator('path').first().getAttribute('fill');expect(frontColor).toBe('#ffffff');
  await face('back');await expect(art('front')).toHaveCount(0);
  await page.locator('#design-quick').click();await page.locator('#design-search').fill('고요한 아침');await page.locator('[data-design="lt-morning"]').click();
  await page.locator('#word-title').fill('책 소개');await page.locator('#word-subtitle').fill('우리 동네의 소중한 기록입니다.');
  await page.locator('#design-palettes button',{hasText:'세이지'}).click();
+ const originalCount=await art('back').locator('path').count();
+ await page.locator('#design-background').selectOption('transparent');await expect(art('back').locator('path')).toHaveCount(originalCount-1);
+ await expect(page.locator('#design-background-note')).toContainText('바탕색 없이');
  await face('spine');await page.locator('#word-title').fill('독립 책등 제목');
  // 책등은 디자인 목록 없이 색상과 포인트만 바꾼다
  await expect(page.locator('#design-open')).toBeHidden();await page.locator('#design-quick').click();await expect(page.locator('#design-dialog')).toBeHidden();
@@ -376,9 +379,9 @@ test('each cover face has an independent design, text and palette; PDF export fo
  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save-project').click()]);
  const data=readFileSync(await saved.path()),project=JSON.parse(data);
  expect([project.frontTemplate,project.backTemplate,project.spineTemplate]).toEqual(['design-pr-gallery','design-lt-morning','design-pr-gallery']);
- expect(project.faceColors.front.designMain).not.toEqual(project.faceColors.back.designMain);
+ expect(project.faceColors.front.designMain).not.toEqual(project.faceColors.back.designMain);expect(project.faceBackgrounds).toEqual({front:'white',back:'transparent'});
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load-project').setInputFiles({name:'cover.json',mimeType:'application/json',buffer:data});
- await expect(art('spine')).toHaveCount(1);expect(await spineFill()).toEqual(['#7a2e3d','#c9a27c']);await expect(art('front').locator('path').first()).toHaveAttribute('fill',frontColor);
+ await expect(art('spine')).toHaveCount(1);await expect(art('back').locator('path')).toHaveCount(originalCount-1);expect(await spineFill()).toEqual(['#7a2e3d','#c9a27c']);await expect(art('front').locator('path').first()).toHaveAttribute('fill',frontColor);
  await page.locator('#mode').selectOption('fold');await expect(page.locator('#cover-face-tabs [data-face="spine"]')).toBeHidden();
 });
 
