@@ -167,7 +167,7 @@ console.log('quote to cover spec passed');
 
 // Independent face palettes, legacy project compatibility, standalone PDF geometry.
 {
- const {DESIGNS,designId,designColors,designArt,faceDesignState}=await import('../assets/js/pages/print-studio/cover-designs.js');
+ const {DESIGNS,designId,designColors,designArt,faceDesignState,spinePointKey}=await import('../assets/js/pages/print-studio/cover-designs.js');
  assert.equal(DESIGNS.length,124);
  const featured=DESIGNS.filter(d=>d.collection==='signature');assert.equal(featured.length,16);
  const artwork=designArt(featured[0],'front',g,{...s,...designColors(featured[0])});assert.ok(artwork.length>20&&artwork.some(r=>r.path?.some(([kind])=>kind==='C')));
@@ -181,7 +181,9 @@ console.log('quote to cover spec passed');
  for(const d of DESIGNS){
   const c={...s,...designColors(d)};
   assert.ok(designArt(d,'back',g,c).length>1,d.key+' back');
-  const items=designArt(d,'spine',g,c);assert.ok(d.collection==='signature'?items.length===1:items.length>=3);assert.equal(items[0].color,c.designMain);
+  const items=designArt(d,'spine',g,c);assert.deepEqual(items.map(i=>i.color),[c.designMain,c[spinePointKey(d)]],d.key+' spine');
+  // 책등은 색상과 포인트 띠 하나뿐이고, 띠는 글자가 놓이는 안전 여백 안으로 들어오지 않는다
+  assert.ok(items[1].path.filter(p=>p.length>1).every(p=>p[2]>=g.spineRect.y+g.spineRect.h-g.m),d.key+' spine point');
   assert.ok(items.every(i=>!pathData(i.path).includes('NaN')));
  }
  for(const mode of Object.keys(MODES))for(const face of ['front','back','spine']){

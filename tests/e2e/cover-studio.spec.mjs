@@ -360,7 +360,10 @@ test('each cover face has an independent design, text and palette; PDF export fo
  await page.locator('#word-title').fill('책 소개');await page.locator('#word-subtitle').fill('우리 동네의 소중한 기록입니다.');
  await page.locator('#design-palettes button',{hasText:'세이지'}).click();
  await face('spine');await page.locator('#word-title').fill('독립 책등 제목');
- await page.locator('#design-quick').click();await page.locator('#design-search').fill('황금 비례선');await page.locator('[data-design="pr-linework"]').click();
+ // 책등은 디자인 목록 없이 색상과 포인트만 바꾼다
+ await expect(page.locator('#design-open')).toBeHidden();await page.locator('#design-quick').click();await expect(page.locator('#design-dialog')).toBeHidden();
+ await page.locator('#design-palettes button',{hasText:'와인'}).click();
+ const spineFill=()=>art('spine').locator('path').evaluateAll(list=>list.map(n=>n.getAttribute('fill')));expect(await spineFill()).toEqual(['#7a2e3d','#c9a27c']);
  await expect(page.locator('#link-spine')).not.toBeChecked();
  await face('all');await expect(art('front').locator('path').first()).toHaveAttribute('fill',frontColor);
  await expect(page.locator('#cover-svg [data-layer="back-title"]')).toHaveText('책 소개');
@@ -372,9 +375,25 @@ test('each cover face has an independent design, text and palette; PDF export fo
  }
  const [saved]=await Promise.all([page.waitForEvent('download'),page.locator('#save-project').click()]);
  const data=readFileSync(await saved.path()),project=JSON.parse(data);
- expect([project.frontTemplate,project.backTemplate,project.spineTemplate]).toEqual(['design-pr-gallery','design-lt-morning','design-pr-linework']);
+ expect([project.frontTemplate,project.backTemplate,project.spineTemplate]).toEqual(['design-pr-gallery','design-lt-morning','design-pr-gallery']);
  expect(project.faceColors.front.designMain).not.toEqual(project.faceColors.back.designMain);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#load-project').setInputFiles({name:'cover.json',mimeType:'application/json',buffer:data});
- await expect(art('spine')).toHaveCount(1);await expect(art('front').locator('path').first()).toHaveAttribute('fill',frontColor);
+ await expect(art('spine')).toHaveCount(1);expect(await spineFill()).toEqual(['#7a2e3d','#c9a27c']);await expect(art('front').locator('path').first()).toHaveAttribute('fill',frontColor);
  await page.locator('#mode').selectOption('fold');await expect(page.locator('#cover-face-tabs [data-face="spine"]')).toBeHidden();
+});
+
+test('a plain spine takes a colour and a point without moving its words',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await open(page);await page.locator('#cover-face-tabs [data-face="spine"]').click();
+ const art=page.locator('#cover-svg .art-design path'),fills=()=>art.evaluateAll(list=>list.map(n=>n.getAttribute('fill'))),spine=page.locator('#cover-svg [data-layer="spine"]'),place=()=>spine.locator('tspan').first().evaluate(n=>[n.getAttribute('x'),n.getAttribute('y')]);
+ await expect(page.locator('#design-words')).toBeHidden();await expect(page.locator('#design-clear')).toBeHidden();await expect(page.locator('#designMain')).toHaveValue('#ffffff');
+ await page.locator('.layer-select').filter({hasText:'책등 ·'}).click();await page.locator('#layer-text').fill('책등문자');await page.locator('#layer-text').blur();
+ const before=await place();
+ await page.locator('#designMain').fill('#1f3354');await page.locator('#designPoint').fill('#e58f7b');
+ expect(await fills()).toEqual(['#1f3354','#e58f7b']);expect(await place()).toEqual(before);await expect(spine).toHaveAttribute('fill','#ffffff');
+ await page.locator('#export-face').selectOption('spine');expect((await download(page)).pages).toEqual([[16,303,3,10,297]]);
+ await page.locator('#design-clear').click();await expect(art).toHaveCount(0);expect(await place()).toEqual(before);await expect(spine).toHaveAttribute('fill','#1f2933');
+ // 전체 세트를 고르면 책등에는 그 디자인의 색상과 포인트만 들어간다
+ await page.locator('#cover-face-tabs [data-face="all"]').click();await page.locator('#design-quick').click();await page.locator('[data-design="pr-linework"]').click();
+ await expect(page.locator('#cover-svg .art-design[data-face="spine"] path')).toHaveCount(2);expect(errors).toEqual([]);
 });

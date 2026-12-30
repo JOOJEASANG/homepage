@@ -1,8 +1,8 @@
-import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,coverExportPages,spineFromSections,defaultCover,normalizeCover,MAX_LAYERS,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=9';
-import {GROUPS as DESIGN_GROUPS,PALETTES,DESIGNS,designOf,designId,designColors,faceDesignState,backLayout,usesColor,inkOn,designArt,designSlot,designLook,designTexts,guessWidth} from './cover-designs.js?v=20261230-1';
+import {PAPER_SIZES,TEMPLATES,FONTS,MODES,SAMPLE_TEXTS,isSheetMode,mergePapers,coverGeometry,coverExportPages,spineFromSections,defaultCover,normalizeCover,MAX_LAYERS,fillPlacement,ownFaces,ownPlacement,ownSpineGap,alignShift,coversArea,imageBox,imageDpi,coverFileName,roundMm} from './cover-model.js?v=10';
+import {GROUPS as DESIGN_GROUPS,PALETTES,DESIGNS,designOf,designId,designColors,faceDesignState,spinePointKey,backLayout,usesColor,inkOn,designArt,designSlot,designLook,designTexts,guessWidth} from './cover-designs.js?v=20261230-spine';
 import {textRuns,textBox} from './cover-text.js';
 import {loadCoverFont,loadedFont,missingGlyphs} from './cover-fonts.js';
-import {createCoverPDF} from './cover-export.js?v=20261230-1';
+import {createCoverPDF} from './cover-export.js?v=20261230-spine';
 import {readCoverImage,cropCoverImage,toBase64,fromBase64} from './cover-image.js';
 import {readOwnCover} from './cover-own.js';
 import {SHAPES,SHAPE_GROUPS,newShape,edgePlacement,wrapPlacement,shapeBox,shapeCenter,shapePaths,shapeThumbnail,pathData,softColor} from './cover-shapes.js';
@@ -69,7 +69,7 @@ function syncControls(){
  for(const b of $('cover-face-tabs').children){const f=b.dataset.face;b.hidden=f!=='all'&&!faceAvailable(f);b.setAttribute('aria-pressed',String(f===previewFace));}
  for(const o of $('export-face').options)o.disabled=o.hidden=o.value!=='all'&&!faceAvailable(o.value);
  $('export-face').value=exportFace;$('link-spine').checked=state.linkSpineText;
- $('design-target-note').textContent=activeTarget()==='all'?'전체 세트에 디자인 적용':faces[activeTarget()]+' 디자인만 변경';
+ $('design-target-note').textContent=activeTarget()==='all'?'전체 세트에 디자인 적용':activeTarget()==='spine'?'색상과 포인트만 들어갑니다.':faces[activeTarget()]+' 디자인만 변경';
  syncDesign();
  const joined=isSheetMode(state.mode),spread=state.mode==='spread';
  $('custom-size').hidden=state.size!=='CUSTOM';$('manualSpine').disabled=state.spineMode!=='manual';$('caliper').disabled=$('adjust').disabled=state.spineMode==='manual';
@@ -534,7 +534,7 @@ new ResizeObserver(()=>{if(g&&!drag)draw();}).observe($('cover-stage'));
 /* 디자인 고르기 창과 고른 디자인 꾸미기 */
 let designGroup='all';
 function designCard(design){
- const target=activeTarget(),all=target==='all',mode=all?(state.mode==='both'?'both':state.mode):target==='spine'?'spread':target;
+ const target=activeTarget(),all=target==='all',mode=all?state.mode:target;
  const view=coverGeometry({...state,mode,bleed:0,spineMode:'manual',manualSpine:Math.max(10,g?.spine||0)}),area=all?{x:0,y:0,w:view.viewWidth,h:view.totalHeight}:view.areas[target],colors={...state,...designColors(design),spineColor:design.colors[1],faceColors:{}};
  const b=button('',{design:design.key}),name=document.createElement('span'),node=svg('svg',{viewBox:[area.x,area.y,area.w,area.h].join(' '),'aria-hidden':'true'});
  const [title,subtitle,org]=design.say,looks=Object.fromEntries(['title','subtitle','org','spine','spine-org'].map(id=>[id,{writing:'rotated',lineHeight:1.25,...designLook(design,id)}]));
@@ -550,10 +550,10 @@ function showDesigns(){
  for(const b of $('design-groups').children)b.setAttribute('aria-pressed',String(b.dataset.group===designGroup));
  const q=$('design-search').value.trim().toLocaleLowerCase(),list=DESIGNS.filter(d=>(designGroup==='all'||d.group===designGroup||d.also?.includes(designGroup))&&(!q||[d.name,DESIGN_GROUPS[d.group],...d.say].join(' ').toLocaleLowerCase().includes(q)));
  $('design-count').textContent=list.length+'종';
- $('design-list').classList.toggle('spread-gallery',activeTarget()==='all');$('design-list').classList.toggle('spine-gallery',activeTarget()==='spine');
+ $('design-list').classList.toggle('spread-gallery',activeTarget()==='all');
  $('design-list').replaceChildren(...list.map(designCard));if(!list.length){const el=document.createElement('p');el.textContent='검색 결과가 없습니다. 다른 검색어를 입력해 주세요.';$('design-list').append(el);}$('design-list').scrollTop=0;
 }
-function openDesigns(){if(!g){msg('책 크기를 먼저 확인해 주세요.',true);return;}$('design-dialog-target').textContent=activeTarget()==='all'?'전체 세트 적용':faces[activeTarget()]+'만 적용';$('design-search').value='';$('design-dialog').showModal();showDesigns();
+function openDesigns(){if(activeTarget()==='spine'){$('design-editor').scrollIntoView({behavior:'smooth',block:'nearest'});$('design-palettes').firstChild.focus({preventScroll:true});return;}if(!g){msg('책 크기를 먼저 확인해 주세요.',true);return;}$('design-dialog-target').textContent=activeTarget()==='all'?'전체 세트 적용':faces[activeTarget()]+'만 적용';$('design-search').value='';$('design-dialog').showModal();showDesigns();
  const missing=['sans','serif'].flatMap(font=>[false,true].filter(bold=>!loadedFont(font,bold)).map(bold=>loadCoverFont(font,bold)));
  if(missing.length)Promise.allSettled(missing).then(results=>{if($('design-dialog').open&&results.some(r=>r.status==='fulfilled')){const sc=$('design-list').scrollTop;showDesigns();$('design-list').scrollTop=sc;}});
 }
@@ -582,20 +582,31 @@ function setWord(field,text){
  }
 }
 function syncDesign(){
- const design=targetDesign(),target=activeTarget(),face=target==='all'?'front':target;
+ const target=activeTarget(),face=target==='all'?'front':target,spine=target==='spine',design=targetDesign()||(spine?spineBase():null),bare=spine&&!designOf(state.spineTemplate);
+ $('pick-title').textContent=$('design-quick').textContent=spine?'책등 색 고르기':'디자인 고르기';$('design-open').hidden=$('design-now').hidden=spine;
+ $('design-clear').hidden=bare;$('design-clear').textContent=spine?'책등 색 빼기':'디자인 빼기';
  $('design-editor').hidden=!design;$('design-open').textContent=design?'다른 디자인 고르기':`완성 디자인 ${DESIGNS.length}종 보기`;if(!design)return;
- $('design-name').textContent=design.name;$('design-words').hidden=false;
+ $('design-name').textContent=design.name;$('design-words').hidden=bare;
  $('word-title-label').textContent=face==='back'?'책 소개 제목':face==='spine'?'책등 제목':'제목';
  $('word-subtitle-label').textContent=face==='back'?'책 소개·설명':'부제목';
  $('word-org-label').textContent=face==='back'?'발행처·기관':face==='spine'?'책등 기관명':'학교·회사 이름';
  $('word-subtitle-wrap').hidden=face==='spine';$('link-spine-wrap').hidden=state.mode!=='spread';
  Object.entries(wordFields).forEach(([field,element],i)=>{const id=wordMap()[field],l=state.layers.find(x=>x.id===id),v=!l||isSample(l)?'':source(l);$(element).placeholder=face==='back'?['예: 책 소개','책의 내용을 소개해 주세요.','예: 발행처'][i]:'예: '+design.say[i];if(document.activeElement!==$(element)&&$(element).value!==v)$(element).value=v;});
- const colors=faceDesignState(state,face);
- for(const k of colorFields){$(k).value=colors[k];$(k+'-label').hidden=face==='spine'?k==='designPaper'&&design.colors.length>2||k==='designPoint'&&design.colors.length<3:!usesColor(design,{designPaper:'paper',designMain:'main',designPoint:'point'}[k]);}
+ const colors=faceDesignState(state,face);if(bare)colors.designMain=state.spineColor;
+ $('designMain-name').textContent=spine?'책등색':'주색';$('designPaper-name').textContent=spine?'포인트':'바탕';
+ for(const k of colorFields){$(k).value=colors[k];$(k+'-label').hidden=spine?k!=='designMain'&&k!==spinePointKey(design):!usesColor(design,{designPaper:'paper',designMain:'main',designPoint:'point'}[k]);}
  for(const b of $('design-palettes').children)b.setAttribute('aria-pressed',String(PALETTES[b.dataset.index].slice(1).every((c,i)=>c===colors[colorFields[i]])));
  $('design-photo').hidden=!designOf(state.frontTemplate)?.slot||!['all','front'].includes(target);
 }
+/** 디자인 없이 색만 고른 책등이 따를 디자인. 앞표지와 같은 색 구성을 씁니다. */
+const spineBase=()=>designOf(state.frontTemplate)||DESIGNS.find(d=>d.colors.length>2);
+/** 디자인이 없던 책등에 색상과 포인트를 입힙니다. 글자는 자리를 지키고 색만 바탕에 맞춥니다. */
+function startSpine(){
+ state.faceColors.spine={...state.faceColors.spine,designMain:state.spineColor};state.spineTemplate=designId(spineBase());
+ for(const l of state.layers)if(l.type==='text'&&l.face==='spine'&&l.color===inkOn(state.spineColor)){l.flow=l.text;l.spot=[-1,-1,-1,l.color];}
+}
 function recolor(next){
+ if(activeTarget()==='spine'&&!designOf(state.spineTemplate))startSpine();
  if(activeTarget()==='all')Object.assign(state,next);
  for(const face of targetFaces()){state.faceColors[face]={...faceDesignState(state,face),...next};state.faceColors[face]=Object.fromEntries(colorFields.map(k=>[k,state.faceColors[face][k]]));if(face==='spine'&&designOf(state.spineTemplate))state.spineColor=state.faceColors[face].designMain;}
 }

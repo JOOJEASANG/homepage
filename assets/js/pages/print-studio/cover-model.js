@@ -1,5 +1,5 @@
 import {SHAPES} from './cover-shapes.js';
-import {designOf} from './cover-designs.js?v=20261230-1';
+import {designOf} from './cover-designs.js?v=20261230-spine';
 export const PAPER_SIZES={A5:[148,210],B5:[182,257],A4:[210,297],B4:[257,364],A3:[297,420]};
 // 바탕 그림. plain은 바탕색만 칠합니다. 완성 디자인은 design-…, 매장에서 등록한 디자인은 custom-…입니다.
 export const TEMPLATES=['plain'];

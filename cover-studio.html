@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261230-signature"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>표지 만들기 | 그린오피스</title><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css"><link rel="stylesheet" href="assets/css/print-studio.css?v=20261230-spine"><script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("studio-embedded");</script></head>
 <body>
 <header class="studio-header"><a href="index.html" class="brand">그린오피스</a><nav><a href="quote-book.html">책자·제본 견적</a><a href="index.html">홈으로</a></nav></header>
 <main id="cover-app" class="studio-app cover-app">
@@ -31,16 +31,16 @@
           <label>책등 방식<select id="spineMode"><option value="auto">자동 계산</option><option value="manual">직접 입력</option></select></label><label>책등 두께(mm)<input id="manualSpine" type="number" min="0" max="200" step=".01"></label>
         </details>
       </section>
-      <h2><span id="pick-step">3</span>. 디자인 고르기</h2>
+      <h2><span id="pick-step">3</span>. <span id="pick-title">디자인 고르기</span></h2>
       <p class="design-target-note" id="design-target-note"></p><button id="design-open" type="button" class="primary wide">완성 디자인 보기</button>
       <div id="design-editor" class="design-editor" hidden>
-        <p class="design-now">지금 디자인 <strong id="design-name"></strong></p>
+        <p id="design-now" class="design-now">지금 디자인 <strong id="design-name"></strong></p>
         <div id="design-words"><label><span id="word-title-label">제목</span><input id="word-title" type="text" maxlength="200" autocomplete="off"></label><label id="word-subtitle-wrap"><span id="word-subtitle-label">부제목</span><textarea id="word-subtitle" rows="2" maxlength="500"></textarea></label><label><span id="word-org-label">학교·회사 이름</span><input id="word-org" type="text" maxlength="100" autocomplete="off"></label></div>
         <label id="link-spine-wrap" class="check"><input id="link-spine" type="checkbox" checked> 앞표지와 책등 문구 연결</label>
         <label id="design-photo" class="button" hidden>사진 칸에 내 사진 넣기<input id="design-photo-file" class="visually-hidden" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"></label>
         <strong class="sub-title">색 바꾸기</strong>
         <div id="design-palettes" class="design-palettes" role="group" aria-label="어울리는 색 묶음"></div>
-        <div class="design-colors"><label id="designPaper-label">바탕<input id="designPaper" type="color"></label><label id="designMain-label">주색<input id="designMain" type="color"></label><label id="designPoint-label">포인트<input id="designPoint" type="color"></label></div>
+        <div class="design-colors"><label id="designPaper-label"><span id="designPaper-name">바탕</span><input id="designPaper" type="color"></label><label id="designMain-label"><span id="designMain-name">주색</span><input id="designMain" type="color"></label><label id="designPoint-label">포인트<input id="designPoint" type="color"></label></div>
         <button id="design-clear" type="button" class="wide">디자인 빼기</button>
       </div>
       <h2><span id="design-step">4</span>. 표지에 넣기</h2>
@@ -113,4 +113,4 @@
   <div id="design-groups" class="template-groups" role="group" aria-label="디자인 종류"></div>
   <div id="design-list" class="design-list" role="group" aria-label="디자인 목록" tabindex="0"></div>
 </dialog>
-<script type="module" src="assets/js/pages/print-studio/cover.js?v=16"></script></body></html>
+<script type="module" src="assets/js/pages/print-studio/cover.js?v=17"></script></body></html>
