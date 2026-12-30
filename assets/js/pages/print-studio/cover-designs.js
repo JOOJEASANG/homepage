@@ -7,6 +7,8 @@ const PREFIX='design-',byKey=new Map(DESIGNS.map(d=>[d.key,d]));
 export const designOf=id=>String(id).startsWith(PREFIX)&&byKey.get(String(id).slice(PREFIX.length))||null;
 export const designId=design=>PREFIX+design.key;
 export const designColors=design=>({designPaper:design.colors[0],designMain:design.colors[1],designPoint:design.colors[2]||'#1f2933'});
+/** 책등 포인트에 쓰는 색. 두 가지 색으로 된 디자인은 바탕색을 씁니다. */
+export const spinePointKey=design=>design.colors.length>2?'designPoint':'designPaper';
 export const faceDesignState=(state,face)=>({...state,...state.faceColors?.[face]});
 const pick=(state,key)=>{
  if(!Array.isArray(key))return state[{paper:'designPaper',main:'designMain',point:'designPoint'}[key]];
@@ -66,15 +68,9 @@ export function designArt(design,face,g,state){
  if(face==='spine'){
   if(!r||r.w<=0)return [];
   const box=(x,y,w,h)=>line([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],true);
-  const main=state.designMain,point=design.colors.length>2?state.designPoint:state.designPaper;
-  const h=Math.min(r.h*.045,8),edge=Math.min(r.w*.1,.65);
-  const top=r.y+h,bottom=r.y+r.h-h;
-  const base={path:box(area.x,area.y,area.w,area.h),color:main};
-  if(design.collection==='signature')return [base];
-  const cap=(y,height,color=point,alpha=1)=>({path:box(area.x,y,area.w,height),color,alpha});
-  if(['literary','archive','picture','texture'].includes(design.group))return [base,cap(area.y,g.b+h*.55,point,.85),cap(bottom+h*.45,g.b+h*.55,point,.85),cap(top+1,edge,point,.5)];
-  if(['premium','business','report','line'].includes(design.group))return [base,cap(area.y,g.b+h*.35),cap(r.y+h*.64,edge),cap(bottom+h*.65,g.b+h*.35),cap(bottom,edge)];
-  return [base,cap(area.y,g.b+h),cap(bottom,g.b+h),...(r.w>=6?[{path:box(r.x+edge,top+2,edge,r.h-2*h-4),color:point,alpha:.24}]:[])];
+  // 책등은 좁아서 어떤 디자인이든 색상과 아래쪽 포인트 띠 하나만 넣습니다. 띠는 글자 자리와 겹치지 않습니다.
+  const h=Math.min(r.h*.045,8),bottom=r.y+r.h-h;
+  return [{path:box(area.x,area.y,area.w,area.h),color:state.designMain},{path:box(area.x,bottom,area.w,area.y+area.h-bottom),color:state[spinePointKey(design)]}];
  }
  const shapes=face==='back'?backShapes(design):design.front,{unit,X,Y}=placer(design,shapes,r,area),box=(x,y,x2,y2)=>line([[x,y],[x2,y],[x2,y2],[x,y2]],true);
  return [{path:box(area.x,area.y,area.x+area.w,area.y+area.h),color:pick(state,design.bg[face==='front'?0:1])},...shapes.map(([kind,...a])=>{
